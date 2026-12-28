@@ -49,7 +49,10 @@ end
 local function place(tile, direction, fluid, extra)
   local position, d = site(tile, direction)
   local args = { name = OUTFALL, position = position, direction = d[1], force = "player", raise_built = true }
-  for key, value in pairs(extra or {}) do args[key] = value end
+  local powered = not (extra and extra.unpowered)
+  for key, value in pairs(extra or {}) do
+    if key ~= "unpowered" then args[key] = value end
+  end
   if fluid then
     local source = surface.create_entity({
       name = "infinity-pipe", position = { position.x - d[2], position.y - d[3] }, force = "player",
@@ -57,7 +60,7 @@ local function place(tile, direction, fluid, extra)
     source.set_infinity_pipe_filter({ name = fluid, percentage = 1, mode = "at-least" })
   end
   local outfall = surface.create_entity(args)
-  if outfall and outfall.valid and outfall.name == OUTFALL and outfall.electric_buffer_size then
+  if outfall and outfall.valid and outfall.name == OUTFALL and outfall.electric_buffer_size and powered then
     surface.create_entity({
       name = "electric-energy-interface", position = { position.x - d[2] * 4 + d[3] * 3, position.y - d[3] * 4 + d[2] * 3 }, force = "player",
     })
@@ -144,6 +147,17 @@ local function tests()
   probe.position, probe.direction = position, defines.direction.south
   equal(surface.can_place_entity(probe), false, "cannot be placed facing land")
 
+  -- Electricity -----------------------------------------------------------------------------------------------------
+  local source = prototypes.entity[OUTFALL].electric_energy_source_prototype
+  check(source and not prototypes.entity[OUTFALL].void_energy_source_prototype, "runs on electricity")
+  local unpowered = place(tile_of["water"], "west", "water", { unpowered = true })
+  local starved = place(tile_of["water"], "west", "water")
+  at(60, function()
+    equal(unpowered.products_finished, 0, "does nothing without electricity")
+    equal(unpowered.status, defines.entity_status.no_power, "says it has no power")
+    check(starved.products_finished > 0, "runs once it has electricity")
+  end)
+
   -- Circuit condition -----------------------------------------------------------------------------------------------
   local switched, where, d = place(tile_of["water"], "east", "water")
   local send = wired_signal(switched, where, d)
@@ -226,16 +240,26 @@ local function tests()
   end)
 
   -- Unlock ------------------------------------------------------------------------------------------------------------
-  local technology_unlocks = false
-  for _, technology in pairs(prototypes.technology) do
-    for _, effect in pairs(technology.effects) do
-      if effect.type == "unlock-recipe" and effect.recipe == OUTFALL then technology_unlocks = true end
+  local function unlockers(recipe)
+    local names = {}
+    for name, technology in pairs(prototypes.technology) do
+      for _, effect in pairs(technology.effects) do
+        if effect.type == "unlock-recipe" and effect.recipe == recipe then names[#names + 1] = name end
+      end
     end
+    table.sort(names)
+    return names
   end
-  check(technology_unlocks or prototypes.recipe[OUTFALL].enabled, "can be unlocked")
-  if script.test_arg == "save" then
-    equal(player.force.recipes[OUTFALL].enabled, player.force.recipes["offshore-pump"].enabled, "unlocked in the save if the pump is")
-  end
+  local with_pump = unlockers("pump")
+  check(#with_pump > 0, "a technology unlocks pumps")
+  equal(serpent.line(unlockers(OUTFALL)), serpent.line(with_pump), "unlocked by the same technology as pumps")
+  local recipes = player.force.recipes
+  equal(recipes[OUTFALL].enabled, recipes["pump"].enabled, "available exactly when pumps are")
+  log("pumps come from " .. serpent.line(with_pump) .. ", available: " .. tostring(recipes["pump"].enabled))
+  local fresh = game.create_force("mac-tweaks-fresh")
+  equal(fresh.recipes[OUTFALL].enabled, false, "locked at the start")
+  for _, name in pairs(with_pump) do fresh.technologies[name].researched = true end
+  equal(fresh.recipes[OUTFALL].enabled, true, "unlocked by research")
 end
 
 script.on_event(defines.events.on_tick, function(event)

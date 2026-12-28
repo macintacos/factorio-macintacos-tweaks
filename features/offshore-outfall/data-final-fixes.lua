@@ -1,20 +1,14 @@
 local constants = require("features.offshore-outfall.constants")
 
-local pump = data.raw["offshore-pump"]["offshore-pump"]
+local offshore_pump = data.raw["offshore-pump"]["offshore-pump"]
 local outfall = data.raw["assembling-machine"][constants.entity]
 
--- Follow whatever other mods did to the offshore pump ---------------------------------------------------------------
+-- Placement follows whatever other mods did to the offshore pump ------------------------------------------------------
 
-outfall.tile_buildability_rules = table.deepcopy(pump.tile_buildability_rules)
-outfall.collision_mask = table.deepcopy(pump.collision_mask)
-outfall.surface_conditions = table.deepcopy(pump.surface_conditions)
-outfall.heating_energy = pump.heating_energy
-outfall.energy_usage = pump.energy_usage
-if pump.energy_source.type == "electric" or pump.energy_source.type == "void" then
-  outfall.energy_source = table.deepcopy(pump.energy_source)
-else
-  outfall.energy_source = { type = "electric", usage_priority = "secondary-input" }
-end
+outfall.tile_buildability_rules = table.deepcopy(offshore_pump.tile_buildability_rules)
+outfall.collision_mask = table.deepcopy(offshore_pump.collision_mask)
+outfall.surface_conditions = table.deepcopy(offshore_pump.surface_conditions)
+outfall.heating_energy = offshore_pump.heating_energy
 
 local pump_item, item = data.raw.item["offshore-pump"], data.raw.item[constants.entity]
 if pump_item then
@@ -22,12 +16,19 @@ if pump_item then
   item.order = (pump_item.order or "") .. "-b[outfall]"
 end
 
--- Unlock with the pump.
-local pump_recipe, recipe = data.raw.recipe["offshore-pump"], data.raw.recipe[constants.entity]
+-- Power and unlock follow the regular pump. The offshore pump is no guide here: in the base game it runs for free. ------
+
+local pump = data.raw.pump["pump"]
+if pump and pump.energy_source.type == "electric" then
+  outfall.energy_source = table.deepcopy(pump.energy_source)
+  outfall.energy_usage = pump.energy_usage
+end
+
+local pump_recipe, recipe = data.raw.recipe["pump"], data.raw.recipe[constants.entity]
 local unlocked_by_technology = false
 for _, technology in pairs(data.raw.technology) do
   for index, effect in ipairs(technology.effects or {}) do
-    if effect.type == "unlock-recipe" and effect.recipe == "offshore-pump" then
+    if effect.type == "unlock-recipe" and effect.recipe == "pump" then
       table.insert(technology.effects, index + 1, { type = "unlock-recipe", recipe = constants.entity })
       unlocked_by_technology = true
       break
@@ -38,9 +39,9 @@ recipe.enabled = not unlocked_by_technology or (pump_recipe ~= nil and pump_reci
 
 -- One dumping recipe per fluid that a body of fluid is made of --------------------------------------------------------
 
--- Matches the pump's flow rate: a batch every 5 ticks.
+-- Matches the offshore pump's flow rate: a batch every 5 ticks.
 local BATCH_TICKS = 5
-local batch = math.max(1, pump.pumping_speed * BATCH_TICKS)
+local batch = math.max(1, offshore_pump.pumping_speed * BATCH_TICKS)
 outfall.fluid_boxes[1].volume = batch * 4
 
 local function rgb(color)
@@ -65,7 +66,7 @@ end
 local NO_GLOW = { 0, 0, 0, 0 }
 local TINTS = {
   ["water"] = {
-    primary = { 0.68, 0.88, 0.98, 1 }, secondary = { 0.84, 0.95, 1, 1 }, tertiary = NO_GLOW, quaternary = { 0.22, 0.56, 0.8, 1 },
+    primary = { 0.6, 0.85, 1, 1 }, secondary = { 0.86, 0.96, 1, 1 }, tertiary = NO_GLOW, quaternary = { 0.22, 0.56, 0.8, 1 },
   },
   ["lava"] = {
     primary = { 1, 0.52, 0.17, 1 }, secondary = { 1, 0.4, 0.09, 1 }, tertiary = { 1, 0.52, 0.17, 1 }, quaternary = { 1, 0.5, 0.16, 1 },

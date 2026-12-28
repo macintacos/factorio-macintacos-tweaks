@@ -29,9 +29,9 @@ end
 local function machine(direction)
   return {
     layers = {
-      sheet(direction .. "-body", { animation_speed = 0.25 }),
-      sheet(direction .. "-wheel", { animation_speed = 0.25 }),
-      sheet(direction .. "-shadow", { animation_speed = 0.25, draw_as_shadow = true }),
+      sheet(direction .. "-body", { animation_speed = 0.5 }),
+      sheet(direction .. "-moving", { animation_speed = 0.5 }),
+      sheet(direction .. "-shadow", { animation_speed = 0.5, draw_as_shadow = true }),
     },
   }
 end
@@ -50,7 +50,9 @@ graphics.graphics_set = {
       fadeout = true, constant_speed = true, apply_recipe_tint = "secondary", render_layer = "ground-patch-higher2",
     }, { animation_speed = 0.5 }),
     -- The sight glass always shows which fluid the outfall is locked to.
-    visualisation("-window", { always_draw = true, apply_recipe_tint = "quaternary", secondary_draw_order = 1 }),
+    visualisation("-window", {
+      always_draw = true, apply_recipe_tint = "quaternary", secondary_draw_order = 1,
+    }, { animation_speed = 0.5 }),
     visualisation("-jet", {
       fadeout = true, constant_speed = true, apply_recipe_tint = "primary", secondary_draw_order = 2,
     }, { animation_speed = 0.5 }),
@@ -62,10 +64,10 @@ graphics.graphics_set = {
 }
 
 graphics.circuit_connector = circuit_connector_definitions.create_vector(universal_connector_template, {
-  { variation = 24, main_offset = util.by_pixel(-15, 2), shadow_offset = util.by_pixel(-13, 4), show_shadow = false },
-  { variation = 26, main_offset = util.by_pixel(-5, 5), shadow_offset = util.by_pixel(-3, 14), show_shadow = true },
-  { variation = 16, main_offset = util.by_pixel(-13, 1), shadow_offset = util.by_pixel(-11, 9), show_shadow = false },
-  { variation = 26, main_offset = util.by_pixel(5, 5), shadow_offset = util.by_pixel(-3, 14), show_shadow = true },
+  { variation = 24, main_offset = util.by_pixel(-17, 5), shadow_offset = util.by_pixel(-15, 7), show_shadow = false },
+  { variation = 26, main_offset = util.by_pixel(18, 8), shadow_offset = util.by_pixel(20, 17), show_shadow = true },
+  { variation = 16, main_offset = util.by_pixel(-15, 5), shadow_offset = util.by_pixel(-13, 13), show_shadow = false },
+  { variation = 26, main_offset = util.by_pixel(-22, 8), shadow_offset = util.by_pixel(-20, 17), show_shadow = true },
 })
 
 graphics.water_reflection = {

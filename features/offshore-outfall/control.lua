@@ -292,9 +292,10 @@ end
 local function on_configuration_changed()
   init_storage()
   for _, force in pairs(game.forces) do
-    local pump, outfall = force.recipes["offshore-pump"], force.recipes[ENTITY]
-    if pump and pump.enabled and outfall then
-      outfall.enabled = true
+    -- Saves that already researched pumps get the outfall at once.
+    local pump, outfall = force.recipes["pump"], force.recipes[ENTITY]
+    if pump and outfall then
+      outfall.enabled = pump.enabled
     end
   end
   for _, record in pairs(storage.outfall_latches) do

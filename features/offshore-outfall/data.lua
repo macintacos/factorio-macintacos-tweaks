@@ -4,8 +4,8 @@ local sounds = require("__base__.prototypes.entity.sounds")
 local constants = require("features.offshore-outfall.constants")
 local graphics = require("features.offshore-outfall.graphics")
 
--- Placement rules, power, flow rate and unlock are copied from the offshore pump in data-final-fixes, once other mods
--- have finished changing it. The values here are the vanilla ones.
+-- Placement and flow rate are copied from the offshore pump, and power and unlock from the regular pump, in
+-- data-final-fixes once other mods have finished changing them. The values here are the vanilla ones.
 local pump = data.raw["offshore-pump"]["offshore-pump"]
 
 data:extend({
@@ -57,8 +57,8 @@ data:extend({
     impact_category = "metal",
     crafting_categories = { constants.category },
     crafting_speed = 1,
-    energy_source = { type = "void" },
-    energy_usage = "60kW",
+    energy_source = { type = "electric", usage_priority = "secondary-input", drain = "1kW" },
+    energy_usage = "29kW",
     allowed_effects = {},
     module_slots = 0,
     fluid_boxes_off_when_no_fluid_recipe = false,

@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-12-27
+  Graphics:
+    - New sprites and a new icon for the offshore outfall.
+  Balance:
+    - The offshore outfall always needs electricity, as much as a pump. It used to be free wherever the offshore pump is.
+    - The offshore outfall unlocks together with the pump instead of the offshore pump.
+---------------------------------------------------------------------------------------------------
 Version: 0.1.0
 Date: 2026-12-27
   Features:
