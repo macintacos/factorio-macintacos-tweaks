@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026-12-27
+  Graphics:
+    - Redrew the offshore outfall with the game's own perspective and resolution.
+  Changes:
+    - The offshore outfall is two tiles wide and has two inlets. Existing ones are widened when a save is loaded.
+---------------------------------------------------------------------------------------------------
 Version: 0.2.0
 Date: 2026-12-27
   Graphics:

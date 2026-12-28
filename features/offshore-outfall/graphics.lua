@@ -64,10 +64,10 @@ graphics.graphics_set = {
 }
 
 graphics.circuit_connector = circuit_connector_definitions.create_vector(universal_connector_template, {
-  { variation = 24, main_offset = util.by_pixel(-17, 5), shadow_offset = util.by_pixel(-15, 7), show_shadow = false },
-  { variation = 26, main_offset = util.by_pixel(18, 8), shadow_offset = util.by_pixel(20, 17), show_shadow = true },
-  { variation = 16, main_offset = util.by_pixel(-15, 5), shadow_offset = util.by_pixel(-13, 13), show_shadow = false },
-  { variation = 26, main_offset = util.by_pixel(-22, 8), shadow_offset = util.by_pixel(-20, 17), show_shadow = true },
+  { variation = 24, main_offset = util.by_pixel(-31, 0), shadow_offset = util.by_pixel(-29, 8), show_shadow = false },
+  { variation = 26, main_offset = util.by_pixel(-9, 21), shadow_offset = util.by_pixel(-7, 29), show_shadow = true },
+  { variation = 24, main_offset = util.by_pixel(-31, 4), shadow_offset = util.by_pixel(-29, 12), show_shadow = false },
+  { variation = 26, main_offset = util.by_pixel(7, 21), shadow_offset = util.by_pixel(9, 29), show_shadow = true },
 })
 
 graphics.water_reflection = {
@@ -90,8 +90,8 @@ graphics.remnants = {
   icon = graphics.icon,
   flags = { "placeable-neutral", "building-direction-8-way", "not-on-map" },
   hidden_in_factoriopedia = true,
-  selection_box = { { -0.5, -0.5 }, { 0.5, 0.5 } },
-  tile_width = 1,
+  selection_box = { { -1, -0.5 }, { 1, 0.5 } },
+  tile_width = 2,
   tile_height = 1,
   selectable_in_game = false,
   subgroup = "extraction-machine-remnants",

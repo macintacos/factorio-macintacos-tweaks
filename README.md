@@ -9,7 +9,8 @@ Small additions to Factorio 2.1, collected in one mod. It isn't on the mod porta
 An offshore pump in reverse. Use it to get rid of fluid you have too much of, such as water left over from a recipe.
 
 - It only accepts the fluid it is pointed into: water into water, lava into lava, heavy oil into Fulgora's ocean, ammoniacal solution into Aquilo's. Bodies of fluid added by other mods work too.
-- You can place it anywhere you can place an offshore pump, and it moves as much fluid (1,200/s).
+- It is two tiles wide and goes on the shore like an offshore pump, with fluid in front of both tiles.
+- It moves as much fluid as an offshore pump (1,200/s). You can pipe into either inlet, or both.
 - It needs electricity: 30 kW, the same as a regular pump.
 - It unlocks together with the regular pump, which is the Fluid handling technology in the base game.
 - If other mods change either pump, the outfall follows.

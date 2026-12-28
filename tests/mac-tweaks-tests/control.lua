@@ -43,7 +43,8 @@ local function site(tile, direction)
     end
   end
   surface.set_tiles(tiles, false)
-  return { x = ox + 0.5, y = oy + 0.5 }, d
+  -- Centred between its two tiles.
+  return { x = ox + 0.5 + 0.5 * math.abs(d[3]), y = oy + 0.5 + 0.5 * math.abs(d[2]) }, d
 end
 
 local function place(tile, direction, fluid, extra)
@@ -51,11 +52,13 @@ local function place(tile, direction, fluid, extra)
   local args = { name = OUTFALL, position = position, direction = d[1], force = "player", raise_built = true }
   local powered = not (extra and extra.unpowered)
   for key, value in pairs(extra or {}) do
-    if key ~= "unpowered" then args[key] = value end
+    if key ~= "unpowered" and key ~= "inlet" then args[key] = value end
   end
+  local inlet = extra and extra.inlet or -0.5
   if fluid then
     local source = surface.create_entity({
-      name = "infinity-pipe", position = { position.x - d[2], position.y - d[3] }, force = "player",
+      name = "infinity-pipe", force = "player",
+      position = { position.x - d[2] + inlet * math.abs(d[3]), position.y - d[3] + inlet * math.abs(d[2]) },
     })
     source.set_infinity_pipe_filter({ name = fluid, percentage = 1, mode = "at-least" })
   end
@@ -104,7 +107,7 @@ local function tests()
       surface.set_tiles(tiles, false)
       local where = { name = "offshore-pump", position = { 1000.5, 1000.5 }, direction = defines.direction.north, force = "player" }
       local pump_ok = surface.can_place_entity(where)
-      where.name = OUTFALL
+      where.name, where.position = OUTFALL, { 1000, 1000.5 }
       equal(surface.can_place_entity(where), pump_ok, "placement rules match the pump on " .. name)
       if pump_ok then tile_of[tile.fluid.name] = name else skipped[name] = tile.fluid.name end
     end
@@ -146,6 +149,22 @@ local function tests()
   equal(surface.can_place_entity(probe), false, "cannot be placed out in the water")
   probe.position, probe.direction = position, defines.direction.south
   equal(surface.can_place_entity(probe), false, "cannot be placed facing land")
+  probe.direction = defines.direction.north
+  equal(surface.can_place_entity(probe), true, "can be placed on the shore")
+  surface.set_tiles({ { name = LAND, position = { position.x, position.y - 1 } } }, false)
+  equal(surface.can_place_entity(probe), false, "needs fluid in front of both tiles")
+  position = site(tile_of["water"], "north")
+  surface.set_tiles({ { name = tile_of["water"], position = { position.x, position.y } } }, false)
+  probe.position = position
+  equal(surface.can_place_entity(probe), false, "needs land under both tiles")
+  local first, fposition = place(tile_of["water"], "north")
+  probe.position = { fposition.x + 1, fposition.y }
+  equal(surface.can_place_entity(probe), false, "takes up two tiles")
+  probe.position = { fposition.x + 2, fposition.y }
+  equal(surface.can_place_entity(probe), true, "fits side by side")
+  check(first.valid, "stands on two tiles")
+  local right = place(tile_of["water"], "north", "water", { inlet = 0.5 })
+  at(60, function() check(right.products_finished > 0, "takes fluid from its other inlet") end)
 
   -- Electricity -----------------------------------------------------------------------------------------------------
   local source = prototypes.entity[OUTFALL].electric_energy_source_prototype

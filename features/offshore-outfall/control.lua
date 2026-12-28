@@ -28,12 +28,16 @@ local AHEAD = {
   [defines.direction.west] = { -1, 0 },
 }
 
--- The recipe that dumps the fluid the outfall points into. The same tile an offshore pump would draw from.
+-- The recipe that dumps the fluid the outfall points into, judged by the two tiles right in front of it.
 local function local_recipe(entity)
-  local offset, position = AHEAD[entity.direction], entity.position
-  local tile = entity.surface.get_tile(position.x + offset[1], position.y + offset[2])
-  local fluid = tile.valid and tile.prototype.fluid
-  return fluid and prototypes.recipe[constants.recipe_prefix .. fluid.name]
+  local ahead, position = AHEAD[entity.direction], entity.position
+  for side = -0.5, 0.5 do
+    local tile = entity.surface.get_tile(position.x + ahead[1] + side * ahead[2], position.y + ahead[2] + side * ahead[1])
+    local fluid = tile.valid and tile.prototype.fluid
+    if fluid then
+      return prototypes.recipe[constants.recipe_prefix .. fluid.name]
+    end
+  end
 end
 
 -- Running state -------------------------------------------------------------------------------------------------------
@@ -288,6 +292,61 @@ local function init_storage()
   storage.outfall_mined = storage.outfall_mined or {}
 end
 
+local BEHAVIOR_FIELDS = {
+  "circuit_enable_disable", "circuit_condition", "connect_to_logistic_network", "logistic_condition",
+  "circuit_read_contents", "include_in_crafting", "circuit_read_ingredients", "circuit_read_recipe_finished",
+  "circuit_recipe_finished_signal", "circuit_read_working", "circuit_working_signal",
+}
+local CIRCUIT_CONNECTORS = { defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green }
+
+-- Outfalls were one tile wide before 0.3.0, which leaves old ones half a tile off the grid. Rebuilds them to whichever
+-- side has room, with their wires and settings, or hands the item back if neither does.
+local function widen_old_outfall(entity)
+  local across = AHEAD[entity.direction][1] == 0 and "x" or "y"
+  local old = entity.position
+  if old[across] % 1 == 0 then
+    return
+  end
+  local surface, force, quality, health = entity.surface, entity.force, entity.quality, entity.health
+  local record, behavior = storage.outfall_latches[entity.unit_number], entity.get_control_behavior()
+  local settings, wires = {}, {}
+  for _, field in pairs(behavior and BEHAVIOR_FIELDS or {}) do
+    settings[field] = behavior[field]
+  end
+  for _, id in pairs(CIRCUIT_CONNECTORS) do
+    local connector = entity.get_wire_connector(id, false)
+    for _, connection in pairs(connector and connector.real_connections or {}) do
+      wires[#wires + 1] = { id = id, target = connection.target, origin = connection.origin }
+    end
+  end
+  local build = {
+    name = ENTITY, direction = entity.direction, force = force, quality = quality, create_build_effect_smoke = false,
+  }
+  entity.destroy()
+  for _, shift in pairs({ 0.5, -0.5 }) do
+    build.position = { x = old.x, y = old.y }
+    build.position[across] = old[across] + shift
+    if surface.can_place_entity(build) then
+      local wide = surface.create_entity(build)
+      wide.health = health
+      for field, value in pairs(settings) do
+        wide.get_or_create_control_behavior()[field] = value
+      end
+      for _, wire in pairs(wires) do
+        if wire.target.valid then
+          wide.get_wire_connector(wire.id, true).connect_to(wire.target, false, wire.origin)
+        end
+      end
+      if record then
+        set_config(wide, record.config, record.on)
+      end
+      return
+    end
+  end
+  surface.spill_item_stack({ position = old, stack = { name = ENTITY, count = 1, quality = quality }, force = force })
+  force.print({ "mac-outfall.no-room", ("[gps=%s,%s,%s]"):format(old.x, old.y, surface.name) })
+end
+
 -- Runs when the mod is added to a save and whenever the mod list changes.
 local function on_configuration_changed()
   init_storage()
@@ -302,6 +361,9 @@ local function on_configuration_changed()
     record.config = latch.sanitise(record.config)
   end
   for _, surface in pairs(game.surfaces) do
+    for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY })) do
+      widen_old_outfall(entity)
+    end
     for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY })) do
       refresh(entity)
     end

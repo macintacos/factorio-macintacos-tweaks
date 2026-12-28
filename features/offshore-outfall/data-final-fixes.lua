@@ -5,7 +5,14 @@ local outfall = data.raw["assembling-machine"][constants.entity]
 
 -- Placement follows whatever other mods did to the offshore pump ------------------------------------------------------
 
+-- The pump is one tile wide and the outfall two, so each rule has to cover both of its tiles.
+local HALF_WIDTH = 0.9
 outfall.tile_buildability_rules = table.deepcopy(offshore_pump.tile_buildability_rules)
+for _, rule in pairs(outfall.tile_buildability_rules or {}) do
+  local from, to = rule.area.left_top or rule.area[1], rule.area.right_bottom or rule.area[2]
+  local x = from.x and "x" or 1
+  from[x], to[x] = math.min(from[x], -HALF_WIDTH), math.max(to[x], HALF_WIDTH)
+end
 outfall.collision_mask = table.deepcopy(offshore_pump.collision_mask)
 outfall.surface_conditions = table.deepcopy(offshore_pump.surface_conditions)
 outfall.heating_energy = offshore_pump.heating_energy
