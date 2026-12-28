@@ -15,6 +15,9 @@ An offshore pump in reverse. Use it to get rid of fluid you have too much of, su
 - It unlocks together with the regular pump, which is the Fluid handling technology in the base game.
 - If other mods change either pump, the outfall follows.
 - It costs 3 pipes, 2 iron gear wheels and 2 electronic circuits.
+- The basin shows which fluid it handles. The lamps are green when it runs, amber when it has nothing to pump and red when it's switched off.
+
+![Water, lava, heavy oil and ammoniacal solution](docs/fluids.jpg)
 
 ### Circuit network
 

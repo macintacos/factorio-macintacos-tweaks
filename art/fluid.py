@@ -6,10 +6,10 @@ NF=32; T=NF/30.; PX=64; SS=2; N=5; C=N*PX*SS; R=np.random.default_rng(11)
 # the lip of the spout, from outfall.py, and how that direction stretches depth
 D0=sys.argv[1].split(":")[0]; RT=math.sqrt(2); FF,LF=(RT,1.) if D0 in("north","south") else (1.,RT)
 if D0=="icon": FF=LF=1.12
-YN,ZN,HW=.93*FF,.20,.60*LF; B=math.atan2(.105,.09*FF); SB,CB=math.sin(B),math.cos(B); WL=-.42; V0=2.0; GR=3.4; RAD=.17
-if D0=="icon": WL=-.55
+NS=FF>1.2 or D0=="icon"; YN,ZN,HW=(1.44 if NS else 1.56)*FF,.225,(.50 if NS else .56)-.015; B=.25; SB,CB=math.sin(B),math.cos(B); WL=-.42; V0=.95; GR=3.4; RAD=.045
+if D0=="icon": WL,YN,HW,V0=-.16,1.40*FF,.545,.7
 DRIFT=.10
-if D0=="north": V0,DRIFT=2.6,.55      # carry the splash out from behind the machine
+if D0=="north": V0,DRIFT=1.15,.60      # carry the splash out from behind the machine
 VIEWS={"north":(0,45),"west":(90,45),"south":(180,45),"east":(270,45)}
 def view(d):
     a,p=VIEWS[d]; a=math.radians(a); c,s=math.cos(a),math.sin(a)
@@ -37,27 +37,28 @@ dvx,dvy,dvz=s*np.cos(a)*1.25,s*np.sin(a)*.9+.32,.5+.85*R.random(nd); dp=R.random
 nf=90000; cl=420; ci=R.integers(0,cl,nf); j=R.integers(0,M,cl); ca=2*np.pi*R.random(cl); cs=.16+.46*R.random(cl); cp=R.random(cl)*T; cL=.7+1.1*R.random(cl)
 cr=.035+.085*R.random(cl); fa=2*np.pi*R.random(nf); fr=np.where(R.random(nf)<.42,.86+.10*R.standard_normal(nf),np.sqrt(R.random(nf)))*(1+.30*np.sin(2*fa+6.3*R.random(cl)[ci])+.22*np.sin(3*fa+6.3*R.random(cl)[ci])+.12*np.sin(5*fa+6.3*R.random(cl)[ci]))
 # brightness belongs to the particle, so streaks and pulses travel with the flow
-_lo=np.interp(a_/HW,np.linspace(-1,1,15),R.random(15)); br=k(.34+.30*R.random(nS)**1.2+.36*_lo)*(.74+.26*np.sin(2*np.pi*(2*jp/T+k(2.2*_lo+.35*R.random(nS)))))
+_lo=np.interp(a_/HW,np.linspace(-1,1,31),R.random(31)); br=k(.40+.26*R.random(nS)**1.2+.28*_lo)*(.74+.26*np.sin(2*np.pi*(2*jp/T+k(2.2*_lo+.35*R.random(nS)))))
 def frame(d,t):
     out={}; age=(t-jp)%T; ok=age<jT; x,y,z=jx+jdx*age, jy+vy*age, jz+vz*age-.5*GR*age**2
     _,Y=world(d,x,y); near=np.exp(7.*((z-ZN)-(Y-Y[ok].mean())*.8))       # nearest to the camera dominates
     px,py=proj(d,x,y,z); D=splat(px[ok],py[ok],np.ones(ok.sum()),1.15*SS); D/=np.percentile(D[D>D.max()*.02],60)
     W=splat(px[ok],py[ok],near[ok],.95*SS); Bq=splat(px[ok],py[ok],(near*br)[ok],.95*SS); Bq=Bq/np.maximum(W,W.max()*1e-5)
-    al=np.clip(1-np.exp(-3.4*D**1.3),0,1)*(.94)
+    al=np.clip(1-np.exp(-6.5*D**1.15),0,1)*(.96)
     h=G(np.minimum(D,1.6),2.2*SS); rel=(np.gradient(h,axis=1)*.8+np.gradient(h,axis=0))*7
-    lum=.10+.86*Bq+np.clip(rel,-.10,.22); lum=lum+.8*(lum-G(lum,2.2*SS))
+    new=np.clip(1-age/.16,0,1); lip=splat(px[ok],py[ok],(near*new)[ok],1.6*SS)/np.maximum(G(W,1.3*SS),W.max()*1e-5); rel=rel*np.clip(1-1.6*lip,0,1)
+    lum=.10+.86*Bq+np.clip(rel,-.10,.12); lum=lum+.8*(lum-G(lum,2.2*SS))
     churn=np.clip((WL+.17-z)/.17,0,1); Cn=splat(px[ok],py[ok],(near*churn)[ok],2.*SS)/np.maximum(G(W,1.75*SS),W.max()*1e-5); lum=lum+.30*np.clip(Cn,0,1)
     age=(t-dp)%T; ok=age<dT; Sp=np.zeros((C,C))
     for g in (0,.35,.7):          # short motion blur
         ag=age-g/30.; px,py=proj(d,dx0+dvx*ag,dy0+dvy*ag,WL+dvz*ag-.5*GR*ag**2); Sp+=splat(px[ok],py[ok],dw[ok]*(1-(age/dT)[ok]*.6),.55*SS)
     sa=np.clip(Sp*2.6,0,1)*.9
-    lum=.34+.66*np.clip(lum,0,1); sa=sa*(1-.75*al); A=1-(1-al)*(1-sa); L=(np.clip(lum,.2,1)*al*(1-sa)+.98*sa)/np.maximum(A,1e-4); out["jet"]=(np.clip(L,.18,1),np.clip(A,0,1))
+    lum=.26+.74*np.clip(lum,0,1); sa=sa*(1-.75*al); A=1-(1-al)*(1-sa); L=(np.clip(lum,.2,1)*al*(1-sa)+.98*sa)/np.maximum(A,1e-4); out["jet"]=(np.clip(L,.14,1),np.clip(A,0,1))
     F=np.zeros((C,C))
     for g in range(2):
         age=((t-cp)%T+g*T); u=np.minimum(age/cL,1); ok=(u<1)[ci]; e=1-np.exp(-2.2*age)
         X=land_x[j]*1.1+np.cos(ca)*cs*e*1.2; Y=land_y[j]+np.sin(ca)*cs*e+DRIFT*e; rad=cr*(1+1.9*u)
         x=X[ci]+rad[ci]*fr*np.cos(fa); y=Y[ci]+rad[ci]*fr*np.sin(fa)*.85; w=((1-u)**1.2*np.minimum(1,age*10))[ci]
-        ok&=y>.62; px,py=proj(d,x,y,np.full_like(x,WL)); F+=splat(px[ok],py[ok],w[ok],.9*SS)
+        ok&=y>YN-.25; px,py=proj(d,x,y,np.full_like(x,WL)); F+=splat(px[ok],py[ok],w[ok],.9*SS)
     F/=np.percentile(F[F>F.max()*.03],72); FA=np.clip(1-np.exp(-1.15*F**1.7),0,1); FA=np.clip(FA*.9+.25*(FA-G(FA,2*SS)),0,.92); h=G(F,.8*SS)-G(F,3*SS); out["foam"]=(np.clip(.74+.30*h,.45,1),FA)
     return out
 def img(L,A):

@@ -69,17 +69,17 @@ local function lighten(color, amount)
 end
 
 -- Hand-picked colours for the fluids of the vanilla planets; anything else is derived from the fluid itself.
--- primary: jet, secondary: foam, tertiary: glow, quaternary: sight glass
+-- graphics.lua says what each tint colours.
 local NO_GLOW = { 0, 0, 0, 0 }
 local TINTS = {
   ["water"] = {
-    primary = { 0.6, 0.85, 1, 1 }, secondary = { 0.86, 0.96, 1, 1 }, tertiary = NO_GLOW, quaternary = { 0.22, 0.56, 0.8, 1 },
+    primary = { 0.5, 0.79, 1, 1 }, secondary = { 0.86, 0.96, 1, 1 }, tertiary = NO_GLOW, quaternary = { 0.42, 0.72, 0.96, 1 },
   },
   ["lava"] = {
-    primary = { 1, 0.52, 0.17, 1 }, secondary = { 1, 0.4, 0.09, 1 }, tertiary = { 1, 0.52, 0.17, 1 }, quaternary = { 1, 0.5, 0.16, 1 },
+    primary = { 0.85, 0.2, 0.02, 1 }, secondary = { 1, 0.36, 0.06, 1 }, tertiary = { 0.95, 0.52, 0.1, 1 }, quaternary = { 0.8, 0.17, 0.02, 1 },
   },
   ["heavy-oil"] = {
-    primary = { 0.66, 0.36, 0.17, 1 }, secondary = { 0.6, 0.35, 0.2, 1 }, tertiary = NO_GLOW, quaternary = { 0.6, 0.22, 0.05, 1 },
+    primary = { 0.42, 0.21, 0.1, 1 }, secondary = { 0.48, 0.27, 0.15, 1 }, tertiary = NO_GLOW, quaternary = { 0.36, 0.17, 0.08, 1 },
   },
 }
 
@@ -90,7 +90,7 @@ local function tints(fluid)
   local base, flow = rgb(fluid.base_color), rgb(fluid.flow_color)
   local average = { (base[1] + flow[1]) / 2, (base[2] + flow[2]) / 2, (base[3] + flow[3]) / 2 }
   return {
-    primary = lighten(average, 0.5),
+    primary = lighten(average, 0.35),
     secondary = lighten(average, 0.75),
     tertiary = NO_GLOW,
     quaternary = lighten(base, 0.2),

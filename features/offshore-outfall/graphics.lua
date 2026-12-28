@@ -1,14 +1,11 @@
 local sprites = require("features.offshore-outfall.sprites")
 
 local PATH = "__factorio-macintacos-tweaks__/graphics/offshore-outfall/"
-local FRAMES = 32
 
 local graphics = { icon = PATH .. "icon.png" }
 
--- Still sheets are repeated so they can share a layer stack with the 32-frame ones.
 local function sheet(name, extra)
   local size = sprites[name]
-  local still = size.frame_count == 1
   local animation = {
     filename = PATH .. name .. ".png",
     priority = "high",
@@ -16,7 +13,7 @@ local function sheet(name, extra)
     height = size.height,
     line_length = size.line_length,
     frame_count = size.frame_count,
-    repeat_count = still and FRAMES or nil,
+    animation_speed = size.frame_count > 1 and 0.5 or nil,
     scale = size.scale,
     shift = size.shift,
   }
@@ -27,39 +24,49 @@ local function sheet(name, extra)
 end
 
 local function machine(direction)
-  return {
-    layers = {
-      sheet(direction .. "-body", { animation_speed = 0.5 }),
-      sheet(direction .. "-moving", { animation_speed = 0.5 }),
-      sheet(direction .. "-shadow", { animation_speed = 0.5, draw_as_shadow = true }),
-    },
-  }
+  return { layers = { sheet(direction .. "-body"), sheet(direction .. "-shadow", { draw_as_shadow = true }) } }
 end
 
+-- Later entries are drawn over earlier ones.
+local order = 0
 local function visualisation(suffix, properties, extra)
+  order = order + 1
+  properties.secondary_draw_order = order
   for _, direction in pairs({ "north", "east", "south", "west" }) do
     properties[direction .. "_animation"] = sheet(direction .. suffix, extra)
   end
   return properties
 end
 
+local SHINE = { blend_mode = "additive" }
+local GLOW = { blend_mode = "additive", draw_as_glow = true }
+
 graphics.graphics_set = {
   animation = { north = machine("north"), east = machine("east"), south = machine("south"), west = machine("west") },
+  status_colors = {
+    working = { 0.25, 1, 0.35, 1 },
+    low_power = { 1, 0.6, 0.1, 1 },
+    idle = { 1, 0.6, 0.1, 1 },
+    insufficient_input = { 1, 0.6, 0.1, 1 },
+    full_output = { 1, 0.6, 0.1, 1 },
+    disabled = { 1, 0.16, 0.1, 1 },
+    no_power = { 0, 0, 0, 0 },
+  },
+  -- Recipe tints: primary is the falling fluid, secondary its foam, tertiary the light it gives off (only lava has any)
+  -- and quaternary the fluid in the basin, which always shows what the outfall is locked to.
   working_visualisations = {
     visualisation("-foam", {
       fadeout = true, constant_speed = true, apply_recipe_tint = "secondary", render_layer = "ground-patch-higher2",
-    }, { animation_speed = 0.5 }),
-    -- The sight glass always shows which fluid the outfall is locked to.
-    visualisation("-window", {
-      always_draw = true, apply_recipe_tint = "quaternary", secondary_draw_order = 1,
-    }, { animation_speed = 0.5 }),
-    visualisation("-jet", {
-      fadeout = true, constant_speed = true, apply_recipe_tint = "primary", secondary_draw_order = 2,
-    }, { animation_speed = 0.5 }),
-    -- Lava lights itself up; every other fluid has a transparent tint here.
-    visualisation("-jet", {
-      fadeout = true, constant_speed = true, apply_recipe_tint = "tertiary", secondary_draw_order = 3,
-    }, { animation_speed = 0.5, draw_as_glow = true, blend_mode = "additive" }),
+    }),
+    visualisation("-pool", { always_draw = true, apply_recipe_tint = "quaternary" }),
+    visualisation("-pool", { always_draw = true, apply_recipe_tint = "tertiary" }, GLOW),
+    visualisation("-lit", { always_draw = true, apply_recipe_tint = "tertiary" }, GLOW),
+    visualisation("-gloss", { always_draw = true }, SHINE),
+    visualisation("-jet", { fadeout = true, constant_speed = true, apply_recipe_tint = "primary" }),
+    visualisation("-jet", { fadeout = true, constant_speed = true, apply_recipe_tint = "tertiary" }, GLOW),
+    visualisation("-shine", { fadeout = true, constant_speed = true }, SHINE),
+    visualisation("-wheel", { always_draw = true }),
+    visualisation("-lamps", { always_draw = true, apply_tint = "status" }, GLOW),
   },
 }
 
@@ -100,7 +107,7 @@ graphics.remnants = {
   expires = false,
   final_render_layer = "remnants",
   remove_on_tile_placement = false,
-  animation = sheet("remnants", { direction_count = 1, repeat_count = 1 }),
+  animation = sheet("remnants", { direction_count = 1 }),
 }
 
 return graphics

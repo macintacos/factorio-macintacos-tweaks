@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.4.0
+Date: 2026-12-27
+  Graphics:
+    - New offshore outfall. A geared turbine wheel turns in an open basin, so you can see which fluid it handles, and the fluid runs out under a sluice gate.
+    - Status lamps show whether the outfall is running, waiting for fluid or switched off.
+    - Lava lights up the machine, and heavy oil has a gloss of its own.
+    - New icon.
+---------------------------------------------------------------------------------------------------
 Version: 0.3.0
 Date: 2026-12-27
   Graphics:

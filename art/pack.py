@@ -32,47 +32,45 @@ def shadow(d,folder,px,water):
     k=np.clip((k-.03)*1.15,0,1); x,y=grid(px); ahead=x*FWD[d][0]+y*FWD[d][1]
     if water: f=1-.35*np.clip((ahead-.45)/.5,0,1); c=c*f; k=k*f*f
     return pic(np.dstack([np.zeros((*c.shape,3)),255*(1-(1-np.clip(c*1.1,0,1))*(1-.75*k))]))
-def rolling_texture(n=128,seed=3):
-    """Streaks that repeat along the pipe, so scrolling them loops."""
-    r=np.random.default_rng(seed).standard_normal((n,n)); r=gaussian_filter(r,(13,2.2),mode="wrap"); r=(r-r.min())/(r.max()-r.min()); return np.clip((r-.28)/.44,0,1)
-TEX=rolling_texture()
-def window(d):
-    """Fluid behind the sight glass, streaming towards the spout. Shading comes from the render."""
-    a=arr(load(f"{ren}/{d}-glass-00.png",64)); x,y=grid(64); fx,fy=FWD[d]; o=[]
-    for f in range(NF):
-        s=TEX[((((x*fx+y*fy)/.5-f/NF)%1)*128).astype(int),(((x*fy+y*fx)/1.2+.5)%1*127).astype(int)]
-        l=np.clip(a[...,:3]*(.38+.80*s[...,None]**1.3),0,255); o.append(pic(np.dstack([l,a[...,3:]])))
-    return o
+def lum(im): a=arr(im); return a[...,:3].mean(-1)*a[...,3]/255
+def light(l): l=np.clip(l,0,255); return pic(np.dstack([l,l,l,np.full(l.shape,255.)]))        # for additive sheets: black adds nothing
+def trim(ims,floor=6):
+    """Additive sheets are cropped by brightness, not by alpha."""
+    for im in ims:
+        a=arr(im).copy(); a[...,3]=np.where(a[...,:3].max(-1)>floor,255,0); yield pic(a)
+def halo(im,r,k):
+    """Lamp lenses with the glow around them."""
+    l=lum(im); return light(l+k*gaussian_filter(l,r)*r)
 for d in D:
-    big=lambda p: Image.open(f"{ren}/{d}-{p}.png").convert("RGBA")
-    raw=load(f"{ren}/{d}-body-00.png",64); body=grade(big("body-00")); save(f"{d}-body",[body],64)
-    frames=[big(f"moving-{f:02d}") for f in range(NF)]; small=[load(f"{ren}/{d}-moving-{f:02d}.png",64) for f in range(NF)]
-    l,t,r_,b=[float(v) for v in open(f"{ren}/{d}-moving.txt").read().split()]; x,y=grid(64); inside=(x>l+.035)&(x<r_-.035)&(y>t+.035)&(y<b-.035)
-    base=arr(raw); m=np.zeros(base.shape[:2],bool)
-    for f in small: m|=np.abs(arr(f)-base).max(-1)>22
-    m=binary_dilation(m&inside,iterations=1)&inside
-    save(f"{d}-moving",[alpha(grade(f),arr(q.getchannel("A"))*m) for f,q in zip(frames,small)],64)
-    save(f"{d}-shadow",[shadow(d,"",64,True)],64)
-    save(f"{d}-window",window(d),64)
+    big=lambda p,f=0: Image.open(f"{ren}/{d}-{p}-{f:02d}.png").convert("RGBA")
+    raw=halve(big("body")); save(f"{d}-body",[grade(big("body"))],64); save(f"{d}-shadow",[shadow(d,"",64,True)],64)
+    save(f"{d}-wheel",[grade(big("moving",f)) for f in range(NF)],64)
+    save(f"{d}-pool",[halve(big("fluid",f)) for f in range(NF)],64)
+    save(f"{d}-gloss",list(trim(light(np.minimum(lum(halve(big("gloss",f)))*.9,95)) for f in range(NF))),64)
+    save(f"{d}-lamps",list(trim([halo(halve(big("led")),2.2,.55)],3)),64)
+    save(f"{d}-lit",list(trim([light(lum(halve(big("lit")))*.8)],3)),64)
     jets=[Image.open(f"{flu}/{d}-jet-{f:02d}.png") for f in range(NF)]
-    if d!="south":  # the spout stands in front of its own water
+    if d!="south":  # the machine stands in front of its own water
         front=1-arr(raw.getchannel("A"))/255; jets=[alpha(j,arr(j.getchannel("A"))*front) for j in jets]
     save(f"{d}-jet",jets,64); save(f"{d}-foam",[Image.open(f"{flu}/{d}-foam-{f:02d}.png") for f in range(NF)],64)
+    save(f"{d}-shine",list(trim(light(np.clip((arr(j)[...,0]/255-.60)/.34,0,1)**1.3*arr(j)[...,3]*.36) for j in jets)),64)
 # reflection: red marks where the water darkens, one variation per direction
 R=Image.new("RGBA",(132*4,156))
 for i,d in enumerate(D):
     a=load(f"{ren}/{d}-body-00.png",32).getchannel("A").crop((80-66,80-78,80+66,80+78)).filter(ImageFilter.GaussianBlur(5)); o=Image.new("RGBA",(132,156),(255,0,0,0)); o.putalpha(a); R.paste(o,(132*i,0))
 R.save(f"{gdir}/reflection.png",optimize=True)
 # wreckage; corpses draw no separate shadow, so it is part of the picture
-w=grade(Image.open(f"{ren}/rem/north-main-00.png").convert("RGBA")); a=w.getchannel("A"); w=ImageEnhance.Brightness(ImageEnhance.Color(w).enhance(.78)).enhance(.80); w.putalpha(a)
+w=grade(Image.open(f"{ren}/rem/north-main-00.png").convert("RGBA")); a=w.getchannel("A"); w=ImageEnhance.Brightness(ImageEnhance.Color(w).enhance(.72)).enhance(.72); w.putalpha(a)
 base=shadow("north","rem/",64,False); base.putalpha(base.getchannel("A").point(lambda v:int(v*.55))); base.alpha_composite(w); save("remnants",[base],64)
 # icon with mipmaps, and the mod thumbnail
-n=640; big=lambda p: Image.open(p).convert("RGBA").resize((n,n),Image.LANCZOS)
+n=640; big=lambda p: Image.open(f"{ren}/icon/{p}.png").convert("RGBA").resize((n,n),Image.LANCZOS)
 def water(p,lo,hi):
-    a=arr(big(p)); L=np.clip((a[...,:1]/255-.42)/.56,0,1)**1.1; return pic(np.concatenate([(np.array(lo)*(1-L)+np.array(hi)*L)*255,np.clip((a[...,3:]-40)*2.4,0,255)],-1))
-I=grade(Image.open(f"{ren}/icon/north-main-00.png").convert("RGBA")); a=I.getchannel("A"); I=ImageEnhance.Color(ImageEnhance.Brightness(I).enhance(1.30)).enhance(1.12); I.putalpha(a)
-j=water(f"{flu}/icon-jet-08.png",(.03,.24,.46),(.80,.97,1)); j.putalpha(ImageChops.multiply(j.getchannel("A"),ImageChops.invert(a)))
-C=Image.new("RGBA",(n,n)); C.alpha_composite(water(f"{flu}/icon-foam-08.png",(.10,.42,.62),(.78,.95,1))); C.alpha_composite(j); C.alpha_composite(I); C.alpha_composite(tint(big(f"{ren}/icon/north-glass-00.png"),(.4,1.,1.5)))
+    a=arr(big(p)); L=np.clip((a[...,:1]/255-.24)/.66,0,1); return pic(np.concatenate([(np.array(lo)*(1-L)+np.array(hi)*L)*255,np.clip((a[...,3:]-30)*2.2,0,255)],-1))
+def bright(im,b,c): a=im.getchannel("A"); im=ImageEnhance.Color(ImageEnhance.Brightness(im).enhance(b)).enhance(c); im.putalpha(a); return im
+def plus(im,l): a=arr(im).copy(); a[...,:3]+=lum(l)[...,None]; return pic(a)
+C=Image.new("RGBA",(n,n)); C.alpha_composite(water("icon-foam-08",(.12,.46,.70),(.80,.96,1)))
+C.alpha_composite(bright(grade(Image.open(f"{ren}/icon/north-body-00.png").convert("RGBA")),1.45,1.05)); C.alpha_composite(water("north-fluid-00",(.02,.26,.60),(.42,.80,1))); C=plus(C,tint(halve(Image.open(f"{ren}/icon/north-gloss-00.png").convert("RGBA")),(.35,.35,.35)))
+C.alpha_composite(water("icon-jet-08",(.03,.28,.60),(.58,.88,1))); C.alpha_composite(bright(grade(Image.open(f"{ren}/icon/north-moving-00.png").convert("RGBA")),1.45,1.05))
 b=bbox([C],90); s=max(b[2]-b[0],b[3]-b[1])*1.02; cx,cy=(b[0]+b[2])/2,(b[1]+b[3])/2; C=C.crop((int(cx-s/2),int(cy-s/2),int(cx+s/2),int(cy+s/2)))
 out=Image.new("RGBA",(120,64)); x=0
 for z,sharpen,light in ((64,95,1.),(32,95,1.06),(16,60,1.12),(8,60,1.15)):
