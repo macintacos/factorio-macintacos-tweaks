@@ -1,0 +1,1 @@
+-- The tests live in the mod, so that they can also run on a save.

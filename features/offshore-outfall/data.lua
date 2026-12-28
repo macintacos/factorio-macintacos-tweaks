@@ -1,0 +1,94 @@
+local item_sounds = require("__base__.prototypes.item_sounds")
+local hit_effects = require("__base__.prototypes.entity.hit-effects")
+local sounds = require("__base__.prototypes.entity.sounds")
+local constants = require("features.offshore-outfall.constants")
+local graphics = require("features.offshore-outfall.graphics")
+
+-- Placement rules, power, flow rate and unlock are copied from the offshore pump in data-final-fixes, once other mods
+-- have finished changing it. The values here are the vanilla ones.
+local pump = data.raw["offshore-pump"]["offshore-pump"]
+
+data:extend({
+  { type = "recipe-category", name = constants.category, hidden = true },
+  {
+    type = "item",
+    name = constants.entity,
+    icon = graphics.icon,
+    subgroup = "extraction-machine",
+    order = "b[fluids]-a[offshore-pump]-b[outfall]",
+    inventory_move_sound = item_sounds.fluid_inventory_move,
+    pick_sound = item_sounds.fluid_inventory_pickup,
+    drop_sound = item_sounds.fluid_inventory_move,
+    place_result = constants.entity,
+    stack_size = 20,
+  },
+  {
+    type = "recipe",
+    name = constants.entity,
+    enabled = false,
+    ingredients = {
+      { type = "item", name = "pipe", amount = 3 },
+      { type = "item", name = "iron-gear-wheel", amount = 2 },
+      { type = "item", name = "electronic-circuit", amount = 2 },
+    },
+    results = { { type = "item", name = constants.entity, amount = 1 } },
+  },
+  graphics.remnants,
+  {
+    -- An assembling machine whose recipe is locked to the fluid it stands in. That gives us an input that refuses other
+    -- fluids, circuit conditions and consumption statistics from the engine, with no per-tick script.
+    type = "assembling-machine",
+    name = constants.entity,
+    icon = graphics.icon,
+    flags = { "placeable-neutral", "player-creation", "filter-directions" },
+    minable = { mining_time = 0.1, result = constants.entity },
+    max_health = 150,
+    corpse = graphics.remnants.name,
+    dying_explosion = "offshore-pump-explosion",
+    resistances = table.deepcopy(pump.resistances),
+    collision_mask = table.deepcopy(pump.collision_mask),
+    collision_box = table.deepcopy(pump.collision_box),
+    selection_box = { { -0.6, -1.49 }, { 0.6, 0.49 } },
+    tile_width = 1,
+    tile_height = 1,
+    tile_buildability_rules = table.deepcopy(pump.tile_buildability_rules),
+    placeable_position_visualization = table.deepcopy(pump.placeable_position_visualization),
+    damaged_trigger_effect = hit_effects.entity(),
+    impact_category = "metal",
+    crafting_categories = { constants.category },
+    crafting_speed = 1,
+    energy_source = { type = "void" },
+    energy_usage = "60kW",
+    allowed_effects = {},
+    module_slots = 0,
+    fluid_boxes_off_when_no_fluid_recipe = false,
+    fluid_boxes = {
+      {
+        production_type = "input",
+        volume = 400,
+        pipe_covers = pipecoverspictures(),
+        pipe_connections = {
+          { flow_direction = "input", direction = defines.direction.south, position = { 0, 0 } },
+        },
+      },
+    },
+    circuit_connector = graphics.circuit_connector,
+    circuit_wire_max_distance = default_circuit_wire_max_distance,
+    icon_draw_specification = { scale = 0.5, shift = { 0, -0.1 } },
+    show_recipe_icon_on_map = false,
+    open_sound = sounds.machine_open,
+    close_sound = sounds.machine_close,
+    working_sound = {
+      sound = {
+        filename = "__base__/sound/entity/pump/pump-fluid-flow.ogg",
+        volume = 0.5,
+        audible_distance_modifier = 0.6,
+      },
+      max_sounds_per_prototype = 3,
+      fade_in_ticks = 10,
+      fade_out_ticks = 30,
+    },
+    graphics_set = graphics.graphics_set,
+    water_reflection = graphics.water_reflection,
+  },
+})

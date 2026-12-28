@@ -1,0 +1,9 @@
+{
+  "name": "mac-tweaks-tests",
+  "version": "0.0.1",
+  "title": "Mac's Tweaks tests",
+  "author": "macintacos",
+  "description": "Automated tests. Only does anything when Factorio is started by tests/run.sh.",
+  "factorio_version": "2.1",
+  "dependencies": ["base", "factorio-macintacos-tweaks"]
+}

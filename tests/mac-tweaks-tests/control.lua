@@ -1,0 +1,267 @@
+if not script.test_arg then
+  return
+end
+
+local OUTFALL = "mac-offshore-outfall"
+local DIRECTIONS = {
+  north = { defines.direction.north, 0, -1 },
+  east = { defines.direction.east, 1, 0 },
+  south = { defines.direction.south, 0, 1 },
+  west = { defines.direction.west, -1, 0 },
+}
+local LAND = prototypes.tile["grass-1"] and "grass-1" or "landfill"
+
+local failures, checks = {}, 0
+local function check(ok, message)
+  checks = checks + 1
+  if not ok then
+    failures[#failures + 1] = message
+    log("FAIL " .. message)
+  end
+end
+local function equal(actual, expected, message)
+  check(actual == expected, message .. ": expected " .. serpent.line(expected) .. ", got " .. serpent.line(actual))
+end
+
+-- A steps list: { tick offset, function }. State lives in locals, as a test run is never saved.
+local steps, start = {}, nil
+local function at(tick, step)
+  steps[#steps + 1] = { tick = tick, run = step }
+end
+
+local surface, player
+local next_site = 0
+-- A 16x16 patch of land with `tile` covering the half that `direction` faces. Returns the outfall's position.
+local function site(tile, direction)
+  local ox, oy = (next_site % 24) * 20 - 240, math.floor(next_site / 24) * 20 - 200
+  next_site = next_site + 1
+  local d, tiles = DIRECTIONS[direction], {}
+  for x = -8, 7 do
+    for y = -8, 7 do
+      local ahead = x * d[2] + y * d[3]
+      tiles[#tiles + 1] = { name = ahead > 0 and tile or LAND, position = { ox + x, oy + y } }
+    end
+  end
+  surface.set_tiles(tiles, false)
+  return { x = ox + 0.5, y = oy + 0.5 }, d
+end
+
+local function place(tile, direction, fluid, extra)
+  local position, d = site(tile, direction)
+  local args = { name = OUTFALL, position = position, direction = d[1], force = "player", raise_built = true }
+  for key, value in pairs(extra or {}) do args[key] = value end
+  if fluid then
+    local source = surface.create_entity({
+      name = "infinity-pipe", position = { position.x - d[2], position.y - d[3] }, force = "player",
+    })
+    source.set_infinity_pipe_filter({ name = fluid, percentage = 1, mode = "at-least" })
+  end
+  local outfall = surface.create_entity(args)
+  if outfall and outfall.valid and outfall.name == OUTFALL and outfall.electric_buffer_size then
+    surface.create_entity({
+      name = "electric-energy-interface", position = { position.x - d[2] * 4 + d[3] * 3, position.y - d[3] * 4 + d[2] * 3 }, force = "player",
+    })
+    surface.create_entity({
+      name = "substation", position = { position.x - d[2] * 3 - d[3] * 3, position.y - d[3] * 3 - d[2] * 3 }, force = "player",
+    })
+  end
+  return outfall, position, d
+end
+
+local RED = defines.wire_connector_id.circuit_red
+local function wired_signal(outfall, position, d)
+  local combinator = surface.create_entity({
+    name = "constant-combinator", position = { position.x - d[2] * 2 + d[3] * 2, position.y - d[3] * 2 + d[2] * 2 }, force = "player",
+  })
+  combinator.get_wire_connector(RED, true).connect_to(outfall.get_wire_connector(RED, true))
+  local section = combinator.get_or_create_control_behavior().get_section(1)
+  return function(name, value)
+    section.set_slot(1, { value = { type = "virtual", name = name, quality = "normal" }, min = value })
+  end
+end
+
+local A, B = { type = "virtual", name = "signal-A" }, { type = "virtual", name = "signal-B" }
+local LATCH = {
+  enabled = true,
+  set = { signal = A, comparator = ">", constant = 100 },
+  reset = { signal = A, comparator = "<", constant = 20 },
+}
+local TAG = "mac-offshore-outfall-latch"
+
+local function tests()
+  local rate = prototypes.entity["offshore-pump"].get_pumping_speed and prototypes.entity["offshore-pump"].get_pumping_speed() or 20
+  -- Every natural fluid, every direction ---------------------------------------------------------------------------
+  local tile_of, skipped = {}, {}
+  for name, tile in pairs(prototypes.tile) do
+    if tile.fluid and not (tile_of[tile.fluid.name]) then
+      -- Only tiles an offshore pump can use.
+      surface.set_tiles({ { name = LAND, position = { 990, 990 } } }, false)
+      local tiles = {}
+      for x = -4, 4 do for y = -4, 4 do tiles[#tiles + 1] = { name = y < 0 and name or LAND, position = { 1000 + x, 1000 + y } } end end
+      surface.set_tiles(tiles, false)
+      local where = { name = "offshore-pump", position = { 1000.5, 1000.5 }, direction = defines.direction.north, force = "player" }
+      local pump_ok = surface.can_place_entity(where)
+      where.name = OUTFALL
+      equal(surface.can_place_entity(where), pump_ok, "placement rules match the pump on " .. name)
+      if pump_ok then tile_of[tile.fluid.name] = name else skipped[name] = tile.fluid.name end
+    end
+  end
+  log("fluids: " .. serpent.line(tile_of) .. " | tiles pumps refuse: " .. serpent.line(skipped))
+  check(tile_of["water"], "water is a natural fluid")
+
+  local running, refusing = {}, {}
+  for fluid, tile in pairs(tile_of) do
+    for direction in pairs(DIRECTIONS) do
+      local outfall = place(tile, direction, fluid)
+      equal(outfall.get_recipe() and outfall.get_recipe().name, "mac-outfall-" .. fluid, "recipe " .. fluid .. " " .. direction)
+      check(outfall.recipe_locked, "recipe locked")
+      running[#running + 1] = { outfall, fluid .. " " .. direction }
+    end
+    local wrong = fluid == "water" and "sulfuric-acid" or "water"
+    refusing[#refusing + 1] = { place(tile, "north", wrong), wrong .. " into " .. fluid }
+  end
+  at(120, function()
+    for _, case in pairs(running) do case.before = case[1].products_finished end
+  end)
+  at(240, function()
+    for _, case in pairs(running) do
+      local batches = case[1].products_finished - case.before
+      check(batches >= 23 and batches <= 25, "full flow for " .. case[2] .. ": " .. batches .. " of 24 batches, status " .. tostring(case[1].status))
+    end
+    for _, case in pairs(refusing) do
+      equal(case[1].products_finished, 0, "refuses " .. case[2])
+      equal(case[1].get_fluid_count(), 0, "takes no " .. case[2])
+    end
+  end)
+
+  -- Placement -------------------------------------------------------------------------------------------------------
+  local position = site(LAND, "north")
+  local probe = { name = OUTFALL, position = position, direction = defines.direction.north, force = "player" }
+  equal(surface.can_place_entity(probe), false, "cannot be placed inland")
+  position = site(tile_of["water"], "north")
+  probe.position = { position.x, position.y - 4 }
+  equal(surface.can_place_entity(probe), false, "cannot be placed out in the water")
+  probe.position, probe.direction = position, defines.direction.south
+  equal(surface.can_place_entity(probe), false, "cannot be placed facing land")
+
+  -- Circuit condition -----------------------------------------------------------------------------------------------
+  local switched, where, d = place(tile_of["water"], "east", "water")
+  local send = wired_signal(switched, where, d)
+  local behavior = switched.get_or_create_control_behavior()
+  behavior.circuit_enable_disable = true
+  behavior.circuit_condition = { first_signal = A, comparator = ">", constant = 5 }
+  send("signal-A", 1)
+  at(20, function() equal(switched.disabled_by_control_behavior, true, "circuit condition off"); send("signal-A", 9) end)
+  at(30, function() equal(switched.disabled_by_control_behavior, false, "circuit condition on") end)
+  at(60, function() check(switched.products_finished > 0, "pumps once the circuit condition is met") end)
+
+  -- SR latch --------------------------------------------------------------------------------------------------------
+  local latched, lwhere, ld = place(tile_of["water"], "south", "water")
+  local lsend = wired_signal(latched, lwhere, ld)
+  latched.destroy()
+  local ghost = surface.create_entity({
+    name = "entity-ghost", inner_name = OUTFALL, position = lwhere, direction = ld[1], force = "player", tags = { [TAG] = LATCH },
+  })
+  local _, revived = ghost.revive({ raise_revive = true })
+  latched = revived
+  lsend = wired_signal(latched, { x = lwhere.x, y = lwhere.y - 1 }, ld)
+  lsend("signal-A", 50)
+  local sequence = { { 50, false }, { 150, true }, { 50, true }, { 10, false }, { 50, false }, { 101, true }, { 20, true }, { 19, false } }
+  for index, case in ipairs(sequence) do
+    at(10 + index * 10, function() lsend("signal-A", case[1]) end)
+    at(17 + index * 10, function()
+      equal(not latched.disabled_by_script, case[2], "latch step " .. index .. " with A=" .. case[1])
+      equal(latched.custom_status == nil, case[2], "latch status step " .. index)
+    end)
+  end
+  -- Set wins over Reset.
+  local both, bwhere, bd = place(tile_of["water"], "south", "water")
+  both.destroy()
+  local both_config = { enabled = true, set = { signal = A, comparator = ">", constant = 0 }, reset = { signal = A, comparator = ">", constant = 0 } }
+  ghost = surface.create_entity({ name = "entity-ghost", inner_name = OUTFALL, position = bwhere, direction = bd[1], force = "player", tags = { [TAG] = both_config } })
+  _, both = ghost.revive({ raise_revive = true })
+  local bsend = wired_signal(both, bwhere, bd)
+  bsend("signal-A", 5)
+  at(20, function() equal(both.disabled_by_script, false, "Set wins when both hold") end)
+
+  -- Death ---------------------------------------------------------------------------------------------------------------
+  -- (Copy and paste and the panel need a real client: test mode sends neither event.)
+  at(110, function()
+    local copy = latched.clone({ position = { lwhere.x + 4, lwhere.y } })
+    check(copy and copy.disabled_by_script, "a clone keeps the latch and its state")
+    if copy then copy.destroy() end
+  end)
+  at(120, function()
+    equal(latched.valid and latched.disabled_by_script, true, "latch is off after the sequence")
+    latched.die()
+    local ghosts = surface.find_entities_filtered({ ghost_name = OUTFALL })
+    equal(#ghosts, 1, "dead outfall leaves a ghost")
+    local tags = ghosts[1] and ghosts[1].tags and ghosts[1].tags[TAG]
+    equal(tags and tags.set.constant, 100, "ghost keeps the latch settings")
+  end)
+
+  -- The circuit network's "Set recipe" can't get around the fluid lock --------------------------------------------------
+  local stubborn, sposition, sd = place(tile_of["water"], "north", "water")
+  local combinator = surface.create_entity({ name = "constant-combinator", position = { sposition.x + 3, sposition.y + 3 }, force = "player" })
+  combinator.get_wire_connector(RED, true).connect_to(stubborn.get_wire_connector(RED, true))
+  local other = tile_of["lava"] and "lava" or "water"
+  combinator.get_or_create_control_behavior().get_section(1).set_slot(1, {
+    value = { type = "recipe", name = "mac-outfall-" .. other, quality = "normal" }, min = 1,
+  })
+  stubborn.get_or_create_control_behavior().circuit_set_recipe = true
+  at(60, function()
+    equal(stubborn.get_recipe() and stubborn.get_recipe().name, "mac-outfall-water", "recipe survives 'Set recipe'")
+  end)
+
+  -- Ground changing in front ------------------------------------------------------------------------------------------
+  local buried, bposition = place(tile_of["water"], "north", "water")
+  at(100, function()
+    local tiles = {}
+    for x = -3, 3 do for y = -4, -1 do tiles[#tiles + 1] = { name = LAND, position = { bposition.x + x, bposition.y + y } } end end
+    surface.set_tiles(tiles, true, true, true, true)
+    if buried.valid then
+      equal(buried.get_recipe(), nil, "stops when the water is filled in")
+      check(buried.custom_status, "says why it stopped")
+    end
+  end)
+
+  -- Unlock ------------------------------------------------------------------------------------------------------------
+  local technology_unlocks = false
+  for _, technology in pairs(prototypes.technology) do
+    for _, effect in pairs(technology.effects) do
+      if effect.type == "unlock-recipe" and effect.recipe == OUTFALL then technology_unlocks = true end
+    end
+  end
+  check(technology_unlocks or prototypes.recipe[OUTFALL].enabled, "can be unlocked")
+  if script.test_arg == "save" then
+    equal(player.force.recipes[OUTFALL].enabled, player.force.recipes["offshore-pump"].enabled, "unlocked in the save if the pump is")
+  end
+end
+
+script.on_event(defines.events.on_tick, function(event)
+  if not start then
+    start = event.tick
+    player = game.players[1]
+    surface = game.create_surface("mac-tweaks-tests")
+    surface.generate_with_lab_tiles = true
+    surface.request_to_generate_chunks({ 0, 0 }, 9)
+    surface.request_to_generate_chunks({ 1000, 1000 }, 1)
+    surface.force_generate_chunk_requests()
+    player.force.character_reach_distance_bonus = 2000
+    if not player.character then
+      player.set_controller({ type = defines.controllers.god })
+    end
+    player.teleport({ -245, -205 }, surface)
+    player.force.create_ghost_on_entity_death = true
+    tests()
+  end
+  local now, last = event.tick - start, 0
+  for _, step in pairs(steps) do
+    if step.tick == now then step.run() end
+    last = math.max(last, step.tick)
+  end
+  if now > last then
+    log(("RESULT %d checks, %d failed"):format(checks, #failures))
+    script.finish_test(#failures == 0)
+  end
+end)

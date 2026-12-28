@@ -1,0 +1,18 @@
+{
+  "name": "factorio-macintacos-tweaks",
+  "version": "0.1.0",
+  "title": "Mac's Tweaks",
+  "author": "macintacos",
+  "homepage": "https://github.com/macintacos/factorio-macintacos-tweaks",
+  "description": "A growing collection of small additions. Offshore outfall: pump excess water, lava, heavy oil and other natural fluids back where they came from, with circuit control and a built-in SR latch.",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1",
+    "? space-age",
+    "? aai-industry",
+    "? Krastorio2",
+    "? Krastorio2-spaced-out",
+    "? maraxsis",
+    "? planet-muluna"
+  ]
+}
