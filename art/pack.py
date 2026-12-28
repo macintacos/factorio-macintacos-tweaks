@@ -6,7 +6,7 @@ import numpy as np
 from grade import grade, halve
 ren, flu, repo = sys.argv[1:4]
 gdir=f"{repo}/graphics/offshore-outfall"; os.makedirs(gdir,exist_ok=True)
-D=["north","east","south","west"]; T=5; NF=32; meta={}
+D=["north","east","south","west"]; T=7; NF=32; meta={}
 arr=lambda im: np.asarray(im,dtype=np.float32)
 pic=lambda a: Image.fromarray(np.clip(a+.5,0,255).astype("uint8"),"RGBA")
 def load(p,px):
@@ -30,7 +30,7 @@ def shadow(d,folder,px,water):
     """The cast shadow plus soft contact shading, weaker where it falls on water."""
     c=arr(load(f"{ren}/{folder}{d}-shadow-00.png",px).getchannel("A"))/255; k=arr(load(f"{ren}/{folder}{d}-contact-00.png",px).getchannel("A"))/255
     k=np.clip((k-.03)*1.15,0,1); x,y=grid(px); ahead=x*FWD[d][0]+y*FWD[d][1]
-    if water: f=1-.35*np.clip((ahead-.45)/.5,0,1); c=c*f; k=k*f*f
+    if water: f=1-.35*np.clip((ahead-.95)/.5,0,1); c=c*f; k=k*f*f
     return pic(np.dstack([np.zeros((*c.shape,3)),255*(1-(1-np.clip(c*1.1,0,1))*(1-.75*k))]))
 def lum(im): a=arr(im); return a[...,:3].mean(-1)*a[...,3]/255
 def light(l): l=np.clip(l,0,255); return pic(np.dstack([l,l,l,np.full(l.shape,255.)]))        # for additive sheets: black adds nothing
@@ -45,7 +45,9 @@ for d in D:
     big=lambda p,f=0: Image.open(f"{ren}/{d}-{p}-{f:02d}.png").convert("RGBA")
     raw=halve(big("body")); save(f"{d}-body",[grade(big("body"))],64); save(f"{d}-shadow",[shadow(d,"",64,True)],64)
     save(f"{d}-wheel",[grade(big("moving",f)) for f in range(NF)],64)
-    save(f"{d}-pool",[halve(big("fluid",f)) for f in range(NF)],64)
+    pool=[halve(big("fluid",f)) for f in range(NF)]; save(f"{d}-pool",pool,64)
+    wet=binary_dilation(np.max([np.asarray(im.getchannel("A")) for im in pool],0)>0,iterations=2)       # what covers the fluid when the outfall is off
+    dry=grade(big("body")); save(f"{d}-dry",[alpha(dry,arr(dry.getchannel("A"))*wet)],64)
     save(f"{d}-gloss",list(trim(light(np.minimum(lum(halve(big("gloss",f)))*.9,95)) for f in range(NF))),64)
     save(f"{d}-lamps",list(trim([halo(halve(big("led")),2.2,.55)],3)),64)
     save(f"{d}-lit",list(trim([light(lum(halve(big("lit")))*.8)],3)),64)
@@ -55,15 +57,15 @@ for d in D:
     save(f"{d}-jet",jets,64); save(f"{d}-foam",[Image.open(f"{flu}/{d}-foam-{f:02d}.png") for f in range(NF)],64)
     save(f"{d}-shine",list(trim(light(np.clip((arr(j)[...,0]/255-.60)/.34,0,1)**1.3*arr(j)[...,3]*.36) for j in jets)),64)
 # reflection: red marks where the water darkens, one variation per direction
-R=Image.new("RGBA",(132*4,156))
+R=Image.new("RGBA",(132*4,192))
 for i,d in enumerate(D):
-    a=load(f"{ren}/{d}-body-00.png",32).getchannel("A").crop((80-66,80-78,80+66,80+78)).filter(ImageFilter.GaussianBlur(5)); o=Image.new("RGBA",(132,156),(255,0,0,0)); o.putalpha(a); R.paste(o,(132*i,0))
+    a=load(f"{ren}/{d}-body-00.png",32).getchannel("A").crop((112-66,112-96,112+66,112+96)).filter(ImageFilter.GaussianBlur(5)); o=Image.new("RGBA",(132,192),(255,0,0,0)); o.putalpha(a); R.paste(o,(132*i,0))
 R.save(f"{gdir}/reflection.png",optimize=True)
 # wreckage; corpses draw no separate shadow, so it is part of the picture
 w=grade(Image.open(f"{ren}/rem/north-main-00.png").convert("RGBA")); a=w.getchannel("A"); w=ImageEnhance.Brightness(ImageEnhance.Color(w).enhance(.72)).enhance(.72); w.putalpha(a)
 base=shadow("north","rem/",64,False); base.putalpha(base.getchannel("A").point(lambda v:int(v*.55))); base.alpha_composite(w); save("remnants",[base],64)
 # icon with mipmaps, and the mod thumbnail
-n=640; big=lambda p: Image.open(f"{ren}/icon/{p}.png").convert("RGBA").resize((n,n),Image.LANCZOS)
+n=T*128; big=lambda p: Image.open(f"{ren}/icon/{p}.png").convert("RGBA").resize((n,n),Image.LANCZOS)
 def water(p,lo,hi):
     a=arr(big(p)); L=np.clip((a[...,:1]/255-.24)/.66,0,1); return pic(np.concatenate([(np.array(lo)*(1-L)+np.array(hi)*L)*255,np.clip((a[...,3:]-30)*2.2,0,255)],-1))
 def bright(im,b,c): a=im.getchannel("A"); im=ImageEnhance.Color(ImageEnhance.Brightness(im).enhance(b)).enhance(c); im.putalpha(a); return im

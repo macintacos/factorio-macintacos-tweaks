@@ -1,17 +1,23 @@
 local constants = require("features.offshore-outfall.constants")
+local graphics = require("features.offshore-outfall.graphics")
 
 local offshore_pump = data.raw["offshore-pump"]["offshore-pump"]
 local outfall = data.raw["assembling-machine"][constants.entity]
 
 -- Placement follows whatever other mods did to the offshore pump ------------------------------------------------------
 
--- The pump is one tile wide and the outfall two, so each rule has to cover both of its tiles.
-local HALF_WIDTH = 0.9
+-- The pump stands on one tile and the outfall on two by two. Its front row is where the pump would stand, half a tile
+-- ahead of its centre, so each rule moves there and widens to both tiles. A rule for the ground under the pump also
+-- stretches back over the second row.
+local HALF_WIDTH, FRONT_ROW = 0.9, -0.5
 outfall.tile_buildability_rules = table.deepcopy(offshore_pump.tile_buildability_rules)
 for _, rule in pairs(outfall.tile_buildability_rules or {}) do
   local from, to = rule.area.left_top or rule.area[1], rule.area.right_bottom or rule.area[2]
   local x = from.x and "x" or 1
+  local y = from.y and "y" or 2
+  local underneath = to[y] > 0
   from[x], to[x] = math.min(from[x], -HALF_WIDTH), math.max(to[x], HALF_WIDTH)
+  from[y], to[y] = from[y] + FRONT_ROW, underneath and math.max(to[y] + FRONT_ROW, HALF_WIDTH) or to[y] + FRONT_ROW
 end
 outfall.collision_mask = table.deepcopy(offshore_pump.collision_mask)
 outfall.surface_conditions = table.deepcopy(offshore_pump.surface_conditions)
@@ -27,8 +33,13 @@ end
 
 local pump = data.raw.pump["pump"]
 if pump and pump.energy_source.type == "electric" then
+  local function times_pumps(energy)
+    local number, unit = energy:match("^%s*([%d.]+)%s*(%a+)%s*$")
+    return number and (tonumber(number) * constants.pumps .. unit) or energy
+  end
   outfall.energy_source = table.deepcopy(pump.energy_source)
-  outfall.energy_usage = pump.energy_usage
+  outfall.energy_source.drain = pump.energy_source.drain and times_pumps(pump.energy_source.drain)
+  outfall.energy_usage = times_pumps(pump.energy_usage)
 end
 
 local pump_recipe, recipe = data.raw.recipe["pump"], data.raw.recipe[constants.entity]
@@ -46,10 +57,10 @@ recipe.enabled = not unlocked_by_technology or (pump_recipe ~= nil and pump_reci
 
 -- One dumping recipe per fluid that a body of fluid is made of --------------------------------------------------------
 
--- Matches the offshore pump's flow rate: a batch every 5 ticks.
-local BATCH_TICKS = 5
-local batch = math.max(1, offshore_pump.pumping_speed * BATCH_TICKS)
-outfall.fluid_boxes[1].volume = batch * 4
+-- Keeps up with that many offshore pumps, in short batches. With less fluid it pauses between them, which also slows down
+-- its animation.
+local batch = math.max(1, offshore_pump.pumping_speed * constants.pumps * constants.batch_ticks)
+outfall.fluid_boxes[1].volume = batch * 7
 
 local function rgb(color)
   local r, g, b = color.r or color[1] or 0, color.g or color[2] or 0, color.b or color[3] or 0
@@ -125,10 +136,11 @@ for name in pairs(fluids) do
       allow_productivity = false,
       allow_quality = false,
       auto_recycle = false,
-      energy_required = BATCH_TICKS / 60,
+      energy_required = constants.batch_ticks / 60,
       ingredients = { { type = "fluid", name = name, amount = batch } },
       results = {},
       crafting_machine_tint = tints(fluid),
     },
   })
+  data:extend(graphics.falling_fluid(name, tints(fluid)))
 end

@@ -2,19 +2,19 @@
 import numpy as np, sys, math
 from PIL import Image
 from scipy.ndimage import gaussian_filter as G
-NF=32; T=NF/30.; PX=64; SS=2; N=5; C=N*PX*SS; R=np.random.default_rng(11)
+NF=32; T=NF/30.; PX=64; SS=2; N=7; C=N*PX*SS; R=np.random.default_rng(11)
 # the lip of the spout, from outfall.py, and how that direction stretches depth
 D0=sys.argv[1].split(":")[0]; RT=math.sqrt(2); FF,LF=(RT,1.) if D0 in("north","south") else (1.,RT)
 if D0=="icon": FF=LF=1.12
-NS=FF>1.2 or D0=="icon"; YN,ZN,HW=(1.44 if NS else 1.56)*FF,.225,(.50 if NS else .56)-.015; B=.25; SB,CB=math.sin(B),math.cos(B); WL=-.42; V0=.95; GR=3.4; RAD=.045
-if D0=="icon": WL,YN,HW,V0=-.16,1.40*FF,.545,.7
+NS=FF>1.2 or D0=="icon"; YN,ZN,HW=(1.47 if NS else 1.68)*FF,.245,(.66 if NS else .74)-.015; OFF=0 if D0=="icon" else .5*FF; B=.25; SB,CB=math.sin(B),math.cos(B); WL=-.42; V0=.95; GR=3.4; RAD=.045
+if D0=="icon": WL,YN,HW,V0=-.16,1.42*FF,.685,.7
 DRIFT=.10
 if D0=="north": V0,DRIFT=1.15,.60      # carry the splash out from behind the machine
 VIEWS={"north":(0,45),"west":(90,45),"south":(180,45),"east":(270,45)}
 def view(d):
     a,p=VIEWS[d]; a=math.radians(a); c,s=math.cos(a),math.sin(a)
     return (c,-s,s,c),(math.sin(math.radians(p)),math.cos(math.radians(p)))
-def world(d,x,y): (a,b,c,e),_=view(d); return a*x+b*y, c*x+e*y
+def world(d,x,y): (a,b,c,e),_=view(d); y=y+OFF; return a*x+b*y, c*x+e*y
 def proj(d,x,y,z):
     X,Y=world(d,x,y); _,(ky,kz)=view(d); oz=.2*kz if d=="icon" else 0
     return (X+N/2)*PX*SS, (N/2-(Y*ky+z*kz)+oz)*PX*SS
@@ -31,10 +31,10 @@ jv=k(sv); vy=jv*CB; vz=-jv*SB; jdx=.16*k(a_)/HW+k(.09*R.standard_normal(nS))+.03
 jp=(k(sp)+k(sl)*T*R.random(M))%T; jT=(vz+np.sqrt(vz**2+2*GR*(jz-WL)))/GR; land_x=jx+jdx*jT; land_y=jy+vy*jT
 cy=float(np.median(land_y))
 # droplets thrown up where the jet lands
-nd=230; i=R.integers(0,M,nd); dx0,dy0=land_x[i],land_y[i]; a=2*np.pi*R.random(nd); s=.22+.62*R.random(nd)**1.6
+nd=330; i=R.integers(0,M,nd); dx0,dy0=land_x[i],land_y[i]; a=2*np.pi*R.random(nd); s=.22+.62*R.random(nd)**1.6
 dvx,dvy,dvz=s*np.cos(a)*1.25,s*np.sin(a)*.9+.32,.5+.85*R.random(nd); dp=R.random(nd)*T; dT=2*dvz/GR; dw=.35+1.0*R.random(nd)**2
 # foam drifting outwards on the surface
-nf=90000; cl=420; ci=R.integers(0,cl,nf); j=R.integers(0,M,cl); ca=2*np.pi*R.random(cl); cs=.16+.46*R.random(cl); cp=R.random(cl)*T; cL=.7+1.1*R.random(cl)
+nf=120000; cl=560; ci=R.integers(0,cl,nf); j=R.integers(0,M,cl); ca=2*np.pi*R.random(cl); cs=.16+.46*R.random(cl); cp=R.random(cl)*T; cL=.7+1.1*R.random(cl)
 cr=.035+.085*R.random(cl); fa=2*np.pi*R.random(nf); fr=np.where(R.random(nf)<.42,.86+.10*R.standard_normal(nf),np.sqrt(R.random(nf)))*(1+.30*np.sin(2*fa+6.3*R.random(cl)[ci])+.22*np.sin(3*fa+6.3*R.random(cl)[ci])+.12*np.sin(5*fa+6.3*R.random(cl)[ci]))
 # brightness belongs to the particle, so streaks and pulses travel with the flow
 _lo=np.interp(a_/HW,np.linspace(-1,1,31),R.random(31)); br=k(.40+.26*R.random(nS)**1.2+.28*_lo)*(.74+.26*np.sin(2*np.pi*(2*jp/T+k(2.2*_lo+.35*R.random(nS)))))

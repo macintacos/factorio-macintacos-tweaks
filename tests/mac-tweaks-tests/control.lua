@@ -43,8 +43,8 @@ local function site(tile, direction)
     end
   end
   surface.set_tiles(tiles, false)
-  -- Centred between its two tiles.
-  return { x = ox + 0.5 + 0.5 * math.abs(d[3]), y = oy + 0.5 + 0.5 * math.abs(d[2]) }, d
+  -- The middle of its four tiles, the front two on the shore.
+  return { x = ox + 0.5 + 0.5 * math.abs(d[3]) - 0.5 * d[2], y = oy + 0.5 + 0.5 * math.abs(d[2]) - 0.5 * d[3] }, d
 end
 
 local function place(tile, direction, fluid, extra)
@@ -58,7 +58,7 @@ local function place(tile, direction, fluid, extra)
   if fluid then
     local source = surface.create_entity({
       name = "infinity-pipe", force = "player",
-      position = { position.x - d[2] + inlet * math.abs(d[3]), position.y - d[3] + inlet * math.abs(d[2]) },
+      position = { position.x - 1.5 * d[2] + inlet * math.abs(d[3]), position.y - 1.5 * d[3] + inlet * math.abs(d[2]) },
     })
     source.set_infinity_pipe_filter({ name = fluid, percentage = 1, mode = "at-least" })
   end
@@ -107,7 +107,7 @@ local function tests()
       surface.set_tiles(tiles, false)
       local where = { name = "offshore-pump", position = { 1000.5, 1000.5 }, direction = defines.direction.north, force = "player" }
       local pump_ok = surface.can_place_entity(where)
-      where.name, where.position = OUTFALL, { 1000, 1000.5 }
+      where.name, where.position = OUTFALL, { 1000, 1001 }
       equal(surface.can_place_entity(where), pump_ok, "placement rules match the pump on " .. name)
       if pump_ok then tile_of[tile.fluid.name] = name else skipped[name] = tile.fluid.name end
     end
@@ -132,12 +132,51 @@ local function tests()
   at(240, function()
     for _, case in pairs(running) do
       local batches = case[1].products_finished - case.before
-      check(batches >= 23 and batches <= 25, "full flow for " .. case[2] .. ": " .. batches .. " of 24 batches, status " .. tostring(case[1].status))
+      check(batches >= 39 and batches <= 41, "full flow for " .. case[2] .. ": " .. batches .. " of 40 batches, status " .. tostring(case[1].status))
     end
     for _, case in pairs(refusing) do
       equal(case[1].products_finished, 0, "refuses " .. case[2])
       equal(case[1].get_fluid_count(), 0, "takes no " .. case[2])
     end
+  end)
+
+  -- Falling fluid ---------------------------------------------------------------------------------------------------
+  local function drawings(outfall)
+    local found = {}
+    for _, object in pairs(rendering.get_all_objects("factorio-macintacos-tweaks")) do
+      if object.valid and object.target.entity == outfall then found[#found + 1] = object end
+    end
+    return found
+  end
+  local supplied = {}
+  for _, share in pairs({ 0.1, 0.25, 0.5, 1 }) do
+    supplied[#supplied + 1] = { outfall = place(tile_of["water"], "south"), share = share }
+  end
+  for tick = 1, 200 do
+    at(tick, function()
+      for _, case in pairs(supplied) do
+        case.outfall.insert_fluid({ name = "water", amount = rate * 2 * case.share })
+        local shown = drawings(case.outfall)
+        if tick >= 100 and #shown == 0 then case.gone = true end
+        if tick == 200 then case.speed, case.strength = shown[1] and shown[1].animation_speed or 0, shown[1] and shown[1].color.a or 0 end
+      end
+    end)
+  end
+  at(201, function()
+    for index, case in pairs(supplied) do
+      check(not case.gone, "keeps pouring at " .. case.share .. " of the full flow")
+      local less = supplied[index - 1]
+      check(not less or (case.speed > less.speed and case.strength > less.strength), ("pours faster and stronger at %s: %s, %s"):format(case.share, case.speed, case.strength))
+    end
+  end)
+  at(280, function()
+    for _, case in pairs(supplied) do equal(#drawings(case.outfall), 0, "stops pouring when nothing comes, after " .. case.share) end
+    for _, case in pairs(refusing) do equal(#drawings(case[1]), 0, "never pours " .. case[2]) end
+    for _, case in pairs(running) do check(#drawings(case[1]) >= 2, "pours " .. case[2]) end
+    local count = #rendering.get_all_objects("factorio-macintacos-tweaks")
+    local gone = #drawings(running[1][1])
+    running[1][1].destroy()
+    equal(#rendering.get_all_objects("factorio-macintacos-tweaks"), count - gone, "leaves no drawing behind")
   end)
 
   -- Placement -------------------------------------------------------------------------------------------------------
@@ -151,18 +190,33 @@ local function tests()
   equal(surface.can_place_entity(probe), false, "cannot be placed facing land")
   probe.direction = defines.direction.north
   equal(surface.can_place_entity(probe), true, "can be placed on the shore")
-  surface.set_tiles({ { name = LAND, position = { position.x, position.y - 1 } } }, false)
-  equal(surface.can_place_entity(probe), false, "needs fluid in front of both tiles")
-  position = site(tile_of["water"], "north")
-  surface.set_tiles({ { name = tile_of["water"], position = { position.x, position.y } } }, false)
-  probe.position = position
-  equal(surface.can_place_entity(probe), false, "needs land under both tiles")
+  for _, x in pairs({ -1, 0 }) do
+    position = site(tile_of["water"], "north")
+    probe.position = position
+    surface.set_tiles({ { name = LAND, position = { position.x + x, position.y - 2 } } }, false)
+    equal(surface.can_place_entity(probe), false, "needs fluid in front of both columns")
+    for _, y in pairs({ -1, 0 }) do
+      position = site(tile_of["water"], "north")
+      probe.position = position
+      surface.set_tiles({ { name = tile_of["water"], position = { position.x + x, position.y + y } } }, false)
+      equal(surface.can_place_entity(probe), false, "needs land under all four tiles")
+    end
+  end
   local first, fposition = place(tile_of["water"], "north")
   probe.position = { fposition.x + 1, fposition.y }
-  equal(surface.can_place_entity(probe), false, "takes up two tiles")
+  equal(surface.can_place_entity(probe), false, "takes up two tiles along the shore")
   probe.position = { fposition.x + 2, fposition.y }
   equal(surface.can_place_entity(probe), true, "fits side by side")
-  check(first.valid, "stands on two tiles")
+  check(first.valid, "stands on four tiles")
+  local chest = { name = "wooden-chest", position = { fposition.x + 0.5, fposition.y + 0.5 }, force = "player" }
+  equal(surface.can_place_entity(chest), false, "takes up two tiles inland")
+  chest.position = { fposition.x + 0.5, fposition.y + 1.5 }
+  equal(surface.can_place_entity(chest), true, "takes up no more than two tiles inland")
+
+  -- Capacity --------------------------------------------------------------------------------------------------------
+  equal(prototypes.recipe["mac-outfall-water"].ingredients[1].amount, rate * 2 * 3, "a batch every 3 ticks is worth two offshore pumps")
+  equal(prototypes.entity[OUTFALL].get_max_energy_usage(), prototypes.entity["pump"].get_max_energy_usage() * 2, "uses as much power as two pumps")
+
   local right = place(tile_of["water"], "north", "water", { inlet = 0.5 })
   at(60, function() check(right.products_finished > 0, "takes fluid from its other inlet") end)
 

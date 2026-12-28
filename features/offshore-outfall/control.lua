@@ -1,6 +1,7 @@
 require("util") -- table.deepcopy
 
 local constants = require("features.offshore-outfall.constants")
+local falling = require("features.offshore-outfall.falling")
 local gui = require("features.offshore-outfall.gui")
 local latch = require("features.offshore-outfall.latch")
 
@@ -10,6 +11,7 @@ local ENTITY = constants.entity
 -- storage.outfall_latched[unit_number] = the same record          only those with the latch switched on
 -- storage.outfall_mined[place] = config                          settings of mined outfalls, for undo
 -- storage.outfall_waking[unit_number] = entity                    switched back on, starting next tick
+-- storage.outfall_falling                                       see falling.lua
 
 local function is_outfall(entity)
   return entity and entity.valid and entity.name == ENTITY
@@ -32,7 +34,7 @@ local AHEAD = {
 local function local_recipe(entity)
   local ahead, position = AHEAD[entity.direction], entity.position
   for side = -0.5, 0.5 do
-    local tile = entity.surface.get_tile(position.x + ahead[1] + side * ahead[2], position.y + ahead[2] + side * ahead[1])
+    local tile = entity.surface.get_tile(position.x + 1.5 * ahead[1] + side * ahead[2], position.y + 1.5 * ahead[2] + side * ahead[1])
     local fluid = tile.valid and tile.prototype.fluid
     if fluid then
       return prototypes.recipe[constants.recipe_prefix .. fluid.name]
@@ -73,6 +75,7 @@ local function refresh(entity)
     behavior.circuit_set_recipe = false
   end
   update_status(entity)
+  falling.watch(entity)
 end
 
 -- Latch settings ------------------------------------------------------------------------------------------------------
@@ -257,7 +260,7 @@ local function on_tiles_changed(event)
     local x, y = tile.position.x, tile.position.y
     left, top, right, bottom = math.min(left, x), math.min(top, y), math.max(right, x), math.max(bottom, y)
   end
-  local area = { { left - 1, top - 1 }, { right + 2, bottom + 2 } }
+  local area = { { left - 2, top - 2 }, { right + 3, bottom + 3 } }
   for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY, area = area })) do
     refresh(entity)
   end
@@ -299,15 +302,17 @@ local BEHAVIOR_FIELDS = {
 }
 local CIRCUIT_CONNECTORS = { defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green }
 
--- Outfalls were one tile wide before 0.3.0, which leaves old ones half a tile off the grid. Rebuilds them to whichever
--- side has room, with their wires and settings, or hands the item back if neither does.
-local function widen_old_outfall(entity)
-  local across = AHEAD[entity.direction][1] == 0 and "x" or "y"
-  local old = entity.position
-  if old[across] % 1 == 0 then
+-- Outfalls stood on one tile before 0.3.0 and on two before 0.5.0. Rebuilds an old one on two by two, keeping its front
+-- where it was, with its wires and settings. It takes the place of pipes right behind it, which are dropped beside it. If
+-- it doesn't fit, everything stays as it was except the outfall, which is handed back as an item.
+local function enlarge_old_outfall(entity)
+  local ahead, old = AHEAD[entity.direction], entity.position
+  local across, along = ahead[1] == 0 and "x" or "y", ahead[1] == 0 and "y" or "x"
+  -- When the mod was updated while the game runs, the outfall is still the old one until the game restarts.
+  if old[along] % 1 == 0 or entity.prototype.tile_height ~= 2 then
     return
   end
-  local surface, force, quality, health = entity.surface, entity.force, entity.quality, entity.health
+  local surface, force, quality, health = entity.surface, entity.force, entity.quality, entity.get_health_ratio()
   local record, behavior = storage.outfall_latches[entity.unit_number], entity.get_control_behavior()
   local settings, wires = {}, {}
   for _, field in pairs(behavior and BEHAVIOR_FIELDS or {}) do
@@ -323,24 +328,44 @@ local function widen_old_outfall(entity)
     name = ENTITY, direction = entity.direction, force = force, quality = quality, create_build_effect_smoke = false,
   }
   entity.destroy()
-  for _, shift in pairs({ 0.5, -0.5 }) do
-    build.position = { x = old.x, y = old.y }
-    build.position[across] = old[across] + shift
+  local back = -(ahead[1] + ahead[2])
+  for _, shift in pairs(old[across] % 1 == 0 and { 0 } or { 0.5, -0.5 }) do
+    build.position = { [across] = old[across] + shift, [along] = old[along] + 0.5 * back }
+    local pipes = {}
+    for _, side in pairs({ -0.5, 0.5 }) do
+      local tile = { [across] = build.position[across] + side, [along] = old[along] + back }
+      for _, pipe in pairs(surface.find_entities_filtered({ type = "pipe", position = tile, force = force })) do
+        pipes[#pipes + 1] = { name = pipe.name, position = pipe.position, quality = pipe.quality, force = force }
+        pipe.destroy()
+      end
+    end
     if surface.can_place_entity(build) then
-      local wide = surface.create_entity(build)
-      wide.health = health
+      local new = surface.create_entity(build)
+      new.health = new.max_health * health
       for field, value in pairs(settings) do
-        wide.get_or_create_control_behavior()[field] = value
+        new.get_or_create_control_behavior()[field] = value
       end
       for _, wire in pairs(wires) do
         if wire.target.valid then
-          wide.get_wire_connector(wire.id, true).connect_to(wire.target, false, wire.origin)
+          new.get_wire_connector(wire.id, true).connect_to(wire.target, false, wire.origin)
         end
       end
       if record then
-        set_config(wide, record.config, record.on)
+        set_config(new, record.config, record.on)
       end
+      for _, pipe in pairs(pipes) do
+        local product = (prototypes.entity[pipe.name].items_to_place_this or {})[1]
+        if product then
+          surface.spill_item_stack({
+            position = pipe.position, stack = { name = product.name, count = 1, quality = pipe.quality }, force = force,
+          })
+        end
+      end
+      force.print({ "mac-outfall.enlarged", ("[gps=%s,%s,%s]"):format(new.position.x, new.position.y, surface.name) })
       return
+    end
+    for _, pipe in pairs(pipes) do
+      surface.create_entity(pipe)
     end
   end
   surface.spill_item_stack({ position = old, stack = { name = ENTITY, count = 1, quality = quality }, force = force })
@@ -350,6 +375,7 @@ end
 -- Runs when the mod is added to a save and whenever the mod list changes.
 local function on_configuration_changed()
   init_storage()
+  falling.reset()
   for _, force in pairs(game.forces) do
     -- Saves that already researched pumps get the outfall at once.
     local pump, outfall = force.recipes["pump"], force.recipes[ENTITY]
@@ -362,7 +388,7 @@ local function on_configuration_changed()
   end
   for _, surface in pairs(game.surfaces) do
     for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY })) do
-      widen_old_outfall(entity)
+      enlarge_old_outfall(entity)
     end
     for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY })) do
       refresh(entity)
@@ -373,6 +399,7 @@ end
 return {
   on_init = on_configuration_changed,
   on_configuration_changed = on_configuration_changed,
+  on_nth_tick = { [falling.INTERVAL] = falling.update },
   events = {
     [defines.events.on_tick] = on_tick,
     [defines.events.on_built_entity] = on_built,

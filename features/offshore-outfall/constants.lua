@@ -1,8 +1,26 @@
-return {
+local constants = {
   entity = "mac-offshore-outfall",
   category = "mac-offshore-outfall",
+  -- How many pumps one outfall is worth, in flow and in power.
+  pumps = 2,
+  -- How long a batch takes. Short ones let the outfall follow the supply closely. With one tick, the game would never see
+  -- it working.
+  batch_ticks = 3,
   -- One hidden recipe per natural fluid: prefix .. fluid name.
   recipe_prefix = "mac-outfall-",
   -- Key for the latch settings in blueprint and ghost tags.
   tag = "mac-offshore-outfall-latch",
+  directions = {
+    [defines.direction.north] = "north",
+    [defines.direction.east] = "east",
+    [defines.direction.south] = "south",
+    [defines.direction.west] = "west",
+  },
 }
+
+-- The animation of a part of the falling fluid.
+function constants.falling(part, fluid, direction)
+  return ("mac-outfall-%s-%s-%s"):format(part, constants.directions[direction], fluid)
+end
+
+return constants

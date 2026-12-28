@@ -1,4 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.0
+Date: 2026-12-27
+  Graphics:
+    - A bigger offshore outfall, with a larger turbine wheel and a rocking beam that works two pistons.
+    - The circuit connector has its own mount on the machine in every direction.
+    - The outfall moves as fast as it pumps, and less fluid falls from it when it gets less. When it isn't pumping, the wheel stands still and the basin is dry.
+  Balance:
+    - The offshore outfall takes up two by two tiles and moves as much fluid as two offshore pumps. It costs twice as much and uses twice the power.
+  Bugfixes:
+    - Fixed that the falling fluid was missing and the lamps flickered when the outfall got less than half of what it can pump.
+  Changes:
+    - Existing outfalls are enlarged when a save is loaded. Pipes right behind them make way and are dropped beside the outfall. Outfalls without enough room are dropped as items.
+---------------------------------------------------------------------------------------------------
 Version: 0.4.0
 Date: 2026-12-27
   Graphics:
