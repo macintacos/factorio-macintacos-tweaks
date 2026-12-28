@@ -1,8 +1,8 @@
 """Models and renders the offshore outfall: a geared turbine basin that spills over the shore.
 Units are tiles, +Y points into the water, +Z is up. The camera reproduces Factorio's projection."""
-import bpy, bmesh, math, sys, os, argparse
+import bpy, bmesh, math, sys, os, argparse, random
 import numpy as np
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, noise
 argv = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", required=True); ap.add_argument("--dirs", default="north,east,south,west")
@@ -24,7 +24,7 @@ def lin(h):
     return tuple((v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for v in c)+(1,)
 class Graph:
     def __init__(s,name):
-        s.m=bpy.data.materials.new(name); s.m.use_nodes=True; s.t=s.m.node_tree; s.t.nodes.clear(); s.tc=s.n("ShaderNodeTexCoord")
+        s.m=bpy.data.materials.new(name); s.m.use_nodes=True; s.t=s.m.node_tree; s.t.nodes.clear(); s.tc=s.n("ShaderNodeTexCoord"); s.coord=s.tc.outputs["Object"]
     def n(s,k,**kw):
         x=s.t.nodes.new(k)
         for a,b in kw.items(): setattr(x,a,b)
@@ -35,7 +35,7 @@ class Graph:
         else: s.link(v,sock)
     def noise(s,scale,detail=5,rough=.6,off=0.,stretch=(1,1,1),dist=0.):
         mp=s.n("ShaderNodeMapping"); mp.inputs["Location"].default_value=(off,off*.7+3,off*1.3); mp.inputs["Scale"].default_value=stretch
-        s.link(s.tc.outputs["Object"],mp.inputs[0]); x=s.n("ShaderNodeTexNoise"); s.link(mp.outputs[0],x.inputs["Vector"])
+        s.link(s.coord,mp.inputs[0]); x=s.n("ShaderNodeTexNoise"); s.link(mp.outputs[0],x.inputs["Vector"])
         x.inputs["Scale"].default_value=scale; x.inputs["Detail"].default_value=detail; x.inputs["Roughness"].default_value=rough; x.inputs["Distortion"].default_value=dist
         return x.outputs["Fac"]
     def step(s,f,a,b):
@@ -44,31 +44,59 @@ class Graph:
         return x.outputs[0]
     def math(s,op,a,b=0.,clamp=True):
         x=s.n("ShaderNodeMath",operation=op,use_clamp=clamp); s.put(x.inputs[0],a); s.put(x.inputs[1],b); return x.outputs[0]
+    def grey(s,v):
+        x=s.n("ShaderNodeCombineColor"); [s.put(k,v) for k in x.inputs]; return x.outputs[0]
     def mix(s,f,a,b,mode="MIX"):
         x=s.n("ShaderNodeMix",data_type="RGBA",blend_type=mode); s.put(x.inputs[0],f); s.put(x.inputs[6],a); s.put(x.inputs[7],b); return x.outputs[2]
     def fmix(s,f,a,b):
         x=s.n("ShaderNodeMix",data_type="FLOAT"); s.put(x.inputs[0],f); s.put(x.inputs[2],a); s.put(x.inputs[3],b); return x.outputs[0]
-def metal(name,a,b,edge="#c8bba0",dirt="#120c08",rough=.34,metallic=1.,rust="#6b3413",rust_amt=.25,edge_amt=.9,scale=2.2,grime=.95,bump=.12,wet=False,bevel=.014,verdigris=0.,streak=.35,paint=False):
-    """Clean plate with bright worn edges. Dirt sits in the creases and runs down from them; the open faces stay smooth."""
+def worn(name,a,b,bare=("#8d8578","#5f584d"),rust=("#3f2215","#8a4a1f"),chip=.5,rust_amt=.6,streak=.7,grime=.55,dust=.35,rough=.62,metallic=.0,bare_metal=.75,edge=.7,bump=.35,bevel=.016,scale=1.,wet=False,sym=0,scratch=.35,runs_from=None):
+    """Something that has stood outside for years: uneven paint or oxide, chipped where it gets knocked, with rust around
+    the chips and running down from every seam, soot low down and dust on top."""
     g=Graph(name); out=g.n("ShaderNodeOutputMaterial"); p=g.n("ShaderNodeBsdfPrincipled"); geo=g.n("ShaderNodeNewGeometry")
+    if sym:             # looks the same after a turn of 360/sym degrees, so that a spinning wheel loops without a jump
+        xyz=g.n("ShaderNodeSeparateXYZ"); g.link(g.tc.outputs["Object"],xyz.inputs[0]); an=g.math("MULTIPLY",g.math("ARCTAN2",xyz.outputs[1],xyz.outputs[0],False),float(sym),False); rr=g.math("ADD",g.math("POWER",xyz.outputs[0],2.,False),g.math("POWER",xyz.outputs[1],2.,False),False); cmb=g.n("ShaderNodeCombineXYZ")
+        g.link(g.math("MULTIPLY",g.math("COSINE",an,0.,False),.27,False),cmb.inputs[0]); g.link(g.math("MULTIPLY",g.math("SINE",an,0.,False),.27,False),cmb.inputs[1]); g.link(g.math("ADD",g.math("SQRT",rr,0.,False),xyz.outputs[2],False),cmb.inputs[2]); g.coord=cmb.outputs[0]
     bv=g.n("ShaderNodeBevel",samples=6); bv.inputs["Radius"].default_value=bevel
     dot=g.n("ShaderNodeVectorMath",operation="DOT_PRODUCT"); g.link(bv.outputs[0],dot.inputs[0]); g.link(geo.outputs["Normal"],dot.inputs[1])
-    ao=g.n("ShaderNodeAmbientOcclusion",samples=8); ao.inputs["Distance"].default_value=.16
-    cavity=g.step(ao.outputs["AO"],.80,.25); near=g.step(ao.outputs["AO"],.98,.55)
-    broad=g.noise(scale,3,.5); fine=g.noise(scale*7,4,.6,4.); drip=g.noise(scale*4,4,.55,9.,(1.5,1.5,.22))
-    edge_m=g.math("MULTIPLY",g.step(dot.outputs["Value"],.988,.88),g.math("MULTIPLY",g.step(fine,.30,.52),edge_amt))
-    col=g.mix(g.step(broad,.30,.70),lin(a),lin(b)); ro=g.fmix(fine,rough-.07,rough+.10); me=0. if paint else metallic
-    run=g.math("MULTIPLY",g.math("MULTIPLY",g.step(drip,.46,.70),near),streak,True); col=g.mix(run,col,lin(dirt))
-    if verdigris: vm=g.math("MULTIPLY",g.math("MULTIPLY",near,g.step(g.noise(scale*2.6,5,.6,31.),.50,.62)),verdigris); col=g.mix(vm,col,lin("#5b8f7c")); ro=g.fmix(vm,ro,.7); me=g.fmix(vm,me,.1)
-    rm=g.math("MULTIPLY",g.step(g.math("ADD",g.noise(scale*2.8,6,.65,21.),g.math("MULTIPLY",near,.12)),.60,.68),rust_amt); col=g.mix(rm,col,g.mix(fine,lin(rust),lin("#94501f"))); ro=g.fmix(rm,ro,.7); me=g.fmix(rm,me,.2)
-    col=g.mix(edge_m,col,lin(edge)); ro=g.fmix(edge_m,ro,.24)
-    if paint: me=g.fmix(edge_m,me,.9)
-    col=g.mix(g.math("MULTIPLY",cavity,grime),col,lin(dirt)); ro=g.fmix(cavity,ro,.8)
+    ao=g.n("ShaderNodeAmbientOcclusion",samples=8); ao.inputs["Distance"].default_value=.20
+    cavity=g.step(ao.outputs["AO"],.74,.22); near=g.step(ao.outputs["AO"],.97,.50)
+    nz=g.n("ShaderNodeSeparateXYZ"); g.link(geo.outputs["Normal"],nz.inputs[0]); top=g.step(nz.outputs[2],.45,.92); ps=g.n("ShaderNodeSeparateXYZ"); g.link(geo.outputs["Position"],ps.inputs[0]); low=g.step(ps.outputs[2],.30,-.30)
+    broad=g.noise(1.5*scale,3,.55,2.); mid=g.noise(4.6*scale,6,.68,7.); fine=g.noise(13*scale,5,.7,4.); grain=g.noise(30*scale,3,.7,11.)
+    run=g.noise(8.5*scale,4,.62,9.,(1.4,1.4,.13)); scr=g.noise(9*scale,3,.6,17.,(.35,3.2,1.6))
+    knocked=g.step(dot.outputs["Value"],.992,.90)
+    # paint: blotchy, scratched and bleached
+    col=g.mix(g.step(broad,.32,.68),lin(a),lin(b)); tone=g.fmix(g.step(mid,.30,.70),.58,1.30); col=g.mix(1.,col,g.grey(g.math("MULTIPLY",tone,g.fmix(grain,.80,1.20),False)),"MULTIPLY")
+    col=g.mix(g.math("MULTIPLY",g.step(scr,.56,.66),scratch),col,g.mix(.5,lin(bare[0]),lin(a)))
+    # chips down to the metal
+    where=g.math("ADD",g.math("ADD",mid,g.math("MULTIPLY",g.math("SUBTRACT",fine,.5,False),.16,False),False),g.math("MULTIPLY",knocked,.26*edge,False),False); lim=.80-.27*chip
+    halo=g.step(where,lim-.050,lim-.005); chips=g.step(where,lim,lim+.02)
+    # rust: blooms, halos around the chips, runs below the seams
+    bloom=g.step(g.math("ADD",g.noise(3.*scale,6,.70,21.),g.math("MULTIPLY",near,.34,False),False),.66,.80); runs=g.math("MULTIPLY",g.step(run,.43,.60),g.step(near,.02,.42))
+    rm=g.math("MAXIMUM",g.math("MULTIPLY",bloom,rust_amt),g.math("MAXIMUM",g.math("MULTIPLY",halo,min(1.,.35+rust_amt)),g.math("MULTIPLY",runs,streak)))
+    if runs_from:
+        cx,cy,r0,r1,ztop,zlen=runs_from; ob=g.n("ShaderNodeSeparateXYZ"); g.link(g.coord,ob.inputs[0]); dx=g.math("SUBTRACT",g.math("ABSOLUTE",ob.outputs[0],0.,False),cx,False) if cx else ob.outputs[0]; dy=g.math("SUBTRACT",ob.outputs[1],cy,False)
+        rad=g.math("SQRT",g.math("ADD",g.math("MULTIPLY",dx,dx,False),g.math("MULTIPLY",dy,dy,False),False),0.,False); side=g.math("MULTIPLY",g.math("SIGN",ob.outputs[0],0.,False),5.,False) if cx else 0.
+        def around(k,off):              # noise that only changes with the angle, plus a little wobble
+            v=g.n("ShaderNodeCombineXYZ"); g.put(v.inputs[0],g.math("ADD",g.math("MULTIPLY",g.math("DIVIDE",dx,rad,False),k,False),side,False)); g.put(v.inputs[1],g.math("MULTIPLY",g.math("DIVIDE",dy,rad,False),k,False)); g.put(v.inputs[2],g.math("ADD",g.math("MULTIPLY",ob.outputs[2],.35,False),off,False))
+            t=g.n("ShaderNodeTexNoise"); g.link(v.outputs[0],t.inputs["Vector"]); t.inputs["Scale"].default_value=1.; t.inputs["Detail"].default_value=4; t.inputs["Roughness"].default_value=.65; return t.outputs["Fac"]
+        ragged=g.math("MULTIPLY",g.math("SUBTRACT",around(6.5,3.),.40,False),2.4,False)
+        cap=g.step(g.math("ADD",g.math("DIVIDE",g.math("SUBTRACT",rad,r0,False),r1-r0,False),ragged,False),1.,.05); wall=g.math("MULTIPLY",g.step(g.math("ADD",g.math("DIVIDE",g.math("SUBTRACT",ztop,ob.outputs[2],False),zlen,False),g.math("MULTIPLY",g.math("SUBTRACT",around(10.,8.),.41,False),4.2,False),False),1.,.1),g.step(rad,r1,r1+.02))
+        rm=g.math("MAXIMUM",rm,g.math("MULTIPLY",g.math("MAXIMUM",cap,wall),g.fmix(g.step(mid,.30,.62),.25,.92)))
+    rcol=g.mix(g.step(g.math("ADD",g.math("MULTIPLY",fine,.5,False),g.math("MULTIPLY",mid,.5,False),False),.40,.60),lin(rust[0]),lin(rust[1])); metalc=g.mix(g.step(fine,.3,.7),lin(bare[1]),lin(bare[0]))
+    col=g.mix(rm,col,rcol); col=g.mix(chips,col,metalc)
+    rub=g.math("MULTIPLY",g.step(dot.outputs["Value"],.985,.86),g.fmix(g.step(fine,.30,.60),.30,.85)); col=g.mix(rub,col,g.mix(.45,lin(bare[0]),lin("#d8cdb4")))
+    # grime in the creases and low down, dust on top
+    film=g.math("MAXIMUM",g.math("MULTIPLY",g.step(g.noise(2.3*scale,5,.65,41.),.42,.72),grime*.75),g.math("MULTIPLY",low,g.fmix(mid,grime*.35,grime)))
+    col=g.mix(film,col,g.mix(1.,col,lin("#54402c"),"MULTIPLY")); col=g.mix(g.math("MULTIPLY",cavity,.92),col,lin("#120d09"))
+    col=g.mix(g.math("MULTIPLY",g.math("MULTIPLY",top,g.step(g.noise(3.6*scale,5,.7,51.),.40,.72)),dust),col,lin("#9a8c6e"))
+    ro=g.fmix(mid,rough-.10,rough+.14); ro=g.fmix(g.math("MAXIMUM",chips,rub),ro,.36); ro=g.fmix(rm,ro,.88); ro=g.fmix(film,ro,.8); me=g.fmix(chips,float(metallic),bare_metal); me=g.fmix(rm,me,.05); me=g.fmix(cavity,me,0.)
     g.put(p.inputs["Base Color"],col); g.put(p.inputs["Metallic"],me); g.put(p.inputs["Roughness"],ro)
-    b1=g.n("ShaderNodeBump"); b1.inputs["Strength"].default_value=bump; b1.inputs["Distance"].default_value=.012; g.put(b1.inputs["Height"],fine)
-    b2=g.n("ShaderNodeBevel",samples=4); b2.inputs["Radius"].default_value=.008; g.link(b2.outputs[0],b1.inputs["Normal"]); g.link(b1.outputs[0],p.inputs["Normal"]); sh=p.outputs[0]
+    hgt=g.math("SUBTRACT",g.math("ADD",g.math("MULTIPLY",mid,1.1,False),g.math("MULTIPLY",fine,.55,False),False),g.math("MULTIPLY",chips,.25,False),False)
+    b1=g.n("ShaderNodeBump"); b1.inputs["Strength"].default_value=bump; b1.inputs["Distance"].default_value=.030; g.put(b1.inputs["Height"],hgt)
+    b2=g.n("ShaderNodeBevel",samples=4); b2.inputs["Radius"].default_value=.010; g.link(b2.outputs[0],b1.inputs["Normal"]); g.link(b1.outputs[0],p.inputs["Normal"]); sh=p.outputs[0]
     if wet:
-        xyz=g.n("ShaderNodeSeparateXYZ"); g.link(geo.outputs["Position"],xyz.inputs[0]); f=g.step(xyz.outputs[2],-.58,-.38); tr=g.n("ShaderNodeBsdfTransparent"); ms=g.n("ShaderNodeMixShader"); g.link(f,ms.inputs[0]); g.link(tr.outputs[0],ms.inputs[1]); g.link(sh,ms.inputs[2]); sh=ms.outputs[0]
+        f=g.step(ps.outputs[2],-.58,-.38); tr=g.n("ShaderNodeBsdfTransparent"); ms=g.n("ShaderNodeMixShader"); g.link(f,ms.inputs[0]); g.link(tr.outputs[0],ms.inputs[1]); g.link(sh,ms.inputs[2]); sh=ms.outputs[0]
     g.link(sh,out.inputs[0]); return g.m
 def plain(name,c,rough=.5,metallic=0.):
     g=Graph(name); o=g.n("ShaderNodeOutputMaterial"); p=g.n("ShaderNodeBsdfPrincipled"); p.inputs["Base Color"].default_value=lin(c); p.inputs["Roughness"].default_value=rough; p.inputs["Metallic"].default_value=metallic
@@ -76,24 +104,35 @@ def plain(name,c,rough=.5,metallic=0.):
 def fluid_material():
     """Pale liquid whose streaks come from the mesh; the game tints it."""
     g=Graph("fluid"); o=g.n("ShaderNodeOutputMaterial"); p=g.n("ShaderNodeBsdfPrincipled"); at=g.n("ShaderNodeVertexColor",layer_name="c"); g.link(at.outputs[0],p.inputs["Base Color"]); p.inputs["Roughness"].default_value=.16; p.inputs["Metallic"].default_value=0.; g.link(p.outputs[0],o.inputs[0]); return g.m
+_tank=((.70 if A.icon else .61)*LF,(-.62 if A.icon else -1.02 if _ns or A.angle is not None else -1.06)*FF); _basin=(.32 if _ns or A.angle is not None else .30)*FF
 M=dict(
-  pipe  =metal("pipe","#a39c7e","#857d62",edge="#e2d9b8",rust="#6e3710",rough=.36,rust_amt=.6,metallic=.85),
-  copper=metal("copper","#b36b45","#82452d",edge="#f7c199",dirt="#1b0d07",rough=.33,rust_amt=.30,rust="#4a2110",verdigris=.8,streak=.75),
-  brass =metal("brass","#bb9651","#8a6936",edge="#f7e2ab",dirt="#1a1106",rough=.33,rust_amt=.28,rust="#5a3a14",verdigris=.4,streak=.55),
-  steel =metal("steel","#6d7680","#525a63",edge="#cfd8de",dirt="#0f0c0a",rough=.38,rust_amt=.75,streak=.6),
-  dark  =metal("dark","#3a3e44","#292c31",edge="#a3abb2",dirt="#0a0806",rough=.40,rust_amt=.7,streak=.5),
-  pile  =metal("pile","#4b4742","#34302c",edge="#a39a8c",rough=.5,rust_amt=.8,metallic=.7,wet=True),
-  red   =metal("red","#b5321d","#8c2413",edge="#d9b9a2",dirt="#150605",rough=.36,rust_amt=.3,paint=True),
-  fluid=fluid_material(), gloss=plain("gloss","#000000",.13), black=plain("black","#17181a",.42), void=plain("void","#050505",.9), dial=plain("dial","#e6dfc8",.3), led=plain("led","#24302a",.15), wire=plain("wire","#2f8f45",.4),
+  pipe  =worn("pipe","#8f8a76","#6a6454",rust=("#4a2611","#94531c"),rust_amt=.6,chip=.35,metallic=.65,rough=.40,grime=.6,dust=.05),
+  tank  =worn("tank","#aaae9c","#7d8376",rust=("#6a340f","#cc7d1c"),chip=.46,rust_amt=.7,streak=.9,grime=.55,dust=.08,scratch=.5,metallic=.40,rough=.42,runs_from=(*_tank,.13,.33,.56,.20)),
+  newer =worn("newer","#5b6a58","#414d42",rust=("#5a2b0e","#b0661b"),chip=.40,rust_amt=.5,streak=.7,grime=.6,dust=.10,scratch=.3,metallic=.40,rough=.40,runs_from=(*_tank,.13,.24,.54,.10)),
+  olive =worn("olive","#66705f","#485045",rust=("#4a2611","#b0661b"),chip=.46,rust_amt=.65,streak=.9,grime=.65,dust=.12,metallic=.40,rough=.44,runs_from=(0,_basin,.70,.80,.44,.16)),
+  ochre =worn("ochre","#c08d25","#956a1c",bare=("#8f8d86","#55534d"),rust=("#3d2010","#7d4418"),chip=.66,rust_amt=.6,streak=.6,grime=.7,dust=.05,scratch=.0,metallic=.25,rough=.44,edge=1.3),
+  copper=worn("copper","#8a5038","#5c3627",bare=("#c78e6a","#80503a"),rust=("#2a1710","#5b3a28"),chip=.42,rust_amt=.5,metallic=.75,rough=.38,grime=.65,dust=.05,streak=.6),
+  brass =worn("brass","#7d6a45","#574930",bare=("#b39d6d","#75633f"),rust=("#33200f","#6a451d"),chip=.40,rust_amt=.5,metallic=.7,rough=.40,grime=.6,dust=.05,streak=.5),
+  iron  =worn("iron",*(("#c9bfa9","#9c927f") if A.icon else ("#6c655b","#47423b")),bare=("#c2bbae","#8a8378"),rust=("#40241a","#8a4c22"),chip=.52,edge=1.35,rust_amt=.75,metallic=.70,rough=.38,grime=.6,dust=.0,streak=.3,sym=3),
+  gear  =worn("gear","#6c655b","#47423b",bare=("#c2bbae","#8a8378"),rust=("#40241a","#8a4c22"),chip=.52,edge=1.35,rust_amt=.65,metallic=.70,rough=.38,grime=.6,dust=.0,streak=.3),
+  steel =worn("steel","#75766e","#50524b",rust=("#4a2611","#a05f1f"),chip=.46,rust_amt=.75,metallic=.60,rough=.42,grime=.65,dust=.12),
+  deck  =worn("deck","#5f6257","#45483f",rust=("#4a270f","#9c5a1c"),chip=.40,rust_amt=.85,metallic=.45,rough=.46,grime=.6,dust=.18,scratch=.45),
+  dark  =worn("dark","#474741","#2e2f2b",bare=("#8f887b","#5b554a"),chip=.42,rust_amt=.65,metallic=.55,rough=.44,grime=.5,dust=.1),
+  pile  =worn("pile","#4d4538","#332d25",chip=.3,rust_amt=.8,rough=.7,grime=.7,dust=.0,wet=True),
+  red   =worn("red","#8a2f1f","#5f2218",chip=.60,rust_amt=.5,rough=.45,grime=.6,dust=.05,edge=1.2),
+  basin =worn("basin","#4c473d","#332f28",rust=("#3b2015","#7d4320"),chip=.3,rust_amt=.8,metallic=.3,rough=.6,grime=.7,dust=.0),
+  fluid=fluid_material(), gloss=plain("gloss","#000000",.13), black=worn("black","#33312d","#24221f",chip=.2,rust_amt=.12,rough=.6,grime=.4,dust=.15), void=plain("void","#050505",.9), dial=plain("dial","#8f8769",.5), led=plain("led","#24302a",.15), wire=plain("wire","#2f8f45",.4),
 )
 # ------------------------------------------------------------------------------------------------- geometry
 root=bpy.data.objects.new("root",None); sc.collection.objects.link(root); 
-CUR="inlet"
+CUR="inlet"; STRAIGHT={"fluid","inlet"}; dice=random.Random(11)
 def part(n):
     global CUR; CUR=n
 def holder(loc):
     o=bpy.data.objects.new("h",None); o["g"]=CUR; sc.collection.objects.link(o); o.parent=root; o.location=loc; return o
 def add(bm,mat,parent=None,bevel=0.,sharp=35):
+    if parent is None and CUR not in STRAIGHT:       # dented and settled; the same everywhere, so joints stay closed
+        for v in bm.verts: v.co+=noise.noise_vector(v.co*1.7)*.011+noise.noise_vector(v.co*5.3+V((7,3,1)))*.005
     bmesh.ops.recalc_face_normals(bm,faces=bm.faces)
     for f in bm.faces: f.smooth=True
     for e in bm.edges:
@@ -153,8 +192,10 @@ def beam(a,b,w,h,mat,parent=None,bevel=.008,channel=False):
 def bolts(at,axis,r,n,mat="steel",size=.02,h=.022,phase=0.,parent=None,arc=2*pi):
     d,u,v=basis(axis)
     for i in range(n):
+        lost,tilt=dice.random()<.09,1. if parent else dice.uniform(.86,1.14)
+        if lost and n>6 and parent is None: continue
         t=arc*(i+phase)/n; p=V(at)+(u*math.cos(t)+v*math.sin(t))*r
-        lathe([(-.01,size*1.25),(.003,size*1.25)],"dark",p,axis,12,parent); lathe([(0,size),(h*.7,size),(h,size*.7)],mat,p,axis,6,parent)
+        lathe([(-.01,size*1.25),(.003,size*1.25)],"iron" if parent else "dark",p,axis,12,parent); lathe([(0,size*tilt),(h*.7,size*tilt),(h,size*.7)],"iron" if parent else {"brass":"steel"}.get(mat,mat),p,axis,6,parent)
 def bolt(p,axis,mat="steel",size=.018,h=.022,parent=None): bolts(p,axis,0,1,mat,size,h,parent=parent)
 def flange(y,r,w,mat,at,axis,n,parent=None,bmat="steel",inset=.035):
     lathe([(y,r),(y+w,r)],mat,at,axis,64,parent,bevel=.009); d=V(axis).normalized()
@@ -203,25 +244,45 @@ def leds(c,along,out,n=3,gap=.085):
     c,a,o=V(c),V(along).normalized(),V(out).normalized(); u=a.cross(o); R=Matrix((a,u,o)).transposed()
     box(c,(gap*n+.05,.10,.04),"dark",R,.012)
     for i in range(n): box(c+a*(i-(n-1)/2)*gap+o*.022,(.058,.050,.022),"led",R,.012)
+def patch(c,n,w,h,mat="steel",turn=0.,t=.018):
+    """A plate bolted over a hole, not quite level."""
+    n=V(n).normalized(); u=V((1,0,0)) if abs(n.x)<.7 else V((0,1,0)); u=(u-n*u.dot(n)).normalized(); v=n.cross(u); a=math.radians(turn); u,v=u*math.cos(a)+v*math.sin(a),v*math.cos(a)-u*math.sin(a)
+    box(V(c)+n*t*.5,(w,h,t),mat,Matrix((u,v,n)).transposed(),.006)
+    for i in (-1,1):
+        for j in (-1,1): bolt(V(c)+n*t+u*i*(w/2-.03)+v*j*(h/2-.03),n,"dark",.015,.014)
+def weld(pts,r=.013,mat="dark"):
+    """A lumpy bead."""
+    k=dice.random()*9; sweep(pts,lambda s:r*(1+.45*noise.noise(V((s*46+k,k,0)))),mat,7)
+def ring(c,r,z,a0=0.,a1=2*pi,n=48): return [V(c)+V((math.sin(a0+(a1-a0)*i/n)*r,math.cos(a0+(a1-a0)*i/n)*r,z)) for i in range(n+1)]
+def hoses(pts,r,mat,k): sweep(pts,lambda s:r*(1+.13*abs(math.sin(pi*k*s))**.6),mat,20)
 # deck: a chamfered plate-steel plinth
 part("deck")
 def octo(x,y0,y1,c,z): 
     X=x*LF; a,b=y0*FF,y1*FF; return [V(q) for q in ((-X+c,a,z),(X-c,a,z),(X,a+c,z),(X,b-c,z),(X-c,b,z),(-X+c,b,z),(-X,b-c,z),(-X,a+c,z))]
-loft([octo(.985,Y0-.015,YF+.03,.20,-.29),octo(.985,Y0-.015,YF+.03,.20,-.22),octo(.965,Y0,YF+.01,.19,-.20),octo(.915,Y0+.04,YF-.03,.17,ZT-.06),octo(.915,Y0+.04,YF-.03,.17,ZT-.05)],"steel",bevel=.012)
-loft([octo(.945,Y0+.02,YF-.008,.18,ZT-.055),octo(.945,Y0+.02,YF-.008,.18,ZT)],"dark",bevel=.014); loft([octo(.90,Y0+.05,YF-.04,.17,ZT-.01),octo(.90,Y0+.05,YF-.04,.17,ZT+.012)],"steel",bevel=.008)
+loft([octo(.985,Y0-.015,YF+.03,.20,-.29),octo(.985,Y0-.015,YF+.03,.20,-.22),octo(.965,Y0,YF+.01,.19,-.20),octo(.915,Y0+.04,YF-.03,.17,ZT-.06),octo(.915,Y0+.04,YF-.03,.17,ZT-.05)],"deck",bevel=.012)
+loft([octo(.945,Y0+.02,YF-.008,.18,ZT-.055),octo(.945,Y0+.02,YF-.008,.18,ZT)],"dark",bevel=.014); loft([octo(.90,Y0+.05,YF-.04,.17,ZT-.01),octo(.90,Y0+.05,YF-.04,.17,ZT+.012)],"deck",bevel=.008)
 O=octo(.945,Y0+.02,YF-.008,.18,ZT-.028); lo=octo(.972,Y0-.005,YF+.015,.19,-.20); hi=octo(.92,Y0+.036,YF-.026,.172,ZT-.065)
 for i in range(8):
     a,b=O[i],O[(i+1)%8]; e=b-a; nrm=V((e.y,-e.x,0)).normalized(); k=max(2,int(e.length/.19))
     for j in range(k): bolt(a+e*((j+.5)/k)+nrm*.0,nrm,"brass",.020,.018)
     p,q,r_,s_=lo[i],lo[(i+1)%8],hi[(i+1)%8],hi[i]; w=(q-p).length; face=lambda u,v:(p*(1-u)+q*u)*(1-v)+(s_*(1-u)+r_*u)*v; fn=((q-p).cross(s_-p)).normalized()
-    for u in ([0.,1.] if w<.5 else [0.,.27,.73,1.] if w<2.2 else [0.,.18,.36,.64,.82,1.]): beam(face(u,.02)+fn*.004,face(u,.98)+fn*.004,.045,.03,"dark",bevel=.008)
+    for u in ([0.,1.] if w<.5 else [0.,.27,.73,1.] if w<2.2 else [0.,.18,.36,.64,.82,1.]): beam(face(u,.02)+fn*.004,face(u,.98)+fn*.004,.045,.03,"deck",bevel=.008)
     if w>.5:
         m=face(.5,.52)+fn*.012; leds(m,q-p,fn)
         hw_=.085 if w<2.2 else .062
         for u in ((.135,.865) if w<2.2 else (.09,.91)):
             for v in (.28,.44,.60,.76): beam(face(u-hw_,v)+fn*.002,face(u+hw_,v)+fn*.002,.022,.035,"black",bevel=.004)
         for u in (() if w<2.2 else (.27,.73)):
-            lathe([(0,.105),(.022,.105)],"dark",face(u,.52),fn,28,bevel=.008); lathe([(.015,.075),(.04,.075),(.05,.05)],"brass",face(u,.52),fn,24,bevel=.008); bolts(face(u,.52)+fn*.022,fn,.09,8,"brass",.012,.012)
+            lathe([(0,.105),(.022,.105)],"dark",face(u,.52),fn,28,bevel=.008); lathe([(.015,.075),(.04,.075),(.05,.05)],"steel",face(u,.52),fn,24,bevel=.008); bolts(face(u,.52)+fn*.022,fn,.09,8,"brass",.012,.012)
+# years of repairs: odd plates, a grating, cables and thin pipes that were added when they were needed
+if not IC:
+    for x,y,w_,h_,m,t in ((-.62,.98,.34,.26,"steel",4),(.70,-1.26,.30,.20,"olive",-3)) if NS else ((-.66,-.78,.34,.28,"steel",5),(.62,.86,.30,.24,"olive",-4),(-.80,.86,.22,.26,"steel",3)):
+        c_=P(x,min(y,YF-.16),ZT+.012); patch(c_,up,w_,h_,m,t)
+    for i,s_ in enumerate((-1,1)):
+        u=.50 if NS else .43; a,b=(O[3+i*4],O[4+i*4]) if False else (None,None)
+    for s_ in (-1,1):
+        x=s_*.955; o_=x+s_*.050; pipe_=[P(x,Y0+.30,-.16),P(o_,Y0+.36,-.155),P(o_,.22,-.155),P(o_,.28,.0),P(o_,YF-.42,.0),P(x-s_*.02,YF-.36,.0)]; sweep(elbowed(pipe_,.05),.028,"copper" if s_<0 else "steel",12)        # passes under the lamps
+        for y in (-.85,-.05,.42): box(P(o_,y,-.155 if y<.25 else .0),(.085,.05,.085),"dark",None,.01)
 # pilings carry the part that hangs over the water
 part("pile")
 for x in (-.80,.80):
@@ -232,20 +293,26 @@ part("inlet")
 for x in (-.5,.5):
     a_=P(x,YP,0)
     lathe([(0,.33),(.06,.33),(.06,.25),(0,.25)],"pipe",a_,fwd,closed=True,bevel=.012); lathe([(.01,.255),(.03,.255)],"void",a_,fwd); lathe([(.04,.262),(.42*FF,.262)],"pipe",a_,fwd); bolts(a_+V((0,.06,0)),fwd,.297,12,"dark",.018,.02)
-    c_=P(x,Y0+.02,0); lathe([(-.02,.325),(.05,.325)],"brass",c_,fwd,bevel=.014); bolts(c_+V((0,-.02,0)),(0,-1,0),.295,12,"dark",.018,.018)
+    c_=P(x,Y0+.02,0); lathe([(-.02,.325),(.05,.325)],"steel",c_,fwd,bevel=.014); bolts(c_+V((0,-.02,0)),(0,-1,0),.295,12,"dark",.018,.018)
 # surge domes
 part("dome")
-def dome(c,r,h):
-    c=V(c); lathe([(0,r+.075),(.055,r+.075)],"dark",c,up,56,bevel=.014); bolts(c+V((0,0,.055)),up,r+.045,14,"brass",.019,.020)
-    pr=[(.04,r),(h,r)]+[(h+math.sin(t)*r*.86,math.cos(t)*r) for t in [pi/2*i/14 for i in range(1,14)]]+[(h+r*.86,.03)]; lathe(pr,"copper",c,up,64)
-    for z in (.10,h*.56,h-.01): lathe([(z-.030,r+.020),(z+.030,r+.020)],"brass",c,up,64,bevel=.011)
-    for z in (.10,h-.01): bolts_ring(c+V((0,0,z)),r+.018,16)
-    for i in range(8):
-        a=2*pi*(i+.5)/8; q=lambda t:c+V((math.cos(a)*math.cos(t)*(r+.004),math.sin(a)*math.cos(t)*(r+.004),h+math.sin(t)*(r*.86+.004))); sweep([q(pi/2*k/10*.78) for k in range(11)],.021,"brass",8)
-    z=h+r*.86; lathe([(z-.06,.145),(z+.0,.145),(z+.02,.12)],"brass",c,up,32,bevel=.012); bolts(c+V((0,0,z)),up,.118,8,"dark",.015,.016); lathe([(z,.075),(z+.09,.075),(z+.105,.055)],"steel",c,up,20,bevel=.010); return c+V((0,0,z+.10))
+def dome(c,r,h,s_):
+    """A pressure tank: rolled sheet with a weld seam, a bolted girth flange, a pressed lid and whatever was fitted since."""
+    skin="tank" if s_<0 else "newer"; c=V(c); lathe([(0,r+.07),(.05,r+.07)],"dark",c,up,48,bevel=.012); bolts(c+V((0,0,.05)),up,r+.042,12,"steel",.019,.020)
+    lid=[(h+.03+math.sin(t)*r*.62,math.cos(t)*(r-.01)) for t in [pi/2*i/12 for i in range(1,12)]]; lathe([(.04,r-.005),(h,r-.005),(h+.03,r-.01)]+lid+[(h+.03+r*.62,.03)],skin,c,up,56)
+    lathe([(h-.045,r+.038),(h-.004,r+.038)],skin,c,up,48,bevel=.008); lathe([(h+.004,r+.038),(h+.040,r+.038)],"steel",c,up,48,bevel=.008); bolts(c+V((0,0,h+.040)),up,r+.012,18,"dark",.015,.016)
+    weld(ring(c,r-.002,.13)); a=-.9*s_; weld([c+V((math.sin(a)*(r-.002),math.cos(a)*(r-.002),.05+.30*i/8)) for i in range(9)])
+    for a0,a1,z0,z1,m in (((2.55,3.25,.17,.31,"steel"),) if s_<0 else ((3.35,3.95,.15,.33,"olive"),)):     # riveted patch on the side one sees
+        for turn in ((0.,pi/2,pi,-pi/2) if not NS else (0.,pi)): arc([(z0,r-.01),(z0,r+.016),(z1,r+.016),(z1,r-.01)],m,c,a0+turn,a1+turn,10,.004); [bolt(c+V((math.sin(q)*(r+.016),math.cos(q)*(r+.016),z)),(math.sin(q),math.cos(q),0),"dark",.013,.012) for q in (a0+turn+.08,a1+turn-.08) for z in (z0+.03,z1-.03)]
+    z=h+.03+r*.62; lathe([(z-.07,.155),(z-.005,.155),(z+.01,.135)],"steel",c,up,28,bevel=.010); bolts(c+V((0,0,z-.002)),up,.125,8,"dark",.016,.018); lathe([(z,.078),(z+.09,.078),(z+.105,.06)],"iron",c,up,18,bevel=.010)
+    for q in (1.1,1.1+pi): b_=c+V((math.sin(q)*r*.70,math.cos(q)*r*.70,h+.03+r*.42)); box(b_,(.03,.075,.085),"steel",Matrix.Rotation(-q,3,"Z"),.008)      # lifting lugs
+    return c+V((0,0,z+.10))
 def bolts_ring(c,r,n):
     for i in range(n): a=2*pi*i/n; bolt(c+V((math.cos(a)*r,math.sin(a)*r,0)),(math.cos(a),math.sin(a),0),"dark",.015,.012)
-tops=[dome(P(s_*DX,DY,ZT+.01),DR,DH) for s_ in (-1,1)]
+tops=[dome(P(s_*DX,DY,ZT+.01),DR,DH,s_) for s_ in (-1,1)]
+if not IC:                          # a relief pipe on one tank, a sight glass and a bypass on the other
+    k=-1 if A.dirs!="south" else 1; a_=P(DX,DY,ZT+.01)+V((.13,.12*k,DH+.20)); sweep(elbowed([a_,a_+V((0,0,.20)),a_+V((.17,.05*k,.20)),a_+V((.17,.05*k,-.34))],.05),.034,"pipe",12); lathe([(-.02,.055),(.025,.055)],"dark",a_+V((0,0,.05)),up,16,bevel=.006)
+    b_=P(-DX,DY,ZT+.01)+V((-.14,.10*k,DH+.18)); sweep(elbowed([b_,b_+V((0,0,.13)),b_+V((-.18,0,.13)),b_+V((-.18,0,-.45))],.045),.032,"pipe",12); lathe([(-.02,.05),(.02,.05)],"steel",b_+V((-.18,0,-.12)),up,14,bevel=.006); lathe([(-.02,.05),(.02,.05)],"steel",b_+V((-.18,0,-.36)),up,14,bevel=.006)
 # walking beam: rocks over the domes and works a piston in each
 part("beam")
 zb=tops[0].z+.20; pv=V((0,tops[0].y,zb)); arm=DX*LF
@@ -255,30 +322,36 @@ if not IC:
     for y_ in (-.048,.048):
         bm=bmesh.new(); a_=[bm.verts.new((x,y_-.030,z)) for x,z in o_]; b_=[bm.verts.new((x,y_+.030,z)) for x,z in o_]; n=len(o_)
         for i in range(n): bm.faces.new((a_[i],a_[(i+1)%n],b_[(i+1)%n],b_[i]))
-        bm.faces.new(a_[::-1]); bm.faces.new(b_); add(bm,"brass",rock,.010)
-    for k in (-1,-.5,0,.5,1): lathe([(-.085,.030 if k else .055),(.085,.030 if k else .055)],"brass",(k*arm,0,0),fwd,20,rock,bevel=.008)
-    for k in (-.75,-.25,.25,.75): box((k*arm,0,0),(.04,.10,.05),"dark",None,.006,rock)
+        bm.faces.new(a_[::-1]); bm.faces.new(b_); add(bm,"ochre",rock,.008)
+    for k in (-1,-.5,0,.5,1): lathe([(-.085,.030 if k else .055),(.085,.030 if k else .055)],"gear",(k*arm,0,0),fwd,20,rock,bevel=.008)
+    for k in (-.75,-.5,-.25,.25,.5,.75): box((k*arm,0,.0),(.035,.10,.045),"gear",None,.006,rock)
     rods=[holder(V((s_*arm,pv.y,zb))) for s_ in (-1,1)]
-    for r_ in rods: lathe([(-.40,.032),(.0,.032)],"steel",(0,0,0),up,14,r_); lathe([(-.12,.055),(-.06,.055)],"brass",(0,0,0),up,18,r_,bevel=.008)
+    for r_ in rods: lathe([(-.40,.032),(.0,.032)],"steel",(0,0,0),up,14,r_); lathe([(-.12,.055),(-.06,.055)],"gear",(0,0,0),up,18,r_,bevel=.008)
     yc=P(0,(-1.10 if NS else -1.285),0).y
-    for y_ in (-.115,.115): beam((0,yc if not NS else pv.y+y_,ZT+.40),(0,pv.y+y_,zb+.03),.075,.045,"dark"); lathe([(-.03,.062),(.03,.062)],"brass",(0,pv.y+y_,zb),fwd,20,bevel=.008)
+    for y_ in (-.115,.115): beam((0,yc if not NS else pv.y+y_,ZT+.40),(0,pv.y+y_,zb+.03),.075,.045,"pipe"); lathe([(-.03,.062),(.03,.062)],"steel",(0,pv.y+y_,zb),fwd,20,bevel=.008)
 # feed pipes sweep from the domes into the side of the basin
 part("feed")
 cb=P(0,YB,0)
 for s_ in (-1,1):
     a_=P(s_*DX,DY,ZT+.21); ang=math.radians(126 if NS else 128); hit=cb+V((s_*math.sin(ang)*(RW-.02),math.cos(ang)*(RW-.02),ZT+.21)); dirn=V((s_*math.sin(ang),math.cos(ang),0))
     pts=curve([a_+V((0,DR-.05,0)),a_+V((s_*.03,DR+.12,0)),hit+dirn*.17+V((0,-.08,0)),hit+dirn*.02],10) if NS else curve([a_+V((-s_*.04,DR-.05,0)),a_+V((-s_*.05,DR+.10,0)),hit+dirn*.16+V((0,-.06,0)),hit+dirn*.02],10)
-    sweep(pts,.118,"copper",24); 
-    for i in (6,len(pts)-4): d=pts[min(i+1,len(pts)-1)]-pts[i-1]; lathe([(-.03,.150),(.03,.150)],"brass",pts[i],d,28,bevel=.010)
+    if s_<0: sweep(pts,.115,"pipe",24)
+    else: hoses(pts,.112,"copper",9)
+    for i in (4,len(pts)-4) if s_>0 else (5,len(pts)//2+1,len(pts)-4): d=pts[min(i+1,len(pts)-1)]-pts[i-1]; lathe([(-.034,.152),(-.004,.152)],"dark",pts[i],d,26,bevel=.007); lathe([(.004,.152),(.034,.152)],"steel",pts[i],d,26,bevel=.007)
 # basin
 part("basin")
 gap=math.asin(HC/(RW-.05)); g2=2*pi-gap
 lathe([(ZT,RW+.10),(ZT+HK*.05,RW+.10)],"dark",cb,up,80,bevel=.014); bolts(cb+V((0,0,ZT+HK*.05)),up,RW+.065,30,"brass",.018,.018)
-arc([(ZT+HK*.04,RW-.10),(ZT+HK*.04,RW-.01),(ZT+HK*.10,RW+.035),(ZT+HK*.17,RW+.05),(ZT+HK*.25,RW+.035),(ZT+HK*.31,RW-.01),(ZT+HK*.31,RW-.10)],"copper",cb,gap,g2)
-arc([(ZT+HK*.295,RW-.115),(ZT+HK*.295,RW+.035),(ZT+HK*.345,RW+.035),(ZT+HK*.345,RW-.115)],"brass",cb,gap,g2,bevel=.012)
-for i in range(17):
-    a=gap+.10+(2*pi-2*gap-.2)*i/16; q=lambda r,z:cb+V((math.sin(a)*r,math.cos(a)*r,z)); sweep([q(RW+.012,ZT+HK*.06),q(RW+.045,ZT+HK*.10),q(RW+.060,ZT+HK*.17),q(RW+.045,ZT+HK*.25),q(RW+.012,ZT+HK*.30)],.020,"brass",8)
-lathe([(ZT+HK*.01,RW-.09),(ZT+HK*.03,RW-.09)],"void",cb,up,60)
+arc([(ZT+HK*.04,RW-.10),(ZT+HK*.04,RW-.01),(ZT+HK*.10,RW+.035),(ZT+HK*.17,RW+.05),(ZT+HK*.25,RW+.035),(ZT+HK*.31,RW-.01),(ZT+HK*.31,RW-.10)],"olive",cb,gap,g2)
+arc([(ZT+HK*.295,RW-.115),(ZT+HK*.295,RW+.035),(ZT+HK*.345,RW+.035),(ZT+HK*.345,RW-.115)],"ochre",cb,gap,g2,bevel=.012)
+weld(ring(cb,RW+.020,ZT+HK*.285,gap+.05,g2-.05,70),.012)
+for i,a in enumerate((.86,1.32,1.95,2.62,3.36,4.02,4.60,5.10,5.52)):           # seams, with a gusset at every other one
+    q=lambda r,z:cb+V((math.sin(a)*r,math.cos(a)*r,z)); path=[q(RW+.012,ZT+HK*.07),q(RW+.042,ZT+HK*.11),q(RW+.056,ZT+HK*.17),q(RW+.042,ZT+HK*.24),q(RW+.010,ZT+HK*.29)]
+    if i%2: weld(path)
+    else: box(q(RW+.055,ZT+HK*.15),(.045,.10,HK*.23),"steel",Matrix.Rotation(-a,3,"Z"),.008)
+for a0,a1,m in ((2.08,2.50,"steel"),(3.55,3.88,"ochre"),(1.45,1.80,"tank"),(4.70,5.00,"steel")):
+    arc([(ZT+HK*.09,RW+.02),(ZT+HK*.11,RW+.062),(ZT+HK*.17,RW+.074),(ZT+HK*.23,RW+.062),(ZT+HK*.25,RW+.02)],m,cb,a0,a1,12,.004)
+lathe([(ZT+HK*.01,RW-.09),(ZT+HK*.03,RW-.09)],"basin",cb,up,60)
 # chute: floor, flared walls with rolled brass lips
 part("chute")
 def cp(t): y=(cb.y+math.cos(gap)*(RW-.10))*(1-t)+YL*FF*t; return y, HC+(HL*(1 if NS else 1.12)-HC)*t**1.5, ZT+HK*.10-.10*t**1.4
@@ -287,10 +360,10 @@ for s_ in (-1,1):
     rings=[]
     for i in range(K+1):
         y,hw,zb=cp(i/K); zt=ZT+HK*.345-.13*(i/K)**1.6; rings.append([V((s_*(hw+dx),y,z)) for dx,z in ((-.01,zb-.06),(.05,zb-.06),(.065,zt),(.005,zt))])
-    loft(rings,"copper",bevel=.008); top=[V((s_*(cp(i/K)[1]+.035),cp(i/K)[0],ZT+HK*.355-.13*(i/K)**1.6)) for i in range(K+1)]; sweep(top,.040,"brass",12); lathe([(-.02,.052),(.03,.052)],"brass",top[-1],fwd,16,bevel=.01)
-    for i in (4,7): y,hw,zb=cp(i/K); beam((s_*(hw+.07),y,zb-.07),(s_*(hw+.085),y,ZT+HK*.31-.13*(i/K)**1.6),.05,.045,"brass",bevel=.01)
-loft([[V((-cp(i/K)[1],cp(i/K)[0],cp(i/K)[2]-.05)),V((cp(i/K)[1],cp(i/K)[0],cp(i/K)[2]-.05)),V((cp(i/K)[1],cp(i/K)[0],cp(i/K)[2])),V((-cp(i/K)[1],cp(i/K)[0],cp(i/K)[2]))] for i in range(K+1)],"dark",bevel=.006)
-y,hw,zb=cp(1); beam((-hw-.05,y,zb+.045),(hw+.05,y,zb+.045),.06,.21,"brass",bevel=.014)
+    loft(rings,"olive",bevel=.008); top=[V((s_*(cp(i/K)[1]+.035),cp(i/K)[0],ZT+HK*.355-.13*(i/K)**1.6)) for i in range(K+1)]; sweep(top,.034,"steel",10); lathe([(-.02,.045),(.03,.045)],"dark",top[-1],fwd,16,bevel=.01)
+    for i in (4,7): y,hw,zb=cp(i/K); beam((s_*(hw+.07),y,zb-.07),(s_*(hw+.085),y,ZT+HK*.31-.13*(i/K)**1.6),.05,.045,"steel",bevel=.01)
+loft([[V((-cp(i/K)[1],cp(i/K)[0],cp(i/K)[2]-.05)),V((cp(i/K)[1],cp(i/K)[0],cp(i/K)[2]-.05)),V((cp(i/K)[1],cp(i/K)[0],cp(i/K)[2])),V((-cp(i/K)[1],cp(i/K)[0],cp(i/K)[2]))] for i in range(K+1)],"basin",bevel=.006)
+y,hw,zb=cp(1); beam((-hw-.05,y,zb+.045),(hw+.05,y,zb+.045),.06,.21,"ochre",bevel=.014)
 for i in range(7): bolt((-hw+2*hw*(i+.5)/7,y+.03,zb-.035),fwd,"dark",.017,.014)
 for s_ in (-1,1): beam(P(0,YF-.05,-.12)+V((s_*hw*.7,0,0)),V((s_*hw*.8,y-.10,zb-.08)),.07,.07,"dark")
 # sluice gate
@@ -298,8 +371,11 @@ part("gate")
 yg=YG*FF; pw=HC+.13; zc=ZT+HK*.60
 for s_ in (-1,1):
     box((s_*pw,yg,(ZT+zc)/2-.02),(.11,.12,zc-ZT),"steel",bevel=.016); box((s_*pw,yg,ZT+HK*.03),(.19,.20,.06),"dark",bevel=.014); bolt((s_*pw,yg+.06,ZT+HK*.40),fwd,"brass",.022,.02); bolt((s_*pw,yg-.06,ZT+HK*.40),(0,-1,0),"brass",.022,.02)
-box((0,yg,zc),(2*pw+.17,.17,.13),"steel",bevel=.022); box((0,yg,ZT+HK*.49),(2*HC+.10,.05,.13),"brass",bevel=.012)
-for i in range(4): box(((i-1.5)*.21,yg,ZT+HK*.49),(.035,.075,.115),"brass",bevel=.008)
+box((0,yg,zc-.012),(2*pw+.15,.10,.105),"ochre",bevel=.010)
+for s_ in (-1,1): box((0,yg+s_*.068,zc),(2*pw+.17,.034,.135),"ochre",bevel=.010)
+for x in (-.44,-.27,.27,.44): lathe([(.030,.036),(.0425,.036)],"void",(x,yg,zc),up,16)
+for s_ in (-1,1): box((s_*(pw+.03),yg,zc+.05),(.15,.12,.04),"steel",None,.008); box((0,yg,ZT+HK*.49),(2*HC+.10,.05,.13),"steel",bevel=.012)
+for i in range(4): box(((i-1.5)*.21,yg,ZT+HK*.49),(.035,.075,.115),"dark",bevel=.008)
 for s_ in (-1,1): leds((0,yg+s_*.085,zc),(1,0,0),(0,s_,0))
 for s_ in (-1,1): lathe([(0,.045),(.035,.045)],"brass",(s_*pw*.86,yg,zc+.06),up,20,bevel=.008)
 lathe([(.05,.060),(.11,.060)],"brass",(0,yg,zc),up,20,bevel=.010); lathe([(.10,.026),(.21,.026)],"steel",(0,yg,zc),up,12)
@@ -316,20 +392,20 @@ def cog(R_,n,h,z0,z1,ri,mat,parent,phase=0.):
     for p,q in zip(L,L[1:]+L[:1]):
         for i in range(m): bm.faces.new((p[i],p[(i+1)%m],q[(i+1)%m],q[i]))
     return add(bm,mat,parent,.008,30)
-wheel=holder(cb+V((0,0,ZR))); BL,BT=(5,2.1) if IC else (6,1.35); cog(RW-.015,*((14,.13,-.06,.06,RW-.20) if IC else (24,.085,-.042,.042,RW-.155)),"brass",wheel)
+wheel=holder(cb+V((0,0,ZR))); BL,BT=(5,2.1) if IC else (6,1.35); cog(RW-.015,*((14,.13,-.06,.06,RW-.20) if IC else (24,.085,-.042,.042,RW-.155)),"iron",wheel)
 for i in range(24): a=2*pi*(i+.5)/24; bolt((math.cos(a)*(RW-.085),math.sin(a)*(RW-.085),.042),up,"dark",.019,.016,wheel)
 for i in range(BL):
     a0=2*pi*i/BL; pts=[]
     for k in range(9): u=k/8; r_=.12+(RW-.24)*u; a=a0+.62*u**1.3; pts.append((V((math.cos(a)*r_,math.sin(a)*r_,0)),V((-math.sin(a-.3),math.cos(a-.3),0))))
-    loft([[p+n*.020*BT+V((0,0,-.15)),p-n*.020*BT+V((0,0,-.15)),p-n*.026*BT+V((0,0,.020)),p+n*.026*BT+V((0,0,.020))] for p,n in pts],"steel",bevel=.006).parent=wheel
-lathe([(-.16,.21),(.03,.21),(.075,.175),(.10,.13)],"brass",(0,0,0),up,40,wheel,bevel=.014); lathe([(.09,.075),(.17,.068),(.19,.04)],"steel",(0,0,0),up,6,wheel,bevel=.008); bolts((0,0,.066),up,.165,6,"dark",.015,.016,parent=wheel)
+    loft([[p+n*.020*BT+V((0,0,-.15)),p-n*.020*BT+V((0,0,-.15)),p-n*.026*BT+V((0,0,.020)),p+n*.026*BT+V((0,0,.020))] for p,n in pts],"iron",bevel=.006).parent=wheel
+lathe([(-.16,.21),(.03,.21),(.075,.175),(.10,.13)],"iron",(0,0,0),up,40,wheel,bevel=.014); lathe([(.09,.075),(.17,.068),(.19,.04)],"iron",(0,0,0),up,6,wheel,bevel=.008); bolts((0,0,.066),up,.165,6,"dark",.015,.016,parent=wheel)
 # electric pinion
 part("motor")
 RP=.28; ph=0.; pc=cb+V((-math.sin(ph)*(RW+RP+.02),-math.cos(ph)*(RW+RP+.02),0))
-lathe([(ZT,.285),(ZT+HK*.045,.285)],"dark",pc,up,32,bevel=.012); lathe([(ZT+HK*.04,.205),(ZT+HK*.33,.205)],"copper",pc,up,36)
+lathe([(ZT,.285),(ZT+HK*.045,.285)],"dark",pc,up,32,bevel=.012); lathe([(ZT+HK*.04,.205),(ZT+HK*.33,.205)],"steel",pc,up,36)
 for i in range(16): a=2*pi*i/16; box(pc+V((math.cos(a)*.218,math.sin(a)*.218,ZT+HK*.175)),(.045,.022,.22),"dark",Matrix.Rotation(a,3,"Z"),.005)
 for z in (ZT+HK*.065,ZT+HK*.305): lathe([(z-.03,.248),(z+.03,.248)],"steel",pc,up,36,bevel=.010)
-pinion=holder(pc+V((0,0,ZR))); cog(RP-.055,8,.095,-.040,.048,.07,"steel",pinion,.5); lathe([(-.06,.11),(.065,.11),(.085,.08)],"brass",(0,0,0),up,24,pinion,bevel=.008); lathe([(.06,.032),(.10,.032)],"dark",(0,0,0),up,6,pinion,bevel=.004)
+pinion=holder(pc+V((0,0,ZR))); cog(RP-.055,8,.095,-.040,.048,.07,"gear",pinion,.5); lathe([(-.06,.11),(.065,.11),(.085,.08)],"gear",(0,0,0),up,24,pinion,bevel=.008); lathe([(.06,.032),(.10,.032)],"dark",(0,0,0),up,6,pinion,bevel=.004)
 # small fittings: gauge, conduit, wire
 part("trim")
 def gauge(c,n):
@@ -399,7 +475,7 @@ c=sc.cycles; c.samples=A.samples; c.use_denoising=True; c.max_bounces=5; c.trans
 sc.view_settings.view_transform="Standard"
 def sun(d,e,ang,col=(1,1,1)):
     l=bpy.data.lights.new("s","SUN"); l.energy=e; l.angle=math.radians(ang); l.color=col; o=bpy.data.objects.new("s",l); sc.collection.objects.link(o); o.rotation_euler=V(d).to_track_quat("-Z","Y").to_euler(); return o
-key=sun((.55,-.02,-1.),5.2,9,(1,.93,.80)); rim=sun((-1.,.55,-.6),.8,25,(1.,.74,.5)); cast=sun((1.,.12,-1.),4,5); cast.hide_render=True
+key=sun((.55,-.02,-1.),6.6,6,(1,.96,.87)); rim=sun((-1.,.55,-.6),.8,25,(1.,.74,.5)); cast=sun((1.,.12,-1.),4,5); cast.hide_render=True
 # studio: dark warm room with a big softbox up left and a rusty glow from below, so metal has something to reflect
 w=bpy.data.worlds.new("w"); sc.world=w; w.use_nodes=True; nt=w.node_tree; nt.nodes.clear()
 def N(k,**kw):
@@ -414,7 +490,7 @@ def lobe(direction,a,b,col,strength):
     e=N("ShaderNodeBackground"); e.inputs[0].default_value=(*col,1); nt.links.new(m.outputs[0],e.inputs[1])
     if acc: s=N("ShaderNodeAddShader"); nt.links.new(acc,s.inputs[0]); nt.links.new(e.outputs[0],s.inputs[1]); acc=s.outputs[0]
     else: acc=e.outputs[0]
-lobe((0,0,1),-1.,1.,(.54,.51,.50),.30); lobe((-.55,-.35,.85),.80,.93,(1,.95,.84),2.8); lobe((.75,.5,.55),.86,.97,(.75,.82,1.),.7); lobe((.5,-.8,-.25),.55,.95,(1,.55,.28),.5); lobe((-.9,.2,-.1),.7,.97,(1,.55,.25),.55)
+lobe((0,0,1),-1.,1.,(.50,.54,.55),.30); lobe((-.55,-.35,.85),.80,.93,(1,.95,.84),2.8); lobe((.75,.5,.55),.86,.97,(.75,.82,1.),.7); lobe((.5,-.8,-.25),.55,.95,(1,.55,.28),.5); lobe((-.9,.2,-.1),.7,.97,(1,.55,.25),.55)
 wo=N("ShaderNodeOutputWorld"); nt.links.new(acc,wo.inputs[0]); black=N("ShaderNodeBackground"); black.inputs[1].default_value=0; amb=N("ShaderNodeBackground"); amb.inputs[1].default_value=1.
 bpy.ops.mesh.primitive_plane_add(size=30,location=(0,0,-.30)); plane=bpy.context.object; plane.is_shadow_catcher=True
 flow(0)
@@ -439,7 +515,7 @@ def scatter(W):
         if o.get("g") in W and o.parent is root: c_,t_,R_=W[o["g"]]; o.matrix_basis=Matrix.Translation(V(c_)+V(t_))@R_@Matrix.Translation(-V(c_))@o.matrix_basis
 if A.wreck:
     hidden|={"trim","fluid","pile"}
-    scatter({"wheel":((0,.45,.6),(.32,.12,-.22),RZ(20)@RX(-26)@RY(15)),"dome":((0,-1.4,.4),(-.03,-.04,-.12),RZ(-4)@RY(6)),"beam":((0,-1.44,1.1),(.10,.12,-.46),RZ(17)@RY(-20)),"gate":((0,1.43,.5),(-.18,-.02,-.22),RZ(-9)@RX(9)@RY(-9)),"motor":((0,-.7,.3),(-.08,-.06,-.16),RZ(20)@RX(18)),"feed":((0,-.6,.3),(.05,.02,-.07),RZ(5)),"mount":((0,-1.55,.3),(.04,-.03,-.10),RZ(-7)@RX(8)),"chute":((0,1.7,.2),(.08,-.05,-.24),RZ(9)@RX(-9)),"basin":((0,.45,.3),(.02,0,-.06),RZ(5)@RX(-3)),"deck":((0,-.3,0),(0,0,-.02),RZ(-1.5)),"inlet":((0,-2.,0),(-.03,-.03,-.03),RZ(-4))})
+    scatter({"wheel":((0,.45,.6),(.40,.16,-.20),RZ(20)@RX(-34)@RY(22)),"dome":((0,-1.4,.4),(-.03,-.04,-.12),RZ(-10)@RY(13)@RX(-5)),"beam":((0,-1.44,1.1),(.16,.34,-.62),RZ(38)@RY(-15)),"gate":((0,1.43,.5),(-.26,-.10,-.36),RZ(-19)@RX(20)@RY(-17)),"motor":((0,-.7,.3),(-.08,-.06,-.16),RZ(20)@RX(18)),"feed":((0,-.6,.3),(.10,.02,-.10),RZ(13)),"mount":((0,-1.55,.3),(.06,-.05,-.16),RZ(-15)@RX(15)),"chute":((0,1.7,.2),(.08,-.05,-.24),RZ(9)@RX(-9)),"basin":((0,.45,.3),(.02,0,-.06),RZ(5)@RX(-3)),"deck":((0,-.3,0),(0,0,-.02),RZ(-1.5)),"inlet":((0,-2.,0),(-.03,-.03,-.03),RZ(-4))})
 if A.icon: hidden|={"trim","pile","gate","motor","feed","beam","mount"}
 for d_ in A.dirs.split(","):
     th=math.radians(A.angle if A.angle is not None else ANG[d_]); root.rotation_euler=(0,0,th); root.location=(0,0,0) if IC else Matrix.Rotation(th,3,'Z')@V((0,.5*FF,0)); bpy.context.view_layer.update()

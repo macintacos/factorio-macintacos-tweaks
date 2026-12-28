@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.1
+Date: 2026-12-27
+  Graphics:
+    - The offshore outfall looks used. It is built from cast iron, painted steel and mismatched tanks, with rust, chipped paint and patches, instead of polished brass and copper.
+    - New icon and wreck to match.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.0
 Date: 2026-12-27
   Graphics:

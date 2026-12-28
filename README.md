@@ -57,7 +57,7 @@ To update, run `git pull` in that folder and restart Factorio. You can add the m
 Each addition has its own folder in `features/`, loaded from `data.lua`, `data-final-fixes.lua` and `control.lua`.
 
 - `tests/run.sh` runs the tests in a headless copy of the game. Give it a save to test with that save and your own mods.
-- `art/render.sh` rebuilds the sprites. They are modelled in Python with Blender.
+- `art/render.sh` rebuilds the sprites. They are modelled in Python with Blender, then `grade.py` pulls out the contrast and edges.
 
 ## License
 

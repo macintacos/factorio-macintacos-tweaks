@@ -71,8 +71,8 @@ def water(p,lo,hi):
 def bright(im,b,c): a=im.getchannel("A"); im=ImageEnhance.Color(ImageEnhance.Brightness(im).enhance(b)).enhance(c); im.putalpha(a); return im
 def plus(im,l): a=arr(im).copy(); a[...,:3]+=lum(l)[...,None]; return pic(a)
 C=Image.new("RGBA",(n,n)); C.alpha_composite(water("icon-foam-08",(.12,.46,.70),(.80,.96,1)))
-C.alpha_composite(bright(grade(Image.open(f"{ren}/icon/north-body-00.png").convert("RGBA")),1.45,1.05)); C.alpha_composite(water("north-fluid-00",(.02,.26,.60),(.42,.80,1))); C=plus(C,tint(halve(Image.open(f"{ren}/icon/north-gloss-00.png").convert("RGBA")),(.35,.35,.35)))
-C.alpha_composite(water("icon-jet-08",(.03,.28,.60),(.58,.88,1))); C.alpha_composite(bright(grade(Image.open(f"{ren}/icon/north-moving-00.png").convert("RGBA")),1.45,1.05))
+C.alpha_composite(bright(grade(Image.open(f"{ren}/icon/north-body-00.png").convert("RGBA")),1.05,1.08)); C.alpha_composite(water("north-fluid-00",(.02,.26,.60),(.42,.80,1))); C=plus(C,tint(halve(Image.open(f"{ren}/icon/north-gloss-00.png").convert("RGBA")),(.35,.35,.35)))
+C.alpha_composite(water("icon-jet-08",(.03,.28,.60),(.58,.88,1))); C.alpha_composite(bright(grade(Image.open(f"{ren}/icon/north-moving-00.png").convert("RGBA")),1.05,1.08))
 b=bbox([C],90); s=max(b[2]-b[0],b[3]-b[1])*1.02; cx,cy=(b[0]+b[2])/2,(b[1]+b[3])/2; C=C.crop((int(cx-s/2),int(cy-s/2),int(cx+s/2),int(cy+s/2)))
 out=Image.new("RGBA",(120,64)); x=0
 for z,sharpen,light in ((64,95,1.),(32,95,1.06),(16,60,1.12),(8,60,1.15)):
