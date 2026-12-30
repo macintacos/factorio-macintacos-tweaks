@@ -194,8 +194,10 @@ end
 
 -- Cloning an area copies the invisible lamps as well, but the clone of a gauge gets its own.
 local function on_cloned(event)
-  if power.is_lamp(event.destination) then
-    event.destination.destroy()
+  local clone = event.destination
+  -- Another mod may have removed it already.
+  if clone.valid and power.is_lamp(clone) then
+    clone.destroy()
   else
     on_built(event)
   end

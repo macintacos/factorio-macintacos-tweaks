@@ -13,8 +13,8 @@ return function(env)
   local check, equal, at, surface, player =
     env.check, env.equal, env.at, env.surface, env.player
   local field = make_field(env)
-  local rig, gauge_at, power_at, shown, status =
-    field.rig, field.gauge_at, field.power_at, field.shown, field.status
+  local rig, gauge_at, source, power_at, shown, status =
+    field.rig, field.gauge_at, field.source, field.power_at, field.shown, field.status
   -- In view of the field, but off its power network.
   local ALONE = { 472, 0 }
 
@@ -158,6 +158,15 @@ return function(env)
       "nothing is left of a mined gauge"
     )
   end)
+
+  -- Another mod removed the clone before the gauge heard of it.
+  local gone = source({ 280.5, 50 })
+  gone.destroy()
+  equal(
+    pcall(handlers[defines.events.on_entity_cloned], { source = new, destination = gone }),
+    true,
+    "a clone that is gone already does no harm"
+  )
 
   -- One lamp for every gauge --------------------------------------------------------------------------------------------
   local moved = rig(500)
