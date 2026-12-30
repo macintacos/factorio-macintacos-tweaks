@@ -45,40 +45,75 @@ return function(env)
     end)
   end
 
+  if prototypes.quality["uncommon"] then
+    local in_the_way, spot, d = latched(LATCH)
+    local signal = wired_signal(in_the_way, spot, d)
+    signal("signal-A", 150)
+    at(10, function()
+      signal("signal-A", 50)
+    end)
+    at(30, function()
+      player.teleport({ spot.x, spot.y + 6 })
+      player.cursor_stack.set_stack({ name = OUTFALL, count = 1, quality = "uncommon" })
+      player.build_from_cursor({ position = spot, direction = d[1] })
+      player.clear_cursor()
+    end)
+    at(34, function()
+      local new = surface.find_entities_filtered({ name = OUTFALL, position = spot })[1]
+      equal(new and new.quality.name, "uncommon", "replaced by the one in hand")
+      equal(new and new.disabled_by_script, false, "goes on when replaced by hand")
+    end)
+  end
+
   -- Blueprints ----------------------------------------------------------------------------------------------------------
-  -- Only a player who selects an area raises this event, so this calls the mod's handler, with the storage of the tests.
   local original, corner = latched(LATCH)
   local stack = game.create_inventory(1)[1]
-  stack.set_stack("blueprint")
-  local mapping = stack.create_blueprint({
-    surface = surface,
-    force = "player",
-    area = { { corner.x - 0.5, corner.y - 0.5 }, { corner.x + 0.5, corner.y + 0.5 } },
-  })
-  storage.latches = { [original.unit_number] = { config = LATCH, on = false } }
-  handlers[defines.events.on_player_setup_blueprint]({
-    player_index = player.index,
-    stack = stack,
-    mapping = {
-      get = function()
-        return mapping
-      end,
-    },
-  })
-  storage.latches = {}
-  local tag = stack.get_blueprint_entity_tag(1, TAG)
+  -- Only a player who selects an area raises this event, so this calls the mod's handler, with the storage of the tests.
+  local function select_for_blueprint(center)
+    stack.set_stack("blueprint")
+    local mapping = stack.create_blueprint({
+      surface = surface,
+      force = "player",
+      area = { { center.x - 0.5, center.y - 0.5 }, { center.x + 0.5, center.y + 0.5 } },
+    })
+    storage.latches = { [original.unit_number] = { config = LATCH, on = false } }
+    handlers[defines.events.on_player_setup_blueprint]({
+      player_index = player.index,
+      stack = stack,
+      mapping = {
+        get = function()
+          return mapping
+        end,
+      },
+    })
+    storage.latches = {}
+    return stack.get_blueprint_entity_tag(1, TAG)
+  end
+  local function paste_over(spot)
+    stack.build_blueprint({
+      surface = surface,
+      force = "player",
+      position = spot,
+      by_player = player,
+      build_mode = defines.build_mode.forced,
+    })
+  end
+
+  local tag = select_for_blueprint(corner)
   equal(tag and tag.set.constant, 100, "a blueprint takes the latch along")
 
   local covered, spot = place(WATER, "north")
   equal(covered.disabled_by_script, false, "an outfall without a latch isn't held off")
-  stack.build_blueprint({
-    surface = surface,
-    force = "player",
-    position = spot,
-    by_player = player,
-    build_mode = defines.build_mode.forced,
-  })
+  paste_over(spot)
   equal(covered.disabled_by_script, true, "a blueprint on top of it brings its latch")
+
+  local _, plain_corner = place(WATER, "north")
+  equal(select_for_blueprint(plain_corner), nil, "a blueprint without a latch has none")
+  local cleared, cleared_spot = latched(LATCH)
+  paste_over(cleared_spot)
+  at(2, function()
+    equal(cleared.disabled_by_script, false, "and takes away the latch it is pasted over")
+  end)
 
   local sanitized = latch.sanitize({
     enabled = true,
