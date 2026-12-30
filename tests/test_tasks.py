@@ -12,15 +12,16 @@ import unittest
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from types import ModuleType
+from typing import Final
 from unittest import mock
 from zipfile import ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
-TASKS = ROOT / ".mise" / "tasks"
+ROOT: Final = Path(__file__).resolve().parents[1]
+TASKS: Final = ROOT / ".mise" / "tasks"
 
-DASHES = "-" * 99
-CHANGELOG = f"""{DASHES}
+DASHES: Final = "-" * 99
+CHANGELOG: Final = f"""{DASHES}
 Version: 0.2.0
 Date: 2026-12-30
   Changes:
@@ -36,7 +37,7 @@ Version: 0.1.0
 """
 
 
-def load_build() -> Any:
+def load_build() -> ModuleType:
     """Import the build task, which has no .py at the end of its name."""
     sys.dont_write_bytecode = True
     loader = SourceFileLoader("build", str(TASKS / "build"))

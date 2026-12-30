@@ -1,5 +1,8 @@
 #!/usr/bin/env -S uv run --quiet --script
 # MISE description="Pack every mod into dist/, the way Factorio loads them"
+# /// script
+# requires-python = ">=3.11"
+# ///
 """Packs each folder in mods/ into dist/<name>_<version>.zip."""
 
 import json
@@ -8,15 +11,16 @@ import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Final
 from zipfile import ZIP_DEFLATED, ZipFile
 
 # Only for people who read the repository.
-LEFT_OUT = {"README.md", "docs"}
+LEFT_OUT: Final = {"README.md", "docs"}
 
-DASHES = "-" * 99
-VERSION = re.compile(r"Version: (\d+)\.(\d+)\.(\d+)")
-CATEGORY = re.compile(r"  \S.*:")
-ENTRY = re.compile(r"    - \S.*|      \S.*")
+DASHES: Final = "-" * 99
+VERSION: Final = re.compile(r"Version: (\d+)\.(\d+)\.(\d+)")
+CATEGORY: Final = re.compile(r"  \S.*:")
+ENTRY: Final = re.compile(r"    - \S.*|      \S.*")
 
 
 def changelog_problems(text: str) -> Iterator[tuple[int, str]]:
