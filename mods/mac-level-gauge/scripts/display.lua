@@ -60,7 +60,7 @@ local TWINKLE_SPEED, TWINKLE_OFFSET = 0.22, 11
 ---@field lights integer how many are on
 ---@field rows GaugeRow[]
 ---@field sparkles table<integer, uint32> when the rows stop that came on just now
----@field wave integer which way the arrows run, see display.set_wave
+---@field wave -1|0|1 which way the arrows run, see display.set_wave
 ---@field climb? uint32 when a new color started to climb
 ---@field climbed integer how many rows have it
 ---@field is_armed boolean the next time it fills up is celebrated
@@ -249,7 +249,7 @@ end
 
 --- Lets arrows run through the lights.
 ---@param shown GaugeDisplay
----@param wave integer 1: upwards, -1: downwards, 0: none
+---@param wave -1|0|1 upwards for 1, downwards for -1, none for 0
 function display.set_wave(shown, wave)
   if shown.wave ~= wave then
     shown.wave = wave
@@ -407,6 +407,7 @@ end
 ---@param shown GaugeDisplay
 local function let_off_steam(shown)
   local position = shown.entity.position
+  -- Where the valve is on the model, see art/gauge.py.
   local valve = shown.facing == "north" and parts.offset("north", 1.93, 0.33)
     or parts.offset("east", -1.40, 0.2)
   shown.entity.surface.create_trivial_smoke({

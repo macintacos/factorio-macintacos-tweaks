@@ -24,6 +24,7 @@ palette.entries = {
 ---@field signal? SignalID
 ---@field custom? GaugeColor
 
+--- The color of an entry, or nil if its signal has none.
 ---@param entry PaletteEntry
 ---@return GaugeColor?
 function palette.color(entry)

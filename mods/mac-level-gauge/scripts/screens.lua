@@ -41,6 +41,7 @@ function screens.add(record)
   storage.views = { false }
 end
 
+--- Forgets where a gauge is.
 ---@param record GaugeRecord
 function screens.remove(record)
   local areas = storage.areas[record.surface_index]

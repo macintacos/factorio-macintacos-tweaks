@@ -1,3 +1,5 @@
+-- The events of the gauge, and what each of them sets off.
+
 local entities = require("__mac-core__.scripts.entities")
 local events = require("__mac-core__.scripts.events")
 local feedback = require("__mac-core__.scripts.feedback")

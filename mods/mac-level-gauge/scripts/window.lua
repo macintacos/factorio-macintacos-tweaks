@@ -52,6 +52,7 @@ function window.open(player, entity, view)
   player.opened = frame
 end
 
+--- Closes the window, if it is open.
 ---@param player LuaPlayer
 function window.close(player)
   local frame = frame_of(player)

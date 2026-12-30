@@ -4,6 +4,7 @@ local facing = {}
 
 ---@alias GaugeFacing "north"|"east" upright, or lying on its side
 
+--- Which way a gauge reads.
 ---@param entity LuaEntity
 ---@return GaugeFacing
 function facing.of(entity)

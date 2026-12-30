@@ -141,6 +141,7 @@ local function fill(section, slots)
   end
 end
 
+--- Writes the settings into the slots of a gauge or ghost.
 ---@param entity LuaEntity
 ---@param config GaugeConfig
 function settings.write(entity, config)

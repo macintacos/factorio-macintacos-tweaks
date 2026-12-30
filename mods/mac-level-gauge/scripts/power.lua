@@ -33,6 +33,7 @@ function power.connect(record)
   record.power = lamp
 end
 
+--- Removes the lamp of a gauge.
 ---@param record GaugeRecord
 function power.disconnect(record)
   if record.power and record.power.valid then
@@ -40,12 +41,14 @@ function power.disconnect(record)
   end
 end
 
+--- Whether the gauge has power.
 ---@param record GaugeRecord
 ---@return boolean
 function power.is_on(record)
   return record.power.status ~= NO_POWER
 end
 
+--- Whether an entity is one of the hidden lamps.
 ---@param entity LuaEntity
 ---@return boolean
 function power.is_lamp(entity)
