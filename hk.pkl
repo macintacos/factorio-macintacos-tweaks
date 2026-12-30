@@ -58,6 +58,8 @@ local linters = new Mapping<String, Step> {
   ["Python(Lint)      [[builtins.ruff]]"] = (Builtins.ruff) {
     check = "uv run ruff check --force-exclude {{ files }}"
     fix = "uv run ruff check --force-exclude --fix {{ files }}"
+    check_diff = null
+    check_after_diff = false
   }
   // ty via uv's preview `uv check`. It checks the whole project too, so it has no
   // {{ files }} and no glob either, but it only finds files that end in .py.
