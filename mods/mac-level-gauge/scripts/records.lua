@@ -127,6 +127,7 @@ function records.refresh(entity)
     settings.write(entity, config)
   end
   settings.silence(entity)
+
   local unit_number = entity.unit_number
   local record = storage.gauges[unit_number]
   if not record then
@@ -134,17 +135,20 @@ function records.refresh(entity)
     storage.gauges[unit_number] = record
     script.register_on_object_destroyed(entity)
   end
+
   screens.add(record)
   power.connect(record)
   record.control = entity.get_or_create_control_behavior() --[[@as LuaConstantCombinatorControlBehavior]]
   record.config = config
   record.status = nil
+
   reading.restart(record)
   local old = record.display
   record.display = display.draw(entity, config, old)
   if old then
     display.resume(record.display, old)
   end
+
   read(record, game.tick)
   return record
 end

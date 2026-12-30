@@ -29,14 +29,17 @@ function screens.add(record)
   if record.area == key and record.surface_index == surface_index then
     return
   end
+
   if record.area then
     screens.remove(record)
   end
+
   local areas = storage.areas
   record.area, record.surface_index = key, surface_index
   areas[surface_index] = areas[surface_index] or {}
   areas[surface_index][key] = areas[surface_index][key] or {}
   areas[surface_index][key][record.unit_number] = record
+
   -- Unlike anything a look can find, so the next one counts this gauge in.
   storage.views = { false }
 end

@@ -84,16 +84,19 @@ local function add_header(parent)
   header.style.padding = { 8, 12, 8, 12 }
   -- Always room for both lines, so that nothing below moves when the reading comes or goes.
   header.style.height = 60
+
   local lines = header.add({ type = "table", name = "lines", column_count = 2 })
   lines.style.vertical_align = "center"
   lines.style.horizontal_spacing = 8
   lines.style.vertical_spacing = 4
+
   local dot = lines.add({ type = "flow", name = "dot" })
   dot.style.width = 16
   dot.style.horizontal_align = "center"
   dot.add({ type = "sprite", name = "diode", style = "status_image" }).style.stretch_image_to_widget_size =
     true
   dot.add({ type = "progressbar", name = "lit", value = 1, style = "mac_gauge_dot" })
+
   lines.add({ type = "label", name = "status" })
   lines.add({ type = "empty-widget" })
   lines.add({ type = "label", name = "detail" })
@@ -202,6 +205,7 @@ function layout.build_rows(rows, count)
         enabled = way == "up" and band < count or way == "down" and band > 1,
       })
     end
+
     add_swatch(
       rows,
       "swatch" .. band,
@@ -209,6 +213,7 @@ function layout.build_rows(rows, count)
       tags("swatch", band),
       { "mac-gauge.swatch-tooltip" }
     )
+
     rows.add({ type = "label", name = "name" .. band }).style.minimal_width = 100
     rows.add({
       type = "slider",
@@ -227,10 +232,12 @@ function layout.build_rows(rows, count)
       56,
       { "", { "mac-gauge.from-tooltip" }, "\n\n", { "mac-gauge.number-tooltip" } }
     )
+
     rows.add({ type = "label", caption = "%" })
     local amount = rows.add({ type = "label", name = "amount" .. band })
     amount.style.minimal_width = 80
     amount.style.horizontal_align = "right"
+
     rows.add({
       type = "sprite-button",
       name = "insert" .. band,

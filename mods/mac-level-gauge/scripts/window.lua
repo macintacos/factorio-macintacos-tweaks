@@ -224,8 +224,10 @@ local function show(player, view, keeps_text)
   if not frame then
     return
   end
+
   local config, content = view.config, content_of(frame)
   local chooser, count = content.chooser, #config.bands
+
   content.reading.measured.elem_value = config.signal
   for _, name in ipairs(layout.ENDS) do
     local field, result =
@@ -234,10 +236,12 @@ local function show(player, view, keeps_text)
     result.caption = tonumber(field.text) == config[name] and ""
       or { "mac-gauge.in-effect", util.format_number(config[name]) }
   end
+
   local chosen = edit.still_chosen(chooser.tags, config)
   if not chosen then
     chooser.tags = {}
   end
+
   local has_grown = frame.tags.count ~= count or (chosen ~= nil and not chooser.visible)
   show_levels(content, config, keeps_text)
   show_chooser(chooser, config, keeps_text)
@@ -246,6 +250,7 @@ local function show(player, view, keeps_text)
     local height = layout.height(count, chosen ~= nil, frame.body.tags.extra_height)
     keep_on_screen(player, frame, height)
   end
+
   window.show_level(player, view.record)
 end
 
