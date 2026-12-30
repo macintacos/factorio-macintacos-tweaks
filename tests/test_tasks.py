@@ -364,7 +364,7 @@ class Install(unittest.TestCase):
         for name in installed:
             (root / "mods" / name).write_text("old")
 
-    def found(self, root: Path) -> dict[str, str]:
+    def mods_folder_contents(self, root: Path) -> dict[str, str]:
         """Read the mods folder."""
         return {path.name: path.read_text() for path in (root / "mods").iterdir()}
 
@@ -382,7 +382,7 @@ class Install(unittest.TestCase):
             self.prepare(root, *others, *versions)
             self.assertEqual(self.install(root), 0)
             self.assertEqual(
-                self.found(root),
+                self.mods_folder_contents(root),
                 {
                     **dict.fromkeys(others, "old"),
                     "mac-core_0.2.0.zip": "new",
@@ -402,7 +402,7 @@ class Install(unittest.TestCase):
             )
             self.assertNotEqual(self.install(root), 0)
             self.assertEqual(
-                self.found(root),
+                self.mods_folder_contents(root),
                 {"mac-core_0.1.0.zip": "old", "mac-tweaks_0.1.0.zip": "old"},
             )
 
@@ -418,7 +418,7 @@ class Install(unittest.TestCase):
             )
             self.assertNotEqual(self.install(root), 0)
             self.assertEqual(
-                self.found(root),
+                self.mods_folder_contents(root),
                 {"mac-core_0.2.0.zip": "new", "mac-tweaks_0.1.0.zip": "old"},
             )
 

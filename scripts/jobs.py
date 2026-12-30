@@ -15,15 +15,15 @@ Job = subprocess.Popen[bytes]
 
 def _interrupt(_signal: int, _frame: FrameType | None) -> NoReturn:
     # A second Ctrl-C would cut the cleanup short.
-    for number in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(number, signal.SIG_IGN)
+    for signal_number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signal_number, signal.SIG_IGN)
     raise KeyboardInterrupt
 
 
 def interrupt_once() -> None:
     """Raise KeyboardInterrupt on the first Ctrl-C or SIGTERM, and ignore the next."""
-    for number in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(number, _interrupt)
+    for signal_number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signal_number, _interrupt)
 
 
 def start(
@@ -60,9 +60,9 @@ def first_to_end(jobs: Iterable[Job], deadline: float = float("inf")) -> Job | N
         time.sleep(0.05)
 
 
-def stop(jobs: Iterable[Job], number: signal.Signals) -> None:
+def stop(jobs: Iterable[Job], signal_number: signal.Signals) -> None:
     """Send a signal to jobs and to all that they started."""
     for job in jobs:
         # It may have ended. macOS says "not permitted" until somebody has waited for it.
         with suppress(ProcessLookupError, PermissionError):
-            os.killpg(job.pid, number)
+            os.killpg(job.pid, signal_number)

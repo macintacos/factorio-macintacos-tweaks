@@ -38,9 +38,11 @@ def unpacked(name: str, mods: Path) -> Iterator[Path]:
 
 def other_versions(package: Path, mods: Path) -> Iterator[Path]:
     """Find the zips of the same mod in other versions."""
-    version = re.compile(rf"{re.escape(mod_name(package))}_[0-9]+\.[0-9]+\.[0-9]+\.zip")
+    any_version = re.compile(
+        rf"{re.escape(mod_name(package))}_[0-9]+\.[0-9]+\.[0-9]+\.zip"
+    )
     for path in mods.iterdir():
-        if version.fullmatch(path.name) and path.name != package.name:
+        if any_version.fullmatch(path.name) and path.name != package.name:
             yield path
 
 
@@ -89,10 +91,10 @@ def main() -> None:
         sys.exit(error.returncode)
     print(f"into {mods}. Restart Factorio to load them.")
 
-    for left in (mods / OLD_MOD, *sorted(mods.glob(f"{OLD_MOD}_[0-9]*"))):
-        if left.exists():
+    for leftover in (mods / OLD_MOD, *sorted(mods.glob(f"{OLD_MOD}_[0-9]*"))):
+        if leftover.exists():
             print(
-                f"Remove the old {OLD_MOD} from the mods folder too: {left}",
+                f"Remove the old {OLD_MOD} from the mods folder too: {leftover}",
                 file=sys.stderr,
             )
 

@@ -59,9 +59,9 @@ def outfall_jobs(work: Path) -> list[list[Command]]:
     view = "--angle 148 --pitch 50"
     icon = f"--px 256 --samples 20 --threads 2 --icon {view} --passes body,moving,fluid,gloss"
 
-    found: list[list[Command]] = []
+    per_direction: list[list[Command]] = []
     for direction in ("north", "east", "south", "west"):
-        found += [
+        per_direction += [
             [
                 blender("outfall", render, direction, body),
                 blender("outfall", render, direction, moving),
@@ -70,7 +70,7 @@ def outfall_jobs(work: Path) -> list[list[Command]]:
             [script("fluid", direction, work / "fluid")],
         ]
     return [
-        *found,
+        *per_direction,
         [blender("outfall", render / "rem", "north", wreck)],
         [blender("outfall", render / "icon", "north", icon)],
         [script("fluid", "icon", render / "icon", *view.split(), "--frames", "8")],
@@ -89,13 +89,13 @@ def gauge_jobs(work: Path) -> list[list[Command]]:
         " --passes body,iconlit"
     )
     out = work / "gauge"
-    found: list[list[Command]] = []
+    per_direction: list[list[Command]] = []
     for direction in ("north", "east"):
-        found += [
+        per_direction += [
             [blender("gauge", out, direction, body)],
             [blender("gauge", out / "rem", direction, wreck)],
         ]
-    return [*found, [blender("gauge", out / "icon", "north", icon)]]
+    return [*per_direction, [blender("gauge", out / "icon", "north", icon)]]
 
 
 def run_all(group: Sequence[Sequence[Command]], log: Path) -> None:

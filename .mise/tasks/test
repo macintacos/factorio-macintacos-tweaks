@@ -151,13 +151,13 @@ def show(name: str, lines: Iterable[str]) -> None:
 
 
 def play(
-    binary: str, arguments: Mapping[Path, Sequence[str]], time_limit: float
+    binary: str, arguments_by_home: Mapping[Path, Sequence[str]], time_limit: float
 ) -> list[int]:
     """Run a game in each prepared folder, and show the results as they come in.
 
     Args:
         binary: The game.
-        arguments: What to call it with, for each folder.
+        arguments_by_home: What to call it with, for each folder.
         time_limit: How many seconds a game may take.
 
     Returns:
@@ -168,7 +168,7 @@ def play(
     running: dict[jobs.Job, Path] = {}
     statuses: list[int] = []
     try:
-        for home, extra in arguments.items():
+        for home, extra in arguments_by_home.items():
             command = [binary, "--config", str(home / "config.ini")]
             command += ["--mod-directory", str(home / "mods"), "--disable-audio", *extra]
             with (home / "log").open("wb") as log:
@@ -211,17 +211,19 @@ def main() -> int:
     with TemporaryDirectory() as work:
         if save := os.environ.get("usage_save"):  # noqa: SIM112 (mise names it)
             home = Path(work, "save")
-            path = Path(os.environ.get("MISE_ORIGINAL_CWD", ""), save)
+            save_path = Path(os.environ.get("MISE_ORIGINAL_CWD", ""), save)
             mods = Path(os.environ["FACTORIO_MODS"])
             try:
-                arguments = prepare_save(path, home, data, mods, root)
+                arguments = prepare_save(save_path, home, data, mods, root)
             except OSError as error:
                 sys.exit(f"{error.filename}: {error.strerror}")
             return play(binary, {home: arguments}, TIME_LIMIT)[0]
 
         homes = {run: Path(work, run.name) for run in RUNS}
-        runs = {home: prepare_run(run, home, data, root) for run, home in homes.items()}
-        return int(any(play(binary, runs, TIME_LIMIT)))
+        arguments_by_home = {
+            home: prepare_run(run, home, data, root) for run, home in homes.items()
+        }
+        return int(any(play(binary, arguments_by_home, TIME_LIMIT)))
 
 
 if __name__ == "__main__":
