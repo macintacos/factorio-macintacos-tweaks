@@ -1,6 +1,6 @@
 --- What is left of a destroyed building.
 
---- A corpse that stays for 15 minutes, with the properties given on top.
+--- A corpse like those of the game, which never fades, with the properties given on top.
 ---@param properties table at least name, icon, subgroup, order, selection_box, tile_width, tile_height and animation
 ---@return data.CorpsePrototype
 return function(properties)
