@@ -26,14 +26,13 @@ local function add_level(config, index)
   table.insert(config.bands, index + 1, {
     signal = entry.signal,
     custom = entry.custom,
-    color = palette.color(entry),
     from = from,
   })
   return index + 1
 end
 
 local function swap_colors(config, a, b)
-  for _, key in ipairs({ "signal", "custom", "color" }) do
+  for _, key in ipairs({ "signal", "custom" }) do
     config.bands[a][key], config.bands[b][key] =
       config.bands[b][key], config.bands[a][key]
   end
