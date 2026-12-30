@@ -81,15 +81,18 @@ end
 
 -- Circuits: the combinators of Cybersyn, which come with an order for a place next to the train stop --------------------
 
-if groups[CIRCUIT] and subgroups["circuit-combinator"] then
+-- Schall's mod can give each combinator a row of its own. The constant one is in the last of them.
+local combinator = items["constant-combinator"]
+local combinators = combinator and subgroups[combinator.subgroup or ""]
+if combinators and combinators.group == CIRCUIT then
   move(
     "cybersyn-combinator",
-    "circuit-combinator",
+    combinators.name,
     "c[combinators]-e[cybersyn]-a[cybersyn-combinator]"
   )
   move(
     "cybersyn-constant-combinator",
-    "circuit-combinator",
+    combinators.name,
     "c[combinators]-e[cybersyn]-b[cybersyn-constant-combinator]"
   )
 end

@@ -3,10 +3,17 @@ local icon = "__base__/graphics/icons/iron-plate.png"
 for _, name in pairs({ "mobile-factory-trains-railway", "circuit", "transport" }) do
   data:extend({ { type = "item-group", name = name, icon = icon } })
 end
+-- As Schall Circuit Group does it when every combinator gets a row of its own: the shared row is there, but empty.
 data:extend({
   { type = "item-subgroup", name = "circuit-combinator", group = "circuit", order = "c" },
+  {
+    type = "item-subgroup",
+    name = "circuit-combinator-constant",
+    group = "circuit",
+    order = "c-4",
+  },
 })
-data.raw.item["constant-combinator"].subgroup = "circuit-combinator"
+data.raw.item["constant-combinator"].subgroup = "circuit-combinator-constant"
 
 for name, row in pairs({
   ["cybersyn-combinator"] = "train-transport",
