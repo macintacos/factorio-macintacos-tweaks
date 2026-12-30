@@ -27,9 +27,6 @@
     "disable": [
       "unnecessary-if",
       "need-check-nil"
-    ],
-    "globals": [
-      "universal_connector_template"
     ]
   }
 }

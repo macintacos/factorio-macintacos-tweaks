@@ -2,7 +2,7 @@ amends "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Config.
 
 import "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Builtins.pkl"
 
-// Keep the amends/import version in lockstep with the `hk` version in mise.toml,
+// Keep the amends/import version in lockstep with the `hk` version in mise.lock,
 // and only pin a version mise can actually install (`mise ls-remote hk`).
 //
 // Two mappings keep the mise tasks single-purpose:

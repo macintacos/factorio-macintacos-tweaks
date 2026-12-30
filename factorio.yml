@@ -19,9 +19,6 @@ globals:
   table.deepcopy:
     args:
       - type: any
-  table_size:
-    args:
-      - type: any
   util:
     any: true
   # Prototype stage
