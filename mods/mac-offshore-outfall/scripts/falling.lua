@@ -2,7 +2,7 @@
 -- flickers whenever the outfall gets less than its full flow. So measure how much it pumps and draw the fluid to match:
 -- less of it, and slower, the less there is.
 
-local constants = require("features.offshore-outfall.constants")
+local constants = require("constants")
 
 local falling = {}
 
@@ -20,7 +20,7 @@ local PARTS = {
   foam = { render_layer = "ground-patch-higher2" },
 }
 
--- storage.outfall_falling[unit_number] = {
+-- storage.falling[unit_number] = {
 --   entity, fluid, direction,
 --   batches, tick       when the running measurement began, and how many batches were finished by then
 --   seen, seen_tick     the last count, and when it last changed
@@ -41,10 +41,10 @@ end
 -- Starts watching an outfall, or starts over after it was turned or got another fluid.
 function falling.watch(entity)
   -- Missing when the mod was updated while the game runs. It needs a restart before there is anything to draw.
-  if not storage.outfall_falling then
+  if not storage.falling then
     return
   end
-  local recipe, old = entity.get_recipe(), storage.outfall_falling[entity.unit_number]
+  local recipe, old = entity.get_recipe(), storage.falling[entity.unit_number]
   local fluid = recipe and recipe.ingredients[1].name
   if old and old.fluid == fluid and old.direction == entity.direction then
     return
@@ -53,7 +53,7 @@ function falling.watch(entity)
     hide(old)
   end
   local batches = entity.products_finished
-  storage.outfall_falling[entity.unit_number] = fluid and {
+  storage.falling[entity.unit_number] = fluid and {
     entity = entity, fluid = fluid, direction = entity.direction,
     batches = batches, tick = game.tick, seen = batches, seen_tick = game.tick - PATIENCE, flow = 0, strength = 0,
   } or nil
@@ -62,7 +62,7 @@ end
 -- The mod's animations may have changed, so draw everything anew.
 function falling.reset()
   rendering.clear(script.mod_name)
-  storage.outfall_falling = {}
+  storage.falling = {}
 end
 
 local function measure(record, tick)
@@ -136,12 +136,12 @@ local function draw(record, tick)
 end
 
 function falling.update(event)
-  for unit_number, record in pairs(storage.outfall_falling or {}) do
+  for unit_number, record in pairs(storage.falling or {}) do
     if record.entity.valid then
       measure(record, event.tick)
       draw(record, event.tick)
     else
-      storage.outfall_falling[unit_number] = nil
+      storage.falling[unit_number] = nil
     end
   end
 end

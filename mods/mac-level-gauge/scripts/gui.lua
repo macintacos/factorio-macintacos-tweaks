@@ -2,9 +2,11 @@
 --
 -- On the left a live view of the gauge, on the right its settings. Changes apply at once, as in the game's own windows.
 
-local constants = require("features.gauge.constants")
-local palette = require("features.gauge.palette")
-local settings = require("features.gauge.settings")
+local feedback = require("__mac-core__.scripts.feedback")
+local signals = require("__mac-core__.scripts.signals")
+local constants = require("constants")
+local palette = require("scripts.palette")
+local settings = require("scripts.settings")
 
 local gui = {}
 
@@ -281,14 +283,8 @@ end
 
 -- Showing ------------------------------------------------------------------------------------------------------------
 
-local KINDS = {
-  item = "item", fluid = "fluid", virtual = "virtual_signal", entity = "entity", recipe = "recipe", quality = "quality",
-  ["space-location"] = "space_location", ["asteroid-chunk"] = "asteroid_chunk",
-}
-
 local function name_of(signal)
-  local kind = KINDS[signal.type or "item"]
-  local prototype = kind and prototypes[kind][signal.name]
+  local prototype = signals.prototype(signal)
   return prototype and prototype.localised_name or signal.name
 end
 
@@ -413,10 +409,6 @@ end
 
 -- Editing ------------------------------------------------------------------------------------------------------------
 
-local function refuse(player, message)
-  player.create_local_flying_text({ text = { message }, create_at_cursor = true })
-end
-
 -- Adds a level above the one at index, with a color that suits its place. Returns its index.
 local function add_level(config, index)
   local from = index and settings.gap(config, index)
@@ -526,15 +518,15 @@ function gui.edit(event, config)
     chosen = BUTTONS[action](config, band, chosen)
   elseif action == "measured" and element.type == "choose-elem-button" then
     local signal = element.elem_value
-    if settings.is_wildcard(signal) then
-      refuse(player, "mac-gauge.no-wildcards")
+    if signals.is_wildcard(signal) then
+      feedback.refuse(player, { "mac-gauge.no-wildcards" })
     else
       config.signal = signal
     end
   elseif action == "color" then
     local signal, light = element.elem_value, config.bands[chosen or 0]
     if signal and not settings.signal_color(signal) then
-      refuse(player, "mac-gauge.no-color")
+      feedback.refuse(player, { "mac-gauge.no-color" })
     elseif signal and light then
       light.signal, light.custom = signal, nil
     end

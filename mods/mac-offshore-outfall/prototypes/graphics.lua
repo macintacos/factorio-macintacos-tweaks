@@ -1,28 +1,13 @@
-local constants = require("features.offshore-outfall.constants")
-local sprites = require("features.offshore-outfall.sprites")
+local remnants = require("__mac-core__.prototypes.remnants")
+local sprites = require("__mac-core__.prototypes.sprites")
+local constants = require("constants")
+local sheets = require("prototypes.sprites")
 
-local PATH = "__factorio-macintacos-tweaks__/graphics/offshore-outfall/"
+local PATH = "__mac-offshore-outfall__/graphics/"
 
 local graphics = { icon = PATH .. "icon.png" }
 
-local function sheet(name, extra)
-  local size = sprites[name]
-  local animation = {
-    filename = PATH .. name .. ".png",
-    priority = "high",
-    width = size.width,
-    height = size.height,
-    line_length = size.line_length,
-    frame_count = size.frame_count,
-    animation_speed = size.frame_count > 1 and 1 or nil,
-    scale = size.scale,
-    shift = size.shift,
-  }
-  for key, value in pairs(extra or {}) do
-    animation[key] = value
-  end
-  return animation
-end
+local sheet = sprites.sheets(PATH, sheets, "high")
 
 local function machine(direction)
   return { layers = { sheet(direction .. "-body"), sheet(direction .. "-shadow", { draw_as_shadow = true }) } }
@@ -155,23 +140,16 @@ graphics.water_reflection = {
   orientation_to_variation = true,
 }
 
-graphics.remnants = {
-  type = "corpse",
-  name = "mac-offshore-outfall-remnants",
+graphics.remnants = remnants({
+  name = constants.entity .. "-remnants",
   icon = graphics.icon,
   flags = { "placeable-neutral", "building-direction-8-way", "not-on-map" },
-  hidden_in_factoriopedia = true,
+  subgroup = "extraction-machine-remnants",
+  order = "a-d-c",
   selection_box = { { -1, -1 }, { 1, 1 } },
   tile_width = 2,
   tile_height = 2,
-  selectable_in_game = false,
-  subgroup = "extraction-machine-remnants",
-  order = "a-d-c",
-  time_before_removed = 60 * 60 * 15,
-  expires = false,
-  final_render_layer = "remnants",
-  remove_on_tile_placement = false,
   animation = sheet("remnants", { direction_count = 1 }),
-}
+})
 
 return graphics

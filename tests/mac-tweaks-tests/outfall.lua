@@ -1,9 +1,4 @@
-if not script.test_arg then
-  return
-end
-
-local gauge_tests = require("gauge")
-local tab_tests = require("tabs")
+-- Tests of the offshore outfall.
 
 local OUTFALL = "mac-offshore-outfall"
 local DIRECTIONS = {
@@ -14,25 +9,9 @@ local DIRECTIONS = {
 }
 local LAND = prototypes.tile["grass-1"] and "grass-1" or "landfill"
 
-local failures, checks = {}, 0
-local function check(ok, message)
-  checks = checks + 1
-  if not ok then
-    failures[#failures + 1] = message
-    log("FAIL " .. message)
-  end
-end
-local function equal(actual, expected, message)
-  check(actual == expected, message .. ": expected " .. serpent.line(expected) .. ", got " .. serpent.line(actual))
-end
 
--- A steps list: { tick offset, function }. State lives in locals, as a test run is never saved.
-local steps, start = {}, nil
-local function at(tick, step)
-  steps[#steps + 1] = { tick = tick, run = step }
-end
-
-local surface, player
+return function(env)
+  local check, equal, at, surface, player = env.check, env.equal, env.at, env.surface, env.player
 local next_site = 0
 -- A 16x16 patch of land with `tile` covering the half that `direction` faces. Returns the outfall's position.
 local function site(tile, direction)
@@ -97,7 +76,6 @@ local LATCH = {
 }
 local TAG = "mac-offshore-outfall-latch"
 
-local function tests()
   local rate = prototypes.entity["offshore-pump"].get_pumping_speed and prototypes.entity["offshore-pump"].get_pumping_speed() or 20
   -- Every natural fluid, every direction ---------------------------------------------------------------------------
   local tile_of, skipped = {}, {}
@@ -146,7 +124,7 @@ local function tests()
   -- Falling fluid ---------------------------------------------------------------------------------------------------
   local function drawings(outfall)
     local found = {}
-    for _, object in pairs(rendering.get_all_objects("factorio-macintacos-tweaks")) do
+    for _, object in pairs(rendering.get_all_objects(OUTFALL)) do
       if object.valid and object.target.entity == outfall then found[#found + 1] = object end
     end
     return found
@@ -176,10 +154,10 @@ local function tests()
     for _, case in pairs(supplied) do equal(#drawings(case.outfall), 0, "stops pouring when nothing comes, after " .. case.share) end
     for _, case in pairs(refusing) do equal(#drawings(case[1]), 0, "never pours " .. case[2]) end
     for _, case in pairs(running) do check(#drawings(case[1]) >= 2, "pours " .. case[2]) end
-    local count = #rendering.get_all_objects("factorio-macintacos-tweaks")
+    local count = #rendering.get_all_objects(OUTFALL)
     local gone = #drawings(running[1][1])
     running[1][1].destroy()
-    equal(#rendering.get_all_objects("factorio-macintacos-tweaks"), count - gone, "leaves no drawing behind")
+    equal(#rendering.get_all_objects(OUTFALL), count - gone, "leaves no drawing behind")
   end)
 
   -- Placement -------------------------------------------------------------------------------------------------------
@@ -337,33 +315,3 @@ local function tests()
   for _, name in pairs(with_pump) do fresh.technologies[name].researched = true end
   equal(fresh.recipes[OUTFALL].enabled, true, "unlocked by research")
 end
-
-script.on_event(defines.events.on_tick, function(event)
-  if not start then
-    start = event.tick
-    player = game.players[1]
-    surface = game.create_surface("mac-tweaks-tests")
-    surface.generate_with_lab_tiles = true
-    surface.request_to_generate_chunks({ 0, 0 }, 16)
-    surface.request_to_generate_chunks({ 1000, 1000 }, 1)
-    surface.force_generate_chunk_requests()
-    player.force.character_reach_distance_bonus = 2000
-    if not player.character then
-      player.set_controller({ type = defines.controllers.god })
-    end
-    player.teleport({ -245, -205 }, surface)
-    player.force.create_ghost_on_entity_death = true
-    tab_tests({ check = check, equal = equal })
-    tests()
-    gauge_tests({ check = check, equal = equal, at = at, surface = surface, player = player })
-  end
-  local now, last = event.tick - start, 0
-  for _, step in pairs(steps) do
-    if step.tick == now then step.run() end
-    last = math.max(last, step.tick)
-  end
-  if now > last then
-    log(("RESULT %d checks, %d failed"):format(checks, #failures))
-    script.finish_test(#failures == 0)
-  end
-end)

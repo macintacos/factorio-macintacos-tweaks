@@ -5,7 +5,7 @@ from scipy.ndimage import gaussian_filter
 import numpy as np
 from grade import grade, halve
 ren, repo = sys.argv[1:3]
-gdir=f"{repo}/graphics/gauge"; os.makedirs(gdir,exist_ok=True); os.makedirs(f"{repo}/features/gauge",exist_ok=True)
+gdir=f"{repo}/mods/mac-level-gauge/graphics"; os.makedirs(gdir,exist_ok=True)
 T=7; PX=64; NF=32; SIZE=T*PX; meta={}
 arr=lambda im: np.asarray(im,dtype=np.float32)
 pic=lambda a: Image.fromarray(np.clip(a+.5,0,255).astype("uint8"),"RGBA")
@@ -54,7 +54,7 @@ out=Image.new("RGBA",(120,64)); at=0
 for z,sharpen,light_ in ((64,95,1.05),(32,95,1.10),(16,60,1.15),(8,60,1.15)):
     m=C.resize((z,z),Image.LANCZOS); q=m.getchannel("A"); m=ImageEnhance.Brightness(m.convert("RGB").filter(ImageFilter.UnsharpMask(.8,sharpen,0))).enhance(light_); m.putalpha(q); out.paste(m,(at,0)); at+=z
 out.save(f"{gdir}/icon.png",optimize=True)
-with open(f"{repo}/features/gauge/sprites.lua","w") as f:
-    f.write("-- Written by art/pack_gauge.py. Sizes and shifts of the sheets in graphics/gauge.\nreturn {\n")
+with open(f"{repo}/mods/mac-level-gauge/prototypes/sprites.lua","w") as f:
+    f.write("-- Written by art/pack_gauge.py. Sizes and shifts of the sheets in graphics/.\nreturn {\n")
     for k,m in meta.items(): f.write(f'  ["{k}"] = {{ width = {m["width"]}, height = {m["height"]}, frame_count = {m["frame_count"]}, line_length = {m["line_length"]}, scale = {m["scale"]:g}, shift = {{ {m["shift"][0]:.5f}, {m["shift"][1]:.5f} }} }},\n')
     f.write("}\n")

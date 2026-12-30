@@ -1,13 +1,13 @@
 -- The SR latch panel, docked to the right of the outfall's own window.
 
-local constants = require("features.offshore-outfall.constants")
-local latch = require("features.offshore-outfall.latch")
+local feedback = require("__mac-core__.scripts.feedback")
+local signals = require("__mac-core__.scripts.signals")
+local constants = require("constants")
+local latch = require("scripts.latch")
 
 local gui = {}
 
 local FRAME = "mac_outfall_latch"
-local INT_MIN, INT_MAX = -2147483648, 2147483647
-local WILDCARDS = { ["signal-everything"] = true, ["signal-anything"] = true, ["signal-each"] = true }
 
 local comparator_index = {}
 for index, comparator in ipairs(latch.comparators) do
@@ -123,11 +123,10 @@ function gui.show_state(entity, on)
 end
 
 local function read_condition(row)
-  local constant = math.floor(tonumber(row.threshold.text) or 0)
   return {
     signal = row.watched_signal.elem_value,
     comparator = latch.comparators[row.comparison.selected_index],
-    constant = math.max(INT_MIN, math.min(INT_MAX, constant)),
+    constant = signals.to_amount(tonumber(row.threshold.text) or 0),
   }
 end
 
@@ -144,9 +143,9 @@ function gui.edited_config(event)
   end
   if element.type == "choose-elem-button" then
     local signal = element.elem_value
-    if signal and signal.type == "virtual" and WILDCARDS[signal.name] then
+    if signals.is_wildcard(signal) then
       element.elem_value = nil
-      player.create_local_flying_text({ text = { "mac-outfall.no-wildcards" }, create_at_cursor = true })
+      feedback.refuse(player, { "mac-outfall.no-wildcards" })
     end
   end
   return entity, {

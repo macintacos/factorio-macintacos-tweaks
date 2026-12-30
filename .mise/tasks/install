@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+#MISE description="Build the mods and put them into this machine's Factorio mods folder"
+#MISE depends=["build"]
+
+set -euo pipefail
+source scripts/factorio.sh
+
+if [ ! -d "$FACTORIO_MODS" ]; then
+	echo "No mods folder at $FACTORIO_MODS. Start Factorio once, or set FACTORIO_MODS." >&2
+	exit 1
+fi
+
+for zip in dist/*.zip; do
+	file=$(basename "$zip")
+	name=${file%_*}
+	# Factorio loads the newest version it finds, so an older or a higher one must not stay behind.
+	rm -f "$FACTORIO_MODS/$name"_[0-9]*.zip
+	cp "$zip" "$FACTORIO_MODS/"
+	echo "installed $file"
+done
+echo "into $FACTORIO_MODS. Restart Factorio to load them."
+
+# Up to 0.8.0 all of this was one mod. mac-core refuses to load next to it.
+old="factorio-macintacos-tweaks"
+for left in "$FACTORIO_MODS/$old/info.json" "$FACTORIO_MODS/$old"_*.zip; do
+	if [ -e "$left" ]; then
+		echo "Remove the old $old from the mods folder too: $left" >&2
+	fi
+done

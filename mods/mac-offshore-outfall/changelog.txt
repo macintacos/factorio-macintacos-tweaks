@@ -1,0 +1,53 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.9.0
+Date: 2026-12-29
+  Changes:
+    - The offshore outfall is a mod of its own. Up to 0.8.0 it was part of Mac's Tweaks. Outfalls in existing saves keep their settings.
+---------------------------------------------------------------------------------------------------
+Version: 0.5.1
+Date: 2026-12-27
+  Graphics:
+    - The offshore outfall looks used. It is built from cast iron, painted steel and mismatched tanks, with rust, chipped paint and patches, instead of polished brass and copper.
+    - New icon and wreck to match.
+---------------------------------------------------------------------------------------------------
+Version: 0.5.0
+Date: 2026-12-27
+  Graphics:
+    - A bigger offshore outfall, with a larger turbine wheel and a rocking beam that works two pistons.
+    - The circuit connector has its own mount on the machine in every direction.
+    - The outfall moves as fast as it pumps, and less fluid falls from it when it gets less. When it isn't pumping, the wheel stands still and the basin is dry.
+  Balance:
+    - The offshore outfall takes up two by two tiles and moves as much fluid as two offshore pumps. It costs twice as much and uses twice the power.
+  Bugfixes:
+    - Fixed that the falling fluid was missing and the lamps flickered when the outfall got less than half of what it can pump.
+  Changes:
+    - Existing outfalls are enlarged when a save is loaded. Pipes right behind them make way and are dropped beside the outfall. Outfalls without enough room are dropped as items.
+---------------------------------------------------------------------------------------------------
+Version: 0.4.0
+Date: 2026-12-27
+  Graphics:
+    - New offshore outfall. A geared turbine wheel turns in an open basin, so you can see which fluid it handles, and the fluid runs out under a sluice gate.
+    - Status lamps show whether the outfall is running, waiting for fluid or switched off.
+    - Lava lights up the machine, and heavy oil has a gloss of its own.
+    - New icon.
+---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026-12-27
+  Graphics:
+    - Redrew the offshore outfall with the game's own perspective and resolution.
+  Changes:
+    - The offshore outfall is two tiles wide and has two inlets. Existing ones are widened when a save is loaded.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-12-27
+  Graphics:
+    - New sprites and a new icon for the offshore outfall.
+  Balance:
+    - The offshore outfall always needs electricity, as much as a pump. It used to be free wherever the offshore pump is.
+    - The offshore outfall unlocks together with the pump instead of the offshore pump.
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-12-27
+  Features:
+    - Added the offshore outfall, which pumps a natural fluid back into the body it came from.
+    - The outfall can be switched by the circuit network and has a built-in SR latch.

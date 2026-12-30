@@ -8,23 +8,18 @@
 -- Every section has its first slot filled, with the marker where there is no signal. The code calls the levels bands, to
 -- tell them from the level that the gauge shows.
 
-local constants = require("features.gauge.constants")
+local signals = require("__mac-core__.scripts.signals")
+local constants = require("constants")
 
 local settings = {}
 
 local MARKER = "signal-info"
 local CUSTOM = { type = "virtual", name = "signal-white" }
-local INT_MIN, INT_MAX = -2147483648, 2147483647
 local FIRST_BAND = 3
-local WILDCARDS = { ["signal-everything"] = true, ["signal-anything"] = true, ["signal-each"] = true }
 
 local function whole(number, low, high)
   number = tonumber(number) or 0
   return math.max(low, math.min(high, math.floor(number + 0.5)))
-end
-
-function settings.is_wildcard(signal)
-  return signal ~= nil and signal.type == "virtual" and WILDCARDS[signal.name] or false
 end
 
 -- The color a signal stands for, or nil if it has none. Fluids have a color of their own.
@@ -128,8 +123,8 @@ function settings.write(entity, config)
   for index = control.sections_count, count + 1, -1 do
     control.remove_section(index)
   end
-  fill(control.get_section(1), { { signal = config.signal, count = whole(config.full, INT_MIN, INT_MAX) } })
-  fill(control.get_section(2), { { signal = config.signal, count = whole(config.empty, INT_MIN, INT_MAX) } })
+  fill(control.get_section(1), { { signal = config.signal, count = signals.to_amount(config.full) } })
+  fill(control.get_section(2), { { signal = config.signal, count = signals.to_amount(config.empty) } })
   for index, band in ipairs(config.bands) do
     -- A section can't hold the marker twice, so a custom color has some other signal in front of it.
     local slots = { { signal = band.signal or (band.custom and CUSTOM), count = whole(band.from, 0, 100) } }

@@ -1,0 +1,13 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.9.0
+Date: 2026-12-29
+  Changes:
+    - The sorting of the crafting menu is a mod of its own. Up to 0.8.0 it was part of Mac's Tweaks.
+---------------------------------------------------------------------------------------------------
+Version: 0.8.0
+Date: 2026-12-29
+  Features:
+    - The Railway tab of Mobile Factory Train Suite has all trains in it again when RecipeItemSorter is installed too. Rails, stops, signals, locomotives and wagons of the game come first, then the ones other mods add.
+    - The Cybersyn combinators are in the Circuit tab of Schall Circuit Group.
+    - Fuels and fuel cells are in the Transport tab of RecipeItemSorter or Schall Transport Group, together with their recipes. Coal, wood and coke stay where they are, like everything else that is an ingredient first.
+    - Each of these only happens when the mod that adds the tab is installed.

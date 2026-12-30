@@ -1,18 +1,12 @@
-local constants = require("features.gauge.constants")
-local sheets = require("features.gauge.sprites")
+local remnants = require("__mac-core__.prototypes.remnants")
+local sprites = require("__mac-core__.prototypes.sprites")
+local constants = require("constants")
+local sheets = require("prototypes.sprites")
 
-local PATH = "__factorio-macintacos-tweaks__/graphics/gauge/"
+local PATH = "__mac-level-gauge__/graphics/"
 local graphics = { icon = PATH .. "icon.png" }
 
-local function sheet(key, extra)
-  local sprite = table.deepcopy(sheets[key])
-  sprite.filename = PATH .. key .. ".png"
-  sprite.priority = "extra-high"
-  for name, value in pairs(extra or {}) do
-    sprite[name] = value
-  end
-  return sprite
-end
+local sheet = sprites.sheets(PATH, sheets, "extra-high")
 
 local function body(facing)
   return { layers = { sheet(facing .. "-body"), sheet(facing .. "-shadow", { draw_as_shadow = true }) } }
@@ -71,23 +65,15 @@ for _, facing in pairs({ "north", "east" }) do
   end
 end
 
-graphics.remnants = {
-  type = "corpse",
+graphics.remnants = remnants({
   name = constants.entity .. "-remnants",
   icon = graphics.icon,
-  flags = { "placeable-neutral", "not-on-map" },
-  hidden_in_factoriopedia = true,
   subgroup = "circuit-network-remnants",
   order = "a-s-b",
   selection_box = { { -0.5, -2 }, { 0.5, 2 } },
   tile_width = 1,
   tile_height = 4,
-  selectable_in_game = false,
-  time_before_removed = 60 * 60 * 15,
-  expires = false,
-  final_render_layer = "remnants",
-  remove_on_tile_placement = false,
   animation = sheet("remnants", { direction_count = 4, frame_count = 1 }),
-}
+})
 
 return graphics

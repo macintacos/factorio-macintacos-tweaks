@@ -3,8 +3,9 @@
 -- The glow itself is a looping animation the game plays on its own. The script only steps in while something changes, only
 -- for gauges on somebody's screen, and only touches the parts that look different afterwards.
 
-local constants = require("features.gauge.constants")
-local settings = require("features.gauge.settings")
+local color = require("__mac-core__.color")
+local constants = require("constants")
+local settings = require("scripts.settings")
 
 local display = {}
 
@@ -94,8 +95,8 @@ end
 
 -- The tints for the lights of a threshold, normally and while they flash. A little of every channel, or pure red and blue
 -- would look dull next to yellow. Black stays black.
-local function tints(color)
-  local r, g, b = color.r or color[1] or 0, color.g or color[2] or 0, color.b or color[3] or 0
+local function tints(of)
+  local r, g, b = color.channels(of)
   local least = 0.05 * max(r, g, b)
   return { r = max(r, least), g = max(g, least), b = max(b, least), a = 1 },
     { r = min(1, (r + 1.4) / 2), g = min(1, (g + 1.4) / 2), b = min(1, (b + 1.4) / 2), a = 1 }
@@ -139,11 +140,10 @@ function display.draw(record)
     }
   end
   for _, band in pairs(config.bands) do
-    local color = band.color
-    if color then
-      band.tint, band.flash = tints(color)
+    if band.color then
+      band.tint, band.flash = tints(band.color)
       if config.signal then
-        draw("draw_sprite", "tag", (band.from / 100 - 0.5) * constants.scale_length, { tint = color })
+        draw("draw_sprite", "tag", (band.from / 100 - 0.5) * constants.scale_length, { tint = band.color })
       end
     end
   end
@@ -182,13 +182,13 @@ local function lowest_band(config)
 end
 
 local function show_lamp(record, band)
-  local color = band and record.config.bands[band].color or nil
-  record.lamp.visible = color ~= nil
-  record.light.visible = color ~= nil
-  if color then
+  local lit = band and record.config.bands[band].color or nil
+  record.lamp.visible = lit ~= nil
+  record.light.visible = lit ~= nil
+  if lit then
     record.lamp.animation = place(record, band == lowest_band(record.config) and "alarm" or "lamp", 0)
-    record.lamp.color = color
-    record.light.color = color
+    record.lamp.color = lit
+    record.light.color = lit
   end
 end
 

@@ -2,9 +2,9 @@ local hit_effects = require("__base__.prototypes.entity.hit-effects")
 local item_sounds = require("__base__.prototypes.item_sounds")
 local smoke_animations = require("__base__.prototypes.entity.smoke-animations")
 local sounds = require("__base__.prototypes.entity.sounds")
-local constants = require("features.gauge.constants")
-local graphics = require("features.gauge.graphics")
-require("features.gauge.styles")
+local constants = require("constants")
+local graphics = require("prototypes.graphics")
+require("prototypes.styles")
 
 data:extend(graphics.parts)
 

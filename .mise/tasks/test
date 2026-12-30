@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+#MISE description="Test the built mods in headless Factorio: together, one by one, and on a save from 0.8.0"
+#MISE depends=["build"]
+#USAGE arg "[save]" help="Test on a copy of this save instead, with the mods you have enabled"
+
+set -euo pipefail
+source scripts/factorio.sh
+
+if [ ! -x "$FACTORIO_BINARY" ]; then
+	echo "No Factorio at $FACTORIO_BINARY. Set FACTORIO_BINARY, FACTORIO_DATA and FACTORIO_MODS." >&2
+	exit 1
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# Every run gets a data folder of its own, so your saves and settings are left alone and runs don't meet.
+#   prepare RUN MOD...
+prepare() {
+	local home="$work/$1" mod
+	shift
+	mkdir -p "$home/mods"
+	printf '[path]\nread-data=%s\nwrite-data=%s\n' "$FACTORIO_DATA" "$home" >"$home/config.ini"
+	ln -s "$PWD/tests/mac-tweaks-tests" "$home/mods/"
+	for mod in "$@"; do
+		ln -s "$PWD/dist/$mod"_[0-9]*.zip "$home/mods/"
+	done
+}
+
+# Leaves out Space Age, so that a run also covers the game without it.
+without_space_age() {
+	printf '{ "mods": [%s] }\n' "$(printf '{ "name": "%s", "enabled": false }, ' space-age quality elevated-rails recycler |
+		sed 's/, $//')" >"$work/$1/mods/mod-list.json"
+}
+
+#   run RUN ARGUMENT...
+run() {
+	local home="$work/$1" name=$1 status=0
+	shift
+	SteamAppId=427520 "$FACTORIO_BINARY" --config "$home/config.ini" --mod-directory "$home/mods" \
+		--disable-audio "$@" >"$home/log" 2>&1 || status=$?
+	grep -aoE '(FAIL|RESULT) .*' "$home/log" >"$home/results" || tail -n 30 "$home/log" >"$home/results"
+	sed "s/^/$(printf '%-22s' "$name") /" "$home/results"
+	return "$status"
+}
+
+if [ -n "${usage_save:-}" ]; then
+	prepare save
+	for file in "$FACTORIO_MODS"/*; do
+		case "$(basename "$file")" in
+		mod-list.json | mod-settings.dat | factorio-macintacos-tweaks* | mac-tweaks-tests) ;;
+		*) [ -e "dist/$(basename "$file")" ] || ln -s "$file" "$work/save/mods/" ;;
+		esac
+	done
+	ln -s "$PWD"/dist/*.zip "$work/save/mods/"
+	cp "$FACTORIO_MODS/mod-list.json" "$work/save/mods/"
+	[ ! -f "$FACTORIO_MODS/mod-settings.dat" ] || cp "$FACTORIO_MODS/mod-settings.dat" "$work/save/mods/"
+	cp "$usage_save" "$work/save/save.zip"
+	run save --test-save "$work/save/save.zip" --test-arg mods
+	exit
+fi
+
+scenario=(--test-scenario mac-tweaks-tests/empty --test-arg mods)
+runs=()
+
+prepare mac-tweaks mac-core mac-level-gauge mac-offshore-outfall mac-crafting-tabs mac-tweaks
+run mac-tweaks "${scenario[@]}" &
+runs+=($!)
+
+for mod in mac-level-gauge mac-offshore-outfall mac-crafting-tabs; do
+	if [ "$mod" = mac-crafting-tabs ]; then
+		prepare "$mod" "$mod"
+	else
+		prepare "$mod" mac-core "$mod"
+	fi
+	without_space_age "$mod"
+	run "$mod" "${scenario[@]}" &
+	runs+=($!)
+done
+
+prepare upgrade mac-core mac-level-gauge mac-offshore-outfall mac-crafting-tabs mac-tweaks
+without_space_age upgrade
+cp tests/saves/mac-tweaks-0.8.0.zip "$work/upgrade/save.zip"
+run upgrade --test-save "$work/upgrade/save.zip" --test-arg upgrade &
+runs+=($!)
+
+status=0
+for pid in "${runs[@]}"; do
+	wait "$pid" || status=1
+done
+exit "$status"

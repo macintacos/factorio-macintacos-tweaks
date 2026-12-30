@@ -1,25 +1,20 @@
 require("util") -- table.deepcopy
 
-local constants = require("features.offshore-outfall.constants")
-local falling = require("features.offshore-outfall.falling")
-local gui = require("features.offshore-outfall.gui")
-local latch = require("features.offshore-outfall.latch")
+local entities = require("__mac-core__.scripts.entities")
+local events = require("__mac-core__.scripts.events")
+local constants = require("constants")
+local falling = require("scripts.falling")
+local gui = require("scripts.gui")
+local latch = require("scripts.latch")
 
 local ENTITY = constants.entity
+local outfall = entities.kind(ENTITY)
 
--- storage.outfall_latches[unit_number] = { entity, config, on }   settings of every outfall that has any
--- storage.outfall_latched[unit_number] = the same record          only those with the latch switched on
--- storage.outfall_mined[place] = config                          settings of mined outfalls, for undo
--- storage.outfall_waking[unit_number] = entity                    switched back on, starting next tick
--- storage.outfall_falling                                       see falling.lua
-
-local function is_outfall(entity)
-  return entity and entity.valid and entity.name == ENTITY
-end
-
-local function is_outfall_ghost(entity)
-  return entity and entity.valid and entity.type == "entity-ghost" and entity.ghost_name == ENTITY
-end
+-- storage.latches[unit_number] = { entity, config, on }   settings of every outfall that has any
+-- storage.latched[unit_number] = the same record          only those with the latch switched on
+-- storage.mined[place] = config                           settings of mined outfalls, for undo
+-- storage.waking[unit_number] = entity                    switched back on, starting next tick
+-- storage.falling                                         see falling.lua
 
 -- Fluid ---------------------------------------------------------------------------------------------------------------
 
@@ -46,7 +41,7 @@ end
 
 local function update_status(entity)
   local unit_number = entity.unit_number
-  local record = storage.outfall_latched[unit_number]
+  local record = storage.latched[unit_number]
   local held_off = record ~= nil and not record.on
   if not entity.get_recipe() then
     entity.custom_status = { diode = defines.entity_status_diode.red, label = { "mac-outfall.no-fluid" } }
@@ -57,7 +52,7 @@ local function update_status(entity)
   end
   -- An open window only notices that the custom status is gone when the entity's own status changes after it. So clear
   -- the label first and start the machine a tick later.
-  storage.outfall_waking[unit_number] = not held_off and entity.disabled_by_script and entity or nil
+  storage.waking[unit_number] = not held_off and entity.disabled_by_script and entity or nil
   if held_off then
     entity.disabled_by_script = true
   end
@@ -84,12 +79,12 @@ local function get_config(entity)
   if entity.type == "entity-ghost" then
     return latch.sanitise((entity.tags or {})[constants.tag])
   end
-  local record = storage.outfall_latches[entity.unit_number]
+  local record = storage.latches[entity.unit_number]
   return record and record.config or latch.default_config()
 end
 
 local function get_state(entity)
-  local record = entity.type ~= "entity-ghost" and storage.outfall_latches[entity.unit_number]
+  local record = entity.type ~= "entity-ghost" and storage.latches[entity.unit_number]
   return record and record.on or false
 end
 
@@ -101,10 +96,10 @@ local function set_config(entity, config, on)
     return
   end
   local unit_number = entity.unit_number
-  local record = storage.outfall_latches[unit_number]
+  local record = storage.latches[unit_number]
   if not record then
     record = { entity = entity, on = false }
-    storage.outfall_latches[unit_number] = record
+    storage.latches[unit_number] = record
     script.register_on_object_destroyed(entity)
   end
   record.config = config
@@ -114,21 +109,21 @@ local function set_config(entity, config, on)
   if not config.enabled then
     record.on = false
   end
-  storage.outfall_latched[unit_number] = config.enabled and record or nil
+  storage.latched[unit_number] = config.enabled and record or nil
   update_status(entity)
 end
 
 local function on_tick()
-  for unit_number, entity in pairs(storage.outfall_waking) do
+  for unit_number, entity in pairs(storage.waking) do
     if entity.valid then
       entity.disabled_by_script = false
     end
-    storage.outfall_waking[unit_number] = nil
+    storage.waking[unit_number] = nil
   end
-  for unit_number, record in pairs(storage.outfall_latched) do
+  for unit_number, record in pairs(storage.latched) do
     local entity = record.entity
     if not entity.valid then
-      storage.outfall_latched[unit_number] = nil
+      storage.latched[unit_number] = nil
     else
       local on = latch.next_state(entity, record.config, record.on)
       if on ~= record.on then
@@ -148,10 +143,10 @@ end
 
 local function on_built(event)
   local entity = event.entity
-  if not is_outfall(entity) then
+  if not outfall.is_built(entity) then
     return
   end
-  storage.outfall_mined[place_key(entity.surface_index, entity.position)] = nil
+  storage.mined[place_key(entity.surface_index, entity.position)] = nil
   local config = event.tags and event.tags[constants.tag]
   if config then
     set_config(entity, latch.sanitise(config))
@@ -160,14 +155,14 @@ local function on_built(event)
 end
 
 local function on_turned(event)
-  if is_outfall(event.entity) then
+  if outfall.is_built(event.entity) then
     refresh(event.entity)
   end
 end
 
 local function on_cloned(event)
-  if is_outfall(event.destination) then
-    if is_outfall(event.source) and storage.outfall_latches[event.source.unit_number] then
+  if outfall.is_built(event.destination) then
+    if outfall.is_built(event.source) and storage.latches[event.source.unit_number] then
       set_config(event.destination, table.deepcopy(get_config(event.source)), get_state(event.source))
     end
     refresh(event.destination)
@@ -176,21 +171,21 @@ end
 
 local function on_settings_pasted(event)
   local source, destination = event.source, event.destination
-  if not (is_outfall(destination) or is_outfall_ghost(destination)) then
+  if not (outfall.is_built(destination) or outfall.is_ghost(destination)) then
     return
   end
-  if is_outfall(source) or is_outfall_ghost(source) then
+  if outfall.is_built(source) or outfall.is_ghost(source) then
     set_config(destination, table.deepcopy(get_config(source)))
     gui.refresh(destination, get_config(destination), get_state(destination))
   end
-  if is_outfall(destination) then
+  if outfall.is_built(destination) then
     refresh(destination)
   end
 end
 
 local function on_blueprint_pasted(event)
   local entity = event.entity
-  if is_outfall(entity) then
+  if outfall.is_built(entity) then
     local config = event.tags and event.tags[constants.tag]
     set_config(entity, latch.sanitise(config))
     refresh(entity)
@@ -205,15 +200,15 @@ local function on_setup_blueprint(event)
     return
   end
   for index, entity in pairs(event.mapping.get()) do
-    if is_outfall(entity) and storage.outfall_latches[entity.unit_number] then
+    if outfall.is_built(entity) and storage.latches[entity.unit_number] then
       blueprint.set_blueprint_entity_tag(index, constants.tag, get_config(entity))
     end
   end
 end
 
 local function on_died(event)
-  local record = event.unit_number and storage.outfall_latches[event.unit_number]
-  if record and is_outfall_ghost(event.ghost) then
+  local record = event.unit_number and storage.latches[event.unit_number]
+  if record and outfall.is_ghost(event.ghost) then
     set_config(event.ghost, record.config)
   end
 end
@@ -221,9 +216,9 @@ end
 -- Undoing a removal brings back a ghost with its circuit settings, but knows nothing of ours.
 local function on_mined(event)
   local entity = event.entity
-  local record = is_outfall(entity) and storage.outfall_latches[entity.unit_number]
+  local record = outfall.is_built(entity) and storage.latches[entity.unit_number]
   if record then
-    storage.outfall_mined[place_key(entity.surface_index, entity.position)] = record.config
+    storage.mined[place_key(entity.surface_index, entity.position)] = record.config
   end
 end
 
@@ -232,11 +227,11 @@ local function on_undo(event)
     if action.type == "removed-entity" and action.target.name == ENTITY then
       local position, surface = action.target.position, game.get_surface(action.surface_index)
       local key = place_key(action.surface_index, position)
-      local config = storage.outfall_mined[key]
+      local config = storage.mined[key]
       local ghost = config and surface and surface.find_entities_filtered({ ghost_name = ENTITY, position = position })[1]
       if ghost then
         set_config(ghost, config)
-        storage.outfall_mined[key] = nil
+        storage.mined[key] = nil
       end
     end
   end
@@ -244,8 +239,8 @@ end
 
 local function on_object_destroyed(event)
   if event.type == defines.target_type.entity then
-    storage.outfall_latches[event.useful_id] = nil
-    storage.outfall_latched[event.useful_id] = nil
+    storage.latches[event.useful_id] = nil
+    storage.latched[event.useful_id] = nil
   end
 end
 
@@ -268,14 +263,14 @@ end
 
 local function on_gui_opened(event)
   local entity = event.entity
-  if is_outfall(entity) or is_outfall_ghost(entity) then
+  if outfall.is_built(entity) or outfall.is_ghost(entity) then
     gui.open(game.get_player(event.player_index), entity, get_config(entity), get_state(entity))
   end
 end
 
 local function on_gui_closed(event)
   gui.close(game.get_player(event.player_index))
-  if is_outfall(event.entity) then
+  if outfall.is_built(event.entity) then
     refresh(event.entity)
   end
 end
@@ -289,10 +284,35 @@ local function on_gui_changed(event)
 end
 
 local function init_storage()
-  storage.outfall_latches = storage.outfall_latches or {}
-  storage.outfall_latched = storage.outfall_latched or {}
-  storage.outfall_waking = storage.outfall_waking or {}
-  storage.outfall_mined = storage.outfall_mined or {}
+  storage.latches = storage.latches or {}
+  storage.latched = storage.latched or {}
+  storage.waking = storage.waking or {}
+  storage.mined = storage.mined or {}
+end
+
+-- The outfall was part of this mod up to 0.8.0. info.json names it in migrates_from, so the game hands over what it left
+-- behind: its storage, and all that it had drawn or opened, including what belonged to the level gauge.
+local PREDECESSOR = "factorio-macintacos-tweaks"
+
+local function adopt_predecessor()
+  local old = storage._migrated and storage._migrated[PREDECESSOR]
+  if not old then
+    return
+  end
+  storage.latches, storage.latched = old.outfall_latches, old.outfall_latched
+  storage.waking, storage.mined = old.outfall_waking, old.outfall_mined
+  storage._migrated = nil
+
+  -- falling.reset clears the drawings. Its windows would stay open for good, as nothing answers their buttons any more.
+  for _, player in pairs(game.players) do
+    for _, root in pairs(player.gui.children) do
+      for _, element in pairs(root.children) do
+        if element.get_mod() == script.mod_name then
+          element.destroy()
+        end
+      end
+    end
+  end
 end
 
 local BEHAVIOR_FIELDS = {
@@ -313,7 +333,7 @@ local function enlarge_old_outfall(entity)
     return
   end
   local surface, force, quality, health = entity.surface, entity.force, entity.quality, entity.get_health_ratio()
-  local record, behavior = storage.outfall_latches[entity.unit_number], entity.get_control_behavior()
+  local record, behavior = storage.latches[entity.unit_number], entity.get_control_behavior()
   local settings, wires = {}, {}
   for _, field in pairs(behavior and BEHAVIOR_FIELDS or {}) do
     settings[field] = behavior[field]
@@ -374,16 +394,10 @@ end
 
 -- Runs when the mod is added to a save and whenever the mod list changes.
 local function on_configuration_changed()
+  adopt_predecessor()
   init_storage()
   falling.reset()
-  for _, force in pairs(game.forces) do
-    -- Saves that already researched pumps get the outfall at once.
-    local pump, outfall = force.recipes["pump"], force.recipes[ENTITY]
-    if pump and outfall then
-      outfall.enabled = pump.enabled
-    end
-  end
-  for _, record in pairs(storage.outfall_latches) do
+  for _, record in pairs(storage.latches) do
     record.config = latch.sanitise(record.config)
   end
   for _, surface in pairs(game.surfaces) do
@@ -396,37 +410,35 @@ local function on_configuration_changed()
   end
 end
 
+local handlers = {
+  [defines.events.on_tick] = on_tick,
+  [defines.events.on_player_rotated_entity] = on_turned,
+  [defines.events.on_player_flipped_entity] = on_turned,
+  [defines.events.on_entity_cloned] = on_cloned,
+  [defines.events.on_entity_settings_pasted] = on_settings_pasted,
+  [defines.events.on_blueprint_settings_pasted] = on_blueprint_pasted,
+  [defines.events.on_player_setup_blueprint] = on_setup_blueprint,
+  [defines.events.on_post_entity_died] = on_died,
+  [defines.events.on_player_mined_entity] = on_mined,
+  [defines.events.on_robot_mined_entity] = on_mined,
+  [defines.events.on_undo_applied] = on_undo,
+  [defines.events.on_redo_applied] = on_undo,
+  [defines.events.on_object_destroyed] = on_object_destroyed,
+  [defines.events.on_player_built_tile] = on_tiles_changed,
+  [defines.events.on_robot_built_tile] = on_tiles_changed,
+  [defines.events.script_raised_set_tiles] = on_tiles_changed,
+  [defines.events.on_gui_opened] = on_gui_opened,
+  [defines.events.on_gui_closed] = on_gui_closed,
+  [defines.events.on_gui_checked_state_changed] = on_gui_changed,
+  [defines.events.on_gui_elem_changed] = on_gui_changed,
+  [defines.events.on_gui_selection_state_changed] = on_gui_changed,
+  [defines.events.on_gui_text_changed] = on_gui_changed,
+}
+events.on_any(handlers, events.BUILT, on_built)
+
 return {
   on_init = on_configuration_changed,
   on_configuration_changed = on_configuration_changed,
   on_nth_tick = { [falling.INTERVAL] = falling.update },
-  events = {
-    [defines.events.on_tick] = on_tick,
-    [defines.events.on_built_entity] = on_built,
-    [defines.events.on_robot_built_entity] = on_built,
-    [defines.events.on_space_platform_built_entity] = on_built,
-    [defines.events.script_raised_built] = on_built,
-    [defines.events.script_raised_revive] = on_built,
-    [defines.events.on_player_rotated_entity] = on_turned,
-    [defines.events.on_player_flipped_entity] = on_turned,
-    [defines.events.on_entity_cloned] = on_cloned,
-    [defines.events.on_entity_settings_pasted] = on_settings_pasted,
-    [defines.events.on_blueprint_settings_pasted] = on_blueprint_pasted,
-    [defines.events.on_player_setup_blueprint] = on_setup_blueprint,
-    [defines.events.on_post_entity_died] = on_died,
-    [defines.events.on_player_mined_entity] = on_mined,
-    [defines.events.on_robot_mined_entity] = on_mined,
-    [defines.events.on_undo_applied] = on_undo,
-    [defines.events.on_redo_applied] = on_undo,
-    [defines.events.on_object_destroyed] = on_object_destroyed,
-    [defines.events.on_player_built_tile] = on_tiles_changed,
-    [defines.events.on_robot_built_tile] = on_tiles_changed,
-    [defines.events.script_raised_set_tiles] = on_tiles_changed,
-    [defines.events.on_gui_opened] = on_gui_opened,
-    [defines.events.on_gui_closed] = on_gui_closed,
-    [defines.events.on_gui_checked_state_changed] = on_gui_changed,
-    [defines.events.on_gui_elem_changed] = on_gui_changed,
-    [defines.events.on_gui_selection_state_changed] = on_gui_changed,
-    [defines.events.on_gui_text_changed] = on_gui_changed,
-  },
+  events = handlers,
 }

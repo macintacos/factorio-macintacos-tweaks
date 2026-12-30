@@ -1,6 +1,8 @@
 -- The built-in SR latch: Set switches the outfall on, Reset switches it off, and in between it remembers. As on the
 -- Factorio wiki, Set wins if both conditions are true.
 
+local signals = require("__mac-core__.scripts.signals")
+
 local latch = {}
 
 latch.comparators = { ">", "<", "=", "≥", "≤", "≠" }
@@ -40,13 +42,7 @@ local function valid_condition(condition, default)
   if signal then
     -- A blueprint can outlive the mod that added the signal.
     local ok = type(signal) == "table" and type(signal.name) == "string"
-    local kinds = {
-      item = prototypes.item, fluid = prototypes.fluid, virtual = prototypes.virtual_signal, entity = prototypes.entity,
-      recipe = prototypes.recipe, quality = prototypes.quality, ["space-location"] = prototypes.space_location,
-      ["asteroid-chunk"] = prototypes.asteroid_chunk,
-    }
-    local kind = ok and kinds[signal.type or "item"]
-    if not (kind and kind[signal.name]) or (signal.quality and not prototypes.quality[signal.quality]) then
+    if not (ok and signals.prototype(signal)) or (signal.quality and not prototypes.quality[signal.quality]) then
       signal = nil
     end
   end

@@ -4,7 +4,7 @@ Small additions to Factorio 2.1, collected in one mod. It isn't on the mod porta
 
 ## Offshore outfall
 
-![Offshore outfalls next to offshore pumps](docs/outfall.jpg)
+![Offshore outfalls next to offshore pumps](mods/mac-offshore-outfall/docs/outfall.jpg)
 
 An offshore pump in reverse. Use it to get rid of fluid you have too much of, such as water left over from a recipe.
 
@@ -18,15 +18,15 @@ An offshore pump in reverse. Use it to get rid of fluid you have too much of, su
 - You can tell how much it pumps by looking at it. With less fluid, the wheel turns more slowly and less falls from the chute. When it isn't pumping, the wheel stands still and the basin is dry.
 - The lamps are green when it runs, amber when it has nothing to pump and red when it's switched off.
 
-![Outfalls pumping nothing, 10%, 25%, 50% and 100% of what they can](docs/flow.jpg)
+![Outfalls pumping nothing, 10%, 25%, 50% and 100% of what they can](mods/mac-offshore-outfall/docs/flow.jpg)
 
-![Water, lava, heavy oil and ammoniacal solution](docs/fluids.jpg)
+![Water, lava, heavy oil and ammoniacal solution](mods/mac-offshore-outfall/docs/fluids.jpg)
 
 ### Circuit network
 
 Connect a red or green wire to get the usual **Enable if** condition. The SR latch panel next to it is for when one condition isn't enough:
 
-![The SR latch panel](docs/latch.png)
+![The SR latch panel](mods/mac-offshore-outfall/docs/latch.png)
 
 - **Set** switches the outfall on, and it stays on.
 - **Reset** switches it off, and it stays off.
@@ -39,8 +39,8 @@ If you use both, the outfall runs only when the latch is on and the **Enable if*
 ## Level gauge
 
 <p>
-  <img src="docs/gauge.webp" alt="A gauge fills up, changes from red to yellow to green, lets off steam and empties again" height="440">
-  <img src="docs/gauge-lying.webp" alt="The same on a gauge that lies on its side" width="440">
+  <img src="mods/mac-level-gauge/docs/gauge.webp" alt="A gauge fills up, changes from red to yellow to green, lets off steam and empties again" height="440">
+  <img src="mods/mac-level-gauge/docs/gauge-lying.webp" alt="The same on a gauge that lies on its side" width="440">
 </p>
 
 Shows how full something is, in a color you can read from across the base. Connect it to a chest, a tank or a whole train station.
@@ -55,11 +55,11 @@ Shows how full something is, in a color you can read from across the base. Conne
 - It unlocks together with the display panel, which is the Circuit network technology in the base game.
 - It costs 4 iron plates, 10 copper cables and 4 electronic circuits.
 
-![Gauges at different levels, by day and by night. The last two use other colors.](docs/gauges.jpg)
+![Gauges at different levels, by day and by night. The last two use other colors.](mods/mac-level-gauge/docs/gauges.jpg)
 
 ### Settings
 
-<img src="docs/gauge-window.png" alt="The window of a level gauge with four levels" width="732">
+<img src="mods/mac-level-gauge/docs/gauge-window.png" alt="The window of a level gauge with four levels" width="732">
 
 - The top line says what the gauge shows, and how much of the signal is in the circuit network at the moment.
 - **Reading** is the signal to measure, and the amounts at the top and the bottom of the scale. **Empty at** can be negative, for a wire that carries what is still missing. It can also be higher than **Full at**, to count backwards.
@@ -73,7 +73,7 @@ Blueprints, copy and paste, and undo keep the settings. In a parametrised bluepr
 
 ## Blueprints
 
-![A station for iron ore with a level gauge above its combinators](docs/station.jpg)
+![A station for iron ore with a level gauge above its combinators](blueprints/station.jpg)
 
 `blueprints/` has train stations for [Project Cybersyn](https://mods.factorio.com/mod/cybersyn), for one locomotive and two wagons. When you place one, it asks for the item or fluid and the train limit, and works out all amounts from that. A level gauge beside the combinators shows how full the station is. When the boxes or tanks are across the track, the gauge is on their side.
 
@@ -96,30 +96,19 @@ Some mods add tabs to the crafting menu, and then other mods put things back whe
 | Circuit | [Schall Circuit Group](https://mods.factorio.com/mod/SchallCircuitGroup) | The Cybersyn combinators, after the regular ones |
 | Transport | [RecipeItemSorter](https://mods.factorio.com/mod/RegularRecipeList-Compatible_with_AAI) or [Schall Transport Group](https://mods.factorio.com/mod/SchallTransportGroup) | Solid fuel, rocket fuel, fuel cells and the fuels of Krastorio 2, with all their recipes |
 
-Coal, wood, coke, biomass and other things that burn but are mostly ingredients stay where they are. The list of fuels is in `features/tabs/data-final-fixes.lua`.
+Coal, wood, coke, biomass and other things that burn but are mostly ingredients stay where they are. The list of fuels is in `mods/mac-crafting-tabs/data-final-fixes.lua`.
 
 ## Install
 
-Clone this repo into your mods folder, then restart Factorio. On Linux:
+Clone the repository, then build the mods and put them into Factorio's mods folder. This needs [mise](https://mise.jdx.dev):
 
 ```sh
-git clone https://github.com/macintacos/factorio-macintacos-tweaks.git ~/.factorio/mods/factorio-macintacos-tweaks
+mise run install
 ```
-
-On macOS:
-
-```sh
-git clone https://github.com/macintacos/factorio-macintacos-tweaks.git "$HOME/Library/Application Support/factorio/mods/factorio-macintacos-tweaks"
-```
-
-To update, run `git pull` in that folder and restart Factorio. You can add the mod to an existing save.
 
 ## Development
 
-Each addition has its own folder in `features/`, loaded from `data.lua`, `data-final-fixes.lua` and `control.lua`.
-
-- `tests/run.sh` runs the tests in a headless copy of the game. Give it a save to test with that save and your own mods.
-- `art/render.sh` rebuilds the sprites. They are modelled in Python with Blender, then `grade.py` pulls out the contrast and edges. Add `outfall` or `gauge` to rebuild only one of them.
+Every mod has its own folder in `mods/`. `mise tasks` lists what you can run.
 
 ## License
 

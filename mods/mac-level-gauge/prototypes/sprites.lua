@@ -1,4 +1,4 @@
--- Written by art/pack_gauge.py. Sizes and shifts of the sheets in graphics/gauge.
+-- Written by art/pack_gauge.py. Sizes and shifts of the sheets in graphics/.
 return {
   ["north-body"] = { width = 70, height = 268, frame_count = 1, line_length = 1, scale = 0.5, shift = { 0.00000, -0.04688 } },
   ["north-shadow"] = { width = 156, height = 302, frame_count = 1, line_length = 1, scale = 0.5, shift = { 0.01562, 0.15625 } },

@@ -1,8 +1,8 @@
 -- Looks of the parts in the window that the game has nothing for.
 
-local constants = require("features.gauge.constants")
+local constants = require("constants")
 
-local GRAPHICS = "__factorio-macintacos-tweaks__/graphics/gauge/window-"
+local GRAPHICS = "__mac-level-gauge__/graphics/window-"
 local styles = data.raw["gui-style"].default
 
 for _, name in pairs({ "up", "down", "add" }) do

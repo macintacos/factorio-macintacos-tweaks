@@ -2,7 +2,7 @@
 -- way the game does the rest: supply areas, statistics and the flashing icon without power. Lamps are what it handles
 -- fastest: thousands of them take no measurable time.
 
-local constants = require("features.gauge.constants")
+local constants = require("constants")
 
 local power = {}
 

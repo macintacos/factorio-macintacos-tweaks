@@ -1,4 +1,4 @@
--- Written by art/pack.py. Sizes and shifts of the sheets in graphics/offshore-outfall.
+-- Written by art/pack.py. Sizes and shifts of the sheets in graphics/.
 return {
   ["north-body"] = { width = 140, height = 236, frame_count = 1, line_length = 1, scale = 0.5, shift = { 0.00000, -0.56250 } },
   ["north-shadow"] = { width = 334, height = 294, frame_count = 1, line_length = 1, scale = 0.5, shift = { 0.00000, -0.12500 } },

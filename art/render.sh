@@ -50,6 +50,6 @@ if [ "$what" != outfall ]; then
   blender gauge --out "$work/gauge/icon" --dirs north --px 256 --samples 20 --icon --angle 322 --pitch 52 --passes body,iconlit --threads 3 & jobs+=($!)
   finish
   "$python" pack_gauge.py "$work/gauge" ..
-  "$python" gauge_icons.py ../graphics/gauge
+  "$python" gauge_icons.py ../mods/mac-level-gauge/graphics
 fi
 echo "Sprites updated. Working files are in $work"

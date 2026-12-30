@@ -1,28 +1,14 @@
 {
-  "name": "factorio-macintacos-tweaks",
-  "version": "0.8.0",
+  "name": "mac-tweaks",
+  "version": "0.9.0",
   "title": "Mac's Tweaks",
   "author": "macintacos",
   "homepage": "https://github.com/macintacos/factorio-macintacos-tweaks",
-  "description": "A growing collection of small additions. Offshore outfall: pump excess water, lava, heavy oil and other natural fluids back where they came from, with circuit control and a built-in SR latch. Level gauge: shows how full something is on the circuit network, in up to ten colors you choose. Tabs: sorts trains, Cybersyn combinators and fuels into the Railway, Circuit and Transport tabs that other mods add.",
+  "description": "All of Mac's mods in one download: the offshore outfall, the level gauge and the crafting tabs.",
   "factorio_version": "2.1",
   "dependencies": [
-    "base >= 2.1",
-    "? space-age",
-    "? aai-industry",
-    "? Krastorio2",
-    "? Krastorio2-spaced-out",
-    "? maraxsis",
-    "? planet-muluna",
-    "(?) mobile-factory-trains",
-    "(?) SchallCircuitGroup",
-    "(?) SchallTransportGroup",
-    "(?) RegularRecipeList-Compatible_with_AAI",
-    "(?) factorio_qol_age_resorted_items",
-    "(?) chemistry-tab",
-    "(?) cybersyn",
-    "(?) cybersyn-combinator",
-    "(?) electric-train",
-    "(?) automatic-train-painter-mavs-fork"
+    "mac-crafting-tabs >= 0.9.0",
+    "mac-level-gauge >= 0.9.0",
+    "mac-offshore-outfall >= 0.9.0"
   ]
 }

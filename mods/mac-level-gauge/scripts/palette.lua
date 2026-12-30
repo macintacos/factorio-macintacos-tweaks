@@ -1,6 +1,6 @@
 -- Colors to pick from in the window, and the one that suits a new level.
 
-local settings = require("features.gauge.settings")
+local settings = require("scripts.settings")
 
 local palette = {}
 

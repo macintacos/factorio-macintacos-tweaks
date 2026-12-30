@@ -1,11 +1,10 @@
 -- Tests of the level gauge. What it shows is read back from the objects it draws.
 
-local gui = require("__factorio-macintacos-tweaks__.features.gauge.gui")
-local palette = require("__factorio-macintacos-tweaks__.features.gauge.palette")
-local settings = require("__factorio-macintacos-tweaks__.features.gauge.settings")
+local gui = require("__mac-level-gauge__.scripts.gui")
+local palette = require("__mac-level-gauge__.scripts.palette")
+local settings = require("__mac-level-gauge__.scripts.settings")
 
 local GAUGE = "mac-level-gauge"
-local MOD = "factorio-macintacos-tweaks"
 local RED, GREEN = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
 local IRON = { type = "item", name = "iron-plate" }
 
@@ -86,7 +85,7 @@ return function(env)
 
   local function shown(entity)
     local result = { lights = 0, tags = 0, objects = 0 }
-    for _, object in pairs(rendering.get_all_objects(MOD)) do
+    for _, object in pairs(rendering.get_all_objects(GAUGE)) do
       if object.target and object.target.entity == entity then
         result.objects = result.objects + 1
         local name = object.type == "animation" and object.animation or object.type == "sprite" and object.sprite or ""
@@ -330,10 +329,10 @@ return function(env)
     check(math.abs(shown(lying).slider - 0.5) < 0.005, "slider of a lying gauge")
     equal(status(cloned), "mac-gauge.no-wire", "a clone keeps the settings")
     equal(shown(cloned).tags, 3, "a clone draws itself")
-    local before = #rendering.get_all_objects(MOD)
+    local before = #rendering.get_all_objects(GAUGE)
     local own = shown(mined).objects
     mined.destroy({ raise_destroy = false })
-    equal(#rendering.get_all_objects(MOD), before - own, "nothing is left of a mined gauge")
+    equal(#rendering.get_all_objects(GAUGE), before - own, "nothing is left of a mined gauge")
   end)
 
   -- Blueprints ----------------------------------------------------------------------------------------------------------

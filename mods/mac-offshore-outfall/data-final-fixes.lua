@@ -1,5 +1,7 @@
-local constants = require("features.offshore-outfall.constants")
-local graphics = require("features.offshore-outfall.graphics")
+local color = require("__mac-core__.color")
+local unlock = require("__mac-core__.prototypes.unlock")
+local constants = require("constants")
+local graphics = require("prototypes.graphics")
 
 local offshore_pump = data.raw["offshore-pump"]["offshore-pump"]
 local outfall = data.raw["assembling-machine"][constants.entity]
@@ -42,18 +44,7 @@ if pump and pump.energy_source.type == "electric" then
   outfall.energy_usage = times_pumps(pump.energy_usage)
 end
 
-local pump_recipe, recipe = data.raw.recipe["pump"], data.raw.recipe[constants.entity]
-local unlocked_by_technology = false
-for _, technology in pairs(data.raw.technology) do
-  for index, effect in ipairs(technology.effects or {}) do
-    if effect.type == "unlock-recipe" and effect.recipe == "pump" then
-      table.insert(technology.effects, index + 1, { type = "unlock-recipe", recipe = constants.entity })
-      unlocked_by_technology = true
-      break
-    end
-  end
-end
-recipe.enabled = not unlocked_by_technology or (pump_recipe ~= nil and pump_recipe.enabled ~= false)
+unlock.together(constants.entity, "pump")
 
 -- One dumping recipe per fluid that a body of fluid is made of --------------------------------------------------------
 
@@ -62,19 +53,11 @@ recipe.enabled = not unlocked_by_technology or (pump_recipe ~= nil and pump_reci
 local batch = math.max(1, offshore_pump.pumping_speed * constants.pumps * constants.batch_ticks)
 outfall.fluid_boxes[1].volume = batch * 7
 
-local function rgb(color)
-  local r, g, b = color.r or color[1] or 0, color.g or color[2] or 0, color.b or color[3] or 0
-  if r > 1 or g > 1 or b > 1 then
-    r, g, b = r / 255, g / 255, b / 255
-  end
-  return { r, g, b }
-end
-
-local function lighten(color, amount)
+local function lighten(rgb, amount)
   return {
-    color[1] + (1 - color[1]) * amount,
-    color[2] + (1 - color[2]) * amount,
-    color[3] + (1 - color[3]) * amount,
+    rgb[1] + (1 - rgb[1]) * amount,
+    rgb[2] + (1 - rgb[2]) * amount,
+    rgb[3] + (1 - rgb[3]) * amount,
     1,
   }
 end
@@ -98,7 +81,7 @@ local function tints(fluid)
   if TINTS[fluid.name] then
     return TINTS[fluid.name]
   end
-  local base, flow = rgb(fluid.base_color), rgb(fluid.flow_color)
+  local base, flow = { color.channels(fluid.base_color) }, { color.channels(fluid.flow_color) }
   local average = { (base[1] + flow[1]) / 2, (base[2] + flow[2]) / 2, (base[3] + flow[3]) / 2 }
   return {
     primary = lighten(average, 0.35),

@@ -5,7 +5,7 @@ from scipy.ndimage import binary_dilation, binary_opening, gaussian_filter
 import numpy as np
 from grade import grade, halve
 ren, flu, repo = sys.argv[1:4]
-gdir=f"{repo}/graphics/offshore-outfall"; os.makedirs(gdir,exist_ok=True)
+gdir=f"{repo}/mods/mac-offshore-outfall/graphics"; os.makedirs(gdir,exist_ok=True)
 D=["north","east","south","west"]; T=7; NF=32; meta={}
 arr=lambda im: np.asarray(im,dtype=np.float32)
 pic=lambda a: Image.fromarray(np.clip(a+.5,0,255).astype("uint8"),"RGBA")
@@ -78,8 +78,8 @@ out=Image.new("RGBA",(120,64)); x=0
 for z,sharpen,light in ((64,95,1.),(32,95,1.06),(16,60,1.12),(8,60,1.15)):
     m=C.resize((z,z),Image.LANCZOS); q=m.getchannel("A"); m=ImageEnhance.Brightness(m.convert("RGB").filter(ImageFilter.UnsharpMask(.8,sharpen,0))).enhance(light); m.putalpha(q); out.paste(m,(x,0)); x+=z
 out.save(f"{gdir}/icon.png",optimize=True)
-g=np.linspace(0,1,144)[:,None,None]; th=pic(np.broadcast_to(np.array([[[74,84,80,255]]])*(1-g)+np.array([[[26,33,36,255]]])*g,(144,144,4)).copy()); th.alpha_composite(C.resize((132,132),Image.LANCZOS),(6,6)); th.convert("RGB").save(f"{repo}/thumbnail.png",optimize=True)
-with open(f"{repo}/features/offshore-outfall/sprites.lua","w") as f:
-    f.write("-- Written by art/pack.py. Sizes and shifts of the sheets in graphics/offshore-outfall.\nreturn {\n")
+g=np.linspace(0,1,144)[:,None,None]; th=pic(np.broadcast_to(np.array([[[74,84,80,255]]])*(1-g)+np.array([[[26,33,36,255]]])*g,(144,144,4)).copy()); th.alpha_composite(C.resize((132,132),Image.LANCZOS),(6,6)); th.convert("RGB").save(f"{repo}/mods/mac-tweaks/thumbnail.png",optimize=True)
+with open(f"{repo}/mods/mac-offshore-outfall/prototypes/sprites.lua","w") as f:
+    f.write("-- Written by art/pack.py. Sizes and shifts of the sheets in graphics/.\nreturn {\n")
     for k,m in meta.items(): f.write(f'  ["{k}"] = {{ width = {m["width"]}, height = {m["height"]}, frame_count = {m["frame_count"]}, line_length = {m["line_length"]}, scale = {m["scale"]:g}, shift = {{ {m["shift"][0]:.5f}, {m["shift"][1]:.5f} }} }},\n')
     f.write("}\n")

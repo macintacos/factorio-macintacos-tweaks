@@ -3,7 +3,12 @@
   "version": "0.0.1",
   "title": "Mac's Tweaks tests",
   "author": "macintacos",
-  "description": "Automated tests. Only does anything when Factorio is started by tests/run.sh.",
+  "description": "Automated tests. Only does anything when Factorio is started by `mise run test`.",
   "factorio_version": "2.1",
-  "dependencies": ["base", "factorio-macintacos-tweaks"]
+  "dependencies": [
+    "base",
+    "? mac-level-gauge",
+    "? mac-offshore-outfall",
+    "? mac-crafting-tabs"
+  ]
 }

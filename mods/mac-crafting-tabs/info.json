@@ -1,0 +1,28 @@
+{
+  "name": "mac-crafting-tabs",
+  "version": "0.9.0",
+  "title": "Mac's Crafting Tabs",
+  "author": "macintacos",
+  "homepage": "https://github.com/macintacos/factorio-macintacos-tweaks",
+  "description": "Sorts trains, Cybersyn combinators and fuels into the Railway, Circuit and Transport tabs that other mods add to the crafting menu.",
+  "factorio_version": "2.1",
+  "dependencies": [
+    "base >= 2.1",
+    "? space-age",
+    "? Krastorio2",
+    "? Krastorio2-spaced-out",
+    "(?) aai-industry",
+    "(?) maraxsis",
+    "(?) planet-muluna",
+    "(?) mobile-factory-trains",
+    "(?) SchallCircuitGroup",
+    "(?) SchallTransportGroup",
+    "(?) RegularRecipeList-Compatible_with_AAI",
+    "(?) factorio_qol_age_resorted_items",
+    "(?) chemistry-tab",
+    "(?) cybersyn",
+    "(?) cybersyn-combinator",
+    "(?) electric-train",
+    "(?) automatic-train-painter-mavs-fork"
+  ]
+}
