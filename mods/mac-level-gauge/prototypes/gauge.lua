@@ -8,10 +8,10 @@ require("__mac-level-gauge__.prototypes.styles")
 
 data:extend(graphics.parts)
 
--- See power.lua.
+-- The invisible lamps that draw the power for a gauge, because combinators can't.
 for name, box in pairs({
-  [constants.power.upright] = { { -0.35, -1.85 }, { 0.35, 1.85 } },
-  [constants.power.lying] = { { -1.85, -0.35 }, { 1.85, 0.35 } },
+  [constants.power.north] = { { -0.35, -1.85 }, { 0.35, 1.85 } },
+  [constants.power.east] = { { -1.85, -0.35 }, { 1.85, 0.35 } },
 }) do
   data:extend({
     {

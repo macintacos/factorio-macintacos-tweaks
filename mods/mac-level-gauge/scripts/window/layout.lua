@@ -6,7 +6,7 @@ local palette = require("__mac-level-gauge__.scripts.palette")
 
 local layout = {}
 
---- Names of the elements to look for in gui.screen.
+--- The name of the window in gui.screen.
 layout.FRAME = "mac_gauge"
 --- The colors of a mix, in the order of their rows.
 layout.CHANNELS = { "r", "g", "b" }
@@ -50,7 +50,7 @@ local function add_title_bar(frame)
 end
 
 local function add_view(parent, player, entity)
-  local is_lying = facing.is_lying(entity)
+  local is_lying = facing.of(entity) == "east"
   local holder = parent.add({ type = "frame", style = "inside_deep_frame" })
   local position = entity.position
   local camera = holder.add({
@@ -61,7 +61,7 @@ local function add_view(parent, player, entity)
     zoom = 2.2 * player.display_scale,
   })
   camera.style.minimal_width = 120
-  camera.style.height = is_lying and 120 or 330
+  camera.style.height = is_lying and 120 or 328
   if is_lying then
     holder.style.horizontally_stretchable = true
     camera.style.horizontally_stretchable = true
@@ -311,7 +311,7 @@ end
 ---@param entity LuaEntity
 ---@return LuaGuiElement frame
 function layout.build(player, entity)
-  local is_lying = facing.is_lying(entity)
+  local is_lying = facing.of(entity) == "east"
   local frame = player.gui.screen.add({
     type = "frame",
     name = layout.FRAME,

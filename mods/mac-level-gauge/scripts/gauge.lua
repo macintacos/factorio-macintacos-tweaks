@@ -25,11 +25,11 @@ local LOOK_EVERY = 10
 ---@field unit_number uint64
 ---@field control LuaConstantCombinatorControlBehavior
 ---@field config GaugeConfig
+---@field display GaugeDisplay
 ---@field power LuaEntity the hidden lamp, see power.lua
 ---@field area integer where it is filed, see screens.lua
 ---@field surface_index uint32
 ---@field is_seen boolean on somebody's screen
----@field is_moving boolean animated at the moment
 ---@field is_powered boolean
 ---@field is_shown boolean false when everything has to be shown anew
 ---@field amount? int
@@ -38,29 +38,6 @@ local LOOK_EVERY = 10
 ---@field readings integer since the trend was last checked
 ---@field trend_level? number the level at that time
 ---@field is_calm boolean the level neither rose nor fell
----@field position number of the slider, from 0 to 1. The fields from here on are for display.lua
----@field speed number
----@field target number
----@field armed boolean the next time it fills up is celebrated
----@field facing "north"|"east"
----@field objects LuaRenderObject[]
----@field rows table[]
----@field row_bands table<integer, integer?>
----@field band? integer
----@field lamp_band? integer
----@field lights integer how many are on
----@field sparkles table<integer, uint32>
----@field wave integer
----@field slider LuaRenderObject
----@field slider_name string
----@field slider_at number
----@field lamp LuaRenderObject
----@field light LuaRenderObject
----@field climb? uint32
----@field climbed integer
----@field flash? uint32
----@field flash_low integer
----@field flash_high integer
 
 -- storage.gauges[unit_number] = record
 -- storage.turns[turn][unit_number] = record    the ones on somebody's screen, by the tick on which they are read
@@ -79,6 +56,21 @@ local function forget(unit_number)
   storage.turns[unit_number % READ_EVERY][unit_number] = nil
 end
 
+-- Reads what a gauge measures, and animates it for as long as it takes to show that.
+local function read(record, tick)
+  local is_moving = reading.update(record, tick)
+  storage.moving[record.unit_number] = is_moving and record or nil
+end
+
+local function set_seen(record, is_seen)
+  local unit_number = record.unit_number
+  record.is_seen = is_seen
+  storage.turns[unit_number % READ_EVERY][unit_number] = is_seen and record or nil
+  if not is_seen then
+    storage.moving[unit_number] = nil
+  end
+end
+
 -- Starts reading the gauges that came onto a screen and stops with the ones that left.
 local function look(tick)
   local seen = screens.look()
@@ -89,9 +81,7 @@ local function look(tick)
   for _, turn in pairs(storage.turns) do
     for unit_number, record in pairs(turn) do
       if not seen[unit_number] then
-        turn[unit_number] = nil
-        storage.moving[unit_number] = nil
-        record.is_seen, record.is_moving = false, false
+        set_seen(record, false)
       end
     end
   end
@@ -100,10 +90,9 @@ local function look(tick)
       if record.entity.valid then
         -- Straight to the present level, before it comes into the picture.
         reading.restart(record)
-        display.set_wave(record, 0)
-        reading.update(record, tick)
-        record.is_seen = true
-        storage.turns[unit_number % READ_EVERY][unit_number] = record
+        display.set_wave(record.display, 0)
+        read(record, tick)
+        set_seen(record, true)
       else
         forget(unit_number)
       end
@@ -121,14 +110,7 @@ local function refresh(entity)
   local unit_number = entity.unit_number
   local record = storage.gauges[unit_number]
   if not record then
-    record = {
-      entity = entity,
-      unit_number = unit_number,
-      position = 0,
-      speed = 0,
-      target = 0,
-      armed = false,
-    }
+    record = { entity = entity, unit_number = unit_number, is_seen = false }
     storage.gauges[unit_number] = record
     script.register_on_object_destroyed(entity)
   end
@@ -138,8 +120,8 @@ local function refresh(entity)
   record.config = config
   record.status = nil
   reading.restart(record)
-  display.draw(record)
-  reading.update(record, game.tick)
+  record.display = display.draw(entity, config, record.display)
+  read(record, game.tick)
   return record
 end
 
@@ -168,7 +150,7 @@ local function on_tick(event)
   end
   for unit_number, record in pairs(storage.turns[tick % READ_EVERY]) do
     if record.entity.valid then
-      reading.update(record, tick)
+      read(record, tick)
     else
       forget(unit_number)
     end
@@ -176,8 +158,8 @@ local function on_tick(event)
   for unit_number, record in pairs(storage.moving) do
     if not record.entity.valid then
       forget(unit_number)
-    elseif not display.animate(record, tick) then
-      storage.moving[unit_number], record.is_moving = nil, false
+    elseif not display.animate(record.display, tick) then
+      storage.moving[unit_number] = nil
     end
   end
   if tick % READ_EVERY == 0 then
@@ -317,9 +299,7 @@ end
 
 local function on_configuration_changed()
   -- Start over: the parts to draw may be different ones now.
-  for _, record in pairs(storage.gauges or {}) do
-    display.clear(record)
-  end
+  rendering.clear(script.mod_name)
   power.clear()
   screens.reset()
   storage.gauges, storage.moving, storage.turns, storage.viewers = {}, {}, {}, {}

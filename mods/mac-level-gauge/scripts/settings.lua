@@ -9,21 +9,15 @@
 
 local signals = require("__mac-core__.scripts.signals")
 local constants = require("__mac-level-gauge__.constants")
+local colors = require("__mac-level-gauge__.scripts.colors")
 
 local settings = {}
-
----@class GaugeColor
----@field r float
----@field g float
----@field b float
 
 ---@class GaugeBand
 ---@field signal? SignalID the color signal that gives it its color
 ---@field custom? GaugeColor counts instead of the signal
 ---@field color? GaugeColor what the two come to. Looking it up is slow, and the display needs it every tick.
 ---@field from integer the percentage from which it shows
----@field tint? Color of its lights, see display.lua
----@field flash? Color of its lights while they flash
 
 ---@class GaugeConfig
 ---@field signal? SignalID the measured signal
@@ -63,22 +57,9 @@ local function whole_percentage(number)
   return math.max(0, math.min(100, math.floor((number or 0) + 0.5)))
 end
 
---- The color a signal stands for, or nil if it has none. Fluids have a color of their own.
----@param signal? SignalID
----@return GaugeColor?
-function settings.signal_color(signal)
-  if signal and signal.type == "virtual" then
-    return prototypes.mod_data[constants.colors].data[signal.name]
-  elseif signal and signal.type == "fluid" then
-    local fluid = prototypes.fluid[signal.name]
-    return fluid and fluid.base_color --[[@as GaugeColor]]
-  end
-  return nil
-end
-
 local function add_colors(config)
   for _, band in ipairs(config.bands) do
-    band.color = band.custom or settings.signal_color(band.signal)
+    band.color = band.custom or colors.of(band.signal)
   end
   return config
 end
@@ -196,28 +177,6 @@ function settings.write(entity, config)
       band.custom and { count = pack_color(band.custom) } or nil,
     })
   end
-end
-
--- The scale ----------------------------------------------------------------------------------------------------------
-
---- Where an amount sits on the scale: 0 at the bottom, 1 at the top, and beyond that if it is off the scale. Nil if there
---- is nothing to measure or the scale has no length.
----@param config GaugeConfig
----@param amount number
----@return number?
-function settings.level(config, amount)
-  if not config.signal or config.full == config.empty then
-    return nil
-  end
-  return (amount - config.empty) / (config.full - config.empty)
-end
-
---- The amount at a percentage of the scale.
----@param config GaugeConfig
----@param percentage number
----@return integer
-function settings.amount(config, percentage)
-  return math.floor(config.empty + (config.full - config.empty) * percentage / 100 + 0.5)
 end
 
 return settings

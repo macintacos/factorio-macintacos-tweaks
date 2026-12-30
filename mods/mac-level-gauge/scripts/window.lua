@@ -2,13 +2,15 @@
 --
 -- On the left a live view of the gauge, on the right its settings. Changes apply at once, as in the game's own windows.
 
+local util = require("__core__.lualib.util")
 local feedback = require("__mac-core__.scripts.feedback")
 local number_field = require("__mac-core__.scripts.number_field")
 local signals = require("__mac-core__.scripts.signals")
 local constants = require("__mac-level-gauge__.constants")
 local bands = require("__mac-level-gauge__.scripts.bands")
+local colors = require("__mac-level-gauge__.scripts.colors")
 local palette = require("__mac-level-gauge__.scripts.palette")
-local settings = require("__mac-level-gauge__.scripts.settings")
+local scale = require("__mac-level-gauge__.scripts.scale")
 local edit = require("__mac-level-gauge__.scripts.window.edit")
 local layout = require("__mac-level-gauge__.scripts.window.layout")
 local numbers = require("__mac-level-gauge__.scripts.window.numbers")
@@ -109,7 +111,7 @@ function window.show_level(player, record)
       and {
         "mac-gauge.amount-now",
         name_of(record.config.signal),
-        numbers.with_commas(amount),
+        util.format_number(amount),
       }
     or { "mac-gauge.fix-" .. (status and record.status or "ghost") }
 end
@@ -133,7 +135,7 @@ local function show_levels(content, config, chosen, typing_in)
     rows["slider" .. band].slider_value = light.from
     show_number(rows["from" .. band], light.from, typing_in)
     rows["amount" .. band].caption =
-      { "mac-gauge.amount", numbers.with_commas(settings.amount(config, light.from)) }
+      { "mac-gauge.amount", util.format_number(scale.amount(config, light.from)) }
     local insert, has_room = rows["insert" .. band], bands.gap(config, band) ~= nil
     insert.enabled = has_room
     insert.tooltip = has_room and { "mac-gauge.insert-tooltip" }
@@ -160,7 +162,7 @@ local function show_chooser(chooser, config, chosen, typing_in)
   local is_preset = false
   for index, entry in ipairs(palette.entries) do
     local preset = palette.color(entry)
-    local is_chosen = preset ~= nil and palette.same(preset, color)
+    local is_chosen = preset ~= nil and colors.same(preset, color)
     is_preset = is_preset or is_chosen
     show_swatch(
       chooser.palette["preset" .. index],
@@ -170,7 +172,7 @@ local function show_chooser(chooser, config, chosen, typing_in)
     )
   end
   for _, channel in ipairs(layout.CHANNELS) do
-    local value = math.floor((color[channel] or 0) * 255 + 0.5)
+    local value = math.floor(color[channel] * 255 + 0.5)
     chooser.rows["slider_" .. channel].slider_value = value
     show_number(chooser.rows["field_" .. channel], value, typing_in)
   end
@@ -180,13 +182,12 @@ end
 
 -- A window that grew moves up as far as it has to.
 local function keep_on_screen(player, frame, count, has_chooser)
-  local location, scale, screen =
-    frame.location, player.display_scale, player.display_resolution
+  local location, screen = frame.location, player.display_resolution
   local height = SPARE_HEIGHT
     + frame.body.tags.extra_height
     + count * ROW_HEIGHT
     + (has_chooser and CHOOSER_HEIGHT or 0)
-  local lowest = math.max(0, math.floor(screen.height - height * scale))
+  local lowest = math.max(0, math.floor(screen.height - height * player.display_scale))
   if location and location.y > lowest then
     frame.location = { x = location.x, y = lowest }
   end
@@ -210,7 +211,7 @@ function window.refresh(player, config, record, typing_in)
       content.reading.ends[name], content.reading.ends[name .. "_result"]
     show_number(field, config[name], typing_in)
     result.caption = tonumber(field.text) == config[name] and ""
-      or { "mac-gauge.in-effect", numbers.with_commas(config[name]) }
+      or { "mac-gauge.in-effect", util.format_number(config[name]) }
   end
   if content.levels.tags.count ~= count then
     layout.build_rows(content.levels, count)

@@ -2,8 +2,8 @@
 
 local signals = require("__mac-core__.scripts.signals")
 local bands = require("__mac-level-gauge__.scripts.bands")
+local colors = require("__mac-level-gauge__.scripts.colors")
 local palette = require("__mac-level-gauge__.scripts.palette")
-local settings = require("__mac-level-gauge__.scripts.settings")
 
 local edit = {}
 
@@ -113,7 +113,7 @@ local NUMBERS = {
       return
     end
     local color = light.color or { r = 0, g = 0, b = 0 }
-    light.custom = { r = color.r or 0, g = color.g or 0, b = color.b or 0 }
+    light.custom = { r = color.r, g = color.g, b = color.b }
     light.custom[request.channel] = math.max(0, math.min(255, request.number)) / 255
   end,
 }
@@ -129,7 +129,7 @@ local SIGNALS = {
   end,
   color = function(config, signal, chosen)
     local light = config.bands[chosen or 0]
-    if signal and not settings.signal_color(signal) then
+    if signal and not colors.of(signal) then
       return "no-color"
     elseif signal and light then
       light.signal, light.custom = signal, nil

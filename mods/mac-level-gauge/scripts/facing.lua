@@ -2,12 +2,14 @@
 
 local facing = {}
 
---- True for a gauge that lies on its side.
+---@alias GaugeFacing "north"|"east" upright, or lying on its side
+
 ---@param entity LuaEntity
----@return boolean
-function facing.is_lying(entity)
-  return entity.direction == defines.direction.east
+---@return GaugeFacing
+function facing.of(entity)
+  local is_lying = entity.direction == defines.direction.east
     or entity.direction == defines.direction.west
+  return is_lying and "east" or "north"
 end
 
 return facing

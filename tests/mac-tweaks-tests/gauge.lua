@@ -2,7 +2,7 @@
 
 local bands = require("__mac-level-gauge__.scripts.bands")
 local handlers = require("__mac-level-gauge__.scripts.gauge").events
-local palette = require("__mac-level-gauge__.scripts.palette")
+local colors = require("__mac-level-gauge__.scripts.colors")
 local settings = require("__mac-level-gauge__.scripts.settings")
 
 local GAUGE = "mac-level-gauge"
@@ -115,7 +115,7 @@ return function(env)
   end
 
   local function shown(entity)
-    local result = { lights = 0, tags = 0, objects = 0, tag_levels = {} }
+    local result = { lights = 0, tags = 0, objects = 0, white_rows = 0, tag_levels = {} }
     -- Sprites with a number at the end are drawn that many steps further up.
     local function level_of(object, name)
       local offset, copy = object.target.offset, tonumber(name:match("%-(%d+)$")) or 0
@@ -138,7 +138,10 @@ return function(env)
             -- The rows start one after the other, from the bottom or from the top.
             result.arrow_offsets = result.arrow_offsets or {}
             table.insert(result.arrow_offsets, object.animation_offset)
-            local c = object.color
+            local c = object.color --[[@as GaugeColor]]
+            if math.min(c.r, c.g, c.b) > 0.69 then
+              result.white_rows = result.white_rows + 1
+            end
             result.color = c.r > 0.5 and c.g > 0.5 and "yellow"
               or c.r > c.g and c.r > c.b and "red"
               or c.g > c.b and "green"
@@ -278,7 +281,16 @@ return function(env)
     check(shown(changing).slider < 0.95, "the slider takes its time")
     equal(shown(changing).lamp, "lamp", "the lamp changes at once")
   end)
+  -- Rows that come on sparkle for a moment, but never this many at once.
+  local most_white = 0
+  for tick = SETTLED + 1, 2 * SETTLED - 1, 2 do
+    at(tick, function()
+      most_white = math.max(most_white, shown(changing).white_rows)
+    end)
+  end
   at(2 * SETTLED, function()
+    check(most_white >= 5, "a flash runs up when it is full, over " .. most_white)
+    equal(shown(changing).white_rows, 0, "the flash is over")
     equal(shown(changing).lights, 100, "lights after rising")
     equal(shown(changing).color, "green", "color after rising")
     check(math.abs(shown(changing).slider - 1) < 0.005, "slider after rising")
@@ -876,7 +888,7 @@ return function(env)
     for index, band in ipairs(config.bands) do
       for other = index + 1, 10 do
         check(
-          not palette.same(
+          not colors.same(
             band.color --[[@as GaugeColor]],
             config.bands[other].color --[[@as GaugeColor]]
           ),

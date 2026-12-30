@@ -3,7 +3,7 @@
 local bands = require("__mac-level-gauge__.scripts.bands")
 local display = require("__mac-level-gauge__.scripts.display")
 local power = require("__mac-level-gauge__.scripts.power")
-local settings = require("__mac-level-gauge__.scripts.settings")
+local scale = require("__mac-level-gauge__.scripts.scale")
 
 local reading = {}
 
@@ -71,8 +71,7 @@ local function show_no_power(record)
   record.amount, record.level, record.status = nil, nil, "power"
   record.entity.custom_status =
     { diode = DIODE.red, label = { "entity-status.no-power" } }
-  display.switch_off(record)
-  record.is_moving, storage.moving[record.unit_number] = false, nil
+  display.switch_off(record.display)
 end
 
 -- Lets the arrows run while the level rises or falls.
@@ -88,7 +87,7 @@ local function follow_trend(record)
   local wave = change > TREND_CHANGE and 1 or change < -TREND_CHANGE and -1 or 0
   -- The arrows stay for one more round, or they would come and go all the time where things arrive in bursts.
   if wave ~= 0 or record.is_calm or level == 0 or level == 1 then
-    display.set_wave(record, wave)
+    display.set_wave(record.display, wave)
   end
   record.is_calm = wave == 0
   record.trend_level = level
@@ -104,6 +103,7 @@ end
 --- Reads the wires of a gauge and shows what changed.
 ---@param record GaugeRecord
 ---@param tick uint32
+---@return boolean is_moving display.animate has to be called every tick to show it
 function reading.update(record, tick)
   local control = record.control
   -- The settings must never get onto the wires, whoever switched the combinator on.
@@ -114,20 +114,20 @@ function reading.update(record, tick)
     if record.is_powered or not record.is_shown then
       show_no_power(record)
     end
-    return
+    return false
   elseif not record.is_powered then
     record.is_powered, record.is_shown = true, false
   end
 
   local amount = read_amount(record)
   if record.amount ~= amount or not record.is_shown then
-    local level = amount and settings.level(record.config, amount) or nil
+    local level = amount and scale.level(record.config, amount) or nil
     record.amount, record.level, record.is_shown = amount, level, true
     show_status(record, amount, level)
-    record.is_moving = display.set_level(record, level, tick, record.is_seen)
-    storage.moving[record.unit_number] = record.is_moving and record or nil
+    display.set_level(record.display, level, tick, record.is_seen)
   end
   follow_trend(record)
+  return record.display.is_moving
 end
 
 return reading

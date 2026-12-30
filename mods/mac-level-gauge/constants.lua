@@ -9,15 +9,15 @@ return {
   -- Length of the animations.
   frames = 32,
   -- Parts in the upper half of a standing gauge use copies of their sprite, each drawn this much further up than the
-  -- last. display.lua explains why.
+  -- last. scripts/parts.lua explains why.
   copy_shift = 0.32,
   -- Lamp colors of signals, collected from all lamps in data-final-fixes.
   colors = "mac-level-gauge-colors",
   steam = "mac-level-gauge-steam",
-  -- What draws the power, see power.lua.
+  -- The invisible lamps that draw the power, because combinators can't. One for each way a gauge can stand.
   power = {
-    upright = "mac-level-gauge-power-upright",
-    lying = "mac-level-gauge-power-lying",
+    north = "mac-level-gauge-power-upright",
+    east = "mac-level-gauge-power-lying",
   },
   power_kilowatts = 5,
   max_levels = 10,

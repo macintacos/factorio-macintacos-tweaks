@@ -1,4 +1,4 @@
--- Everything that moves on a gauge: the lights of the display, the slider, the threshold tags and the warning lamp.
+-- Everything that moves on a gauge: the lights of the display, the slider and the warning lamp.
 --
 -- The glow itself is a looping animation the game plays on its own. The script only steps in while something changes, only
 -- for gauges on somebody's screen, and only touches the parts that look different afterwards.
@@ -7,14 +7,11 @@ local color = require("__mac-core__.color")
 local constants = require("__mac-level-gauge__.constants")
 local bands = require("__mac-level-gauge__.scripts.bands")
 local facing = require("__mac-level-gauge__.scripts.facing")
+local parts = require("__mac-level-gauge__.scripts.parts")
 
 local display = {}
 
 local ROWS, LIGHTS = constants.rows, constants.lights_per_row
-local PITCH = constants.scale_length / ROWS
-local PREFIX = constants.entity .. "-"
--- The same layer as the body, so that a player who walks in front of the gauge is in front of all of it.
-local LAYER = "object"
 
 -- The slider hangs on a spring: it overshoots a little and settles. It goes straight to a level that is this close.
 local PULL, DRAG = 0.006, 0.066
@@ -34,190 +31,112 @@ local PUFFS, PUFF_EVERY = 5, 4
 local FRAMES_PER_ROW, ARROW_SPEED = 4, 0.5
 local TWINKLE_SPEED, TWINKLE_OFFSET = 0.22, 11
 
+---@class GaugeTint
+---@field normal Color of the lights
+---@field flash Color of the lights while they flash
+
+--- A row of lights. What it looks like at the moment is kept, so that nothing is written twice.
+---@class GaugeRow
+---@field object LuaRenderObject
+---@field band? integer the level whose color it should have, nil while it is off
+---@field lit integer how many of its lights are on
+---@field name? string
+---@field wave? integer
+---@field tint? Color
+
+---@class GaugeDisplay
+---@field entity LuaEntity
+---@field config GaugeConfig
+---@field facing GaugeFacing
+---@field parts GaugeParts
+---@field tints table<integer, GaugeTint> by level
+---@field is_moving boolean display.animate has to be called every tick
+---@field position number of the slider, from 0 to 1
+---@field speed number
+---@field target number
+---@field drawn_at number the position at which the slider is drawn
+---@field slider_name? string
+---@field band? integer the level whose color shows
+---@field lights integer how many are on
+---@field rows GaugeRow[]
+---@field sparkles table<integer, uint32> when the rows stop that came on just now
+---@field wave integer which way the arrows run, see display.set_wave
+---@field climb? uint32 when a new color started to climb
+---@field climbed integer how many rows have it
+---@field is_armed boolean the next time it fills up is celebrated
+---@field flash? uint32 when the flash started
+---@field flash_low integer the rows that flash
+---@field flash_high integer
+
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs
 
-local function offset(record, along, across)
-  if record.facing == "north" then
-    return { across or 0, -along }
-  end
-  return { along, across or 0 }
-end
-
--- Name and offset of a part that sits `along` tiles from the middle of the gauge towards its full end.
---
--- Within a layer the game draws from north to south, so whatever stands north of the middle of the gauge would vanish
--- behind the body. Those parts stand just south of the middle instead, and use a copy of the sprite that is drawn further
--- up. See graphics.lua for the copies.
-local function place(record, part, along)
-  local name, at = PREFIX .. record.facing .. "-" .. part, offset(record, along)
-  local copy = at[2] < 0 and math.ceil(-at[2] / constants.copy_shift) or 0
-  if copy > 0 then
-    name = name .. "-" .. copy
-  end
-  return name, { at[1], at[2] + copy * constants.copy_shift + 0.01 }
-end
-
--- Names of the animations of every row, worked out once: ROW_NAMES[facing][arrows][row][lights]
-local ROW_NAMES = {}
-for _, side in pairs({ "north", "east" }) do
-  ROW_NAMES[side] = {}
-  for arrows, part in pairs({ [false] = "glow", [true] = "arrow" }) do
-    local rows = {}
-    for index = 1, ROWS do
-      rows[index] = {}
-      for lit = 1, LIGHTS do
-        rows[index][lit] =
-          place({ facing = side }, part .. lit, (index - constants.drawn_row) * PITCH)
-      end
-    end
-    ROW_NAMES[side][arrows] = rows
-  end
-end
-
--- The same for the slider: SLIDER_NAMES[facing][copy]
-local SLIDER_NAMES =
-  { north = { [0] = PREFIX .. "north-slider" }, east = { [0] = PREFIX .. "east-slider" } }
-for copy = 1, math.ceil(constants.scale_length / 2 / constants.copy_shift) do
-  SLIDER_NAMES.north[copy] = PREFIX .. "north-slider-" .. copy
-end
-
+---@generic T: number
+---@param value T
+---@param low T
+---@param high T
+---@return T
 local function clamp(value, low, high)
   return max(low, min(high, value))
 end
 
--- Drawing ------------------------------------------------------------------------------------------------------------
-
-local function icon_sprite(signal)
-  local kind = signal and (signal.type or "item")
-  if not kind then
-    return nil
-  end
-  local path = (kind == "virtual" and "virtual-signal" or kind) .. "/" .. signal.name
-  return helpers.is_valid_sprite_path(path) and path or nil
-end
-
--- The tints for the lights of a threshold, normally and while they flash. A little of every channel, or pure red and blue
--- would look dull next to yellow. Black stays black.
-local function tints(of)
+-- A little of every channel, or pure red and blue would look dull next to yellow. Black stays black.
+---@return GaugeTint
+local function tint_of(of)
   local r, g, b = color.channels(of)
   local least = 0.05 * max(r, g, b)
-  return { r = max(r, least), g = max(g, least), b = max(b, least), a = 1 }, {
-    r = min(1, (r + 1.4) / 2),
-    g = min(1, (g + 1.4) / 2),
-    b = min(1, (b + 1.4) / 2),
-    a = 1,
+  return {
+    normal = { r = max(r, least), g = max(g, least), b = max(b, least), a = 1 },
+    flash = {
+      r = min(1, (r + 1.4) / 2),
+      g = min(1, (g + 1.4) / 2),
+      b = min(1, (b + 1.4) / 2),
+      a = 1,
+    },
   }
 end
 
---- Removes everything that is drawn on a gauge.
----@param record GaugeRecord
-function display.clear(record)
-  for _, object in pairs(record.objects or {}) do
-    if object.valid then
-      object.destroy()
-    end
+--- Draws a gauge from scratch. Needed when it is built, turned or set up differently.
+---@param entity LuaEntity
+---@param config GaugeConfig
+---@param old? GaugeDisplay goes on with the slider where it was
+---@return GaugeDisplay
+function display.draw(entity, config, old)
+  if old then
+    parts.clear(old.parts)
   end
-  record.objects, record.rows, record.slider, record.lamp, record.light =
-    {}, {}, nil, nil, nil
+  local position = old and old.position or 0
+  local drawn = parts.draw(entity, config, position)
+
+  local rows, tints = {}, {}
+  for index, object in ipairs(drawn.rows) do
+    rows[index] = { object = object, lit = 0 }
+  end
+  for index, band in ipairs(config.bands) do
+    tints[index] = band.color and tint_of(band.color)
+  end
+  return {
+    entity = entity,
+    config = config,
+    facing = facing.of(entity),
+    parts = drawn,
+    tints = tints,
+    is_moving = old ~= nil and old.is_moving,
+    position = position,
+    speed = old and old.speed or 0,
+    target = old and old.target or 0,
+    drawn_at = position,
+    lights = 0,
+    rows = rows,
+    sparkles = {},
+    wave = 0,
+    climbed = 0,
+    is_armed = old ~= nil and old.is_armed,
+    flash_low = 0,
+    flash_high = 0,
+  }
 end
 
-local function add(record, object)
-  record.objects[#record.objects + 1] = object
-  return object
-end
-
---- Draws all parts from scratch, at the position the gauge had. Needed when it is built, turned or set up differently.
----@param record GaugeRecord
-function display.draw(record)
-  display.clear(record)
-  local entity, config = record.entity, record.config
-  local surface = entity.surface
-  local sideways = facing.is_lying(entity)
-  record.facing = sideways and "east" or "north"
-  local function draw(method, part, along, options)
-    local name, at = place(record, part, along)
-    options[method == "draw_animation" and "animation" or "sprite"] = name
-    options.surface, options.render_layer, options.target =
-      surface, LAYER, { entity = entity, offset = at }
-    return add(record, rendering[method](options)), name
-  end
-
-  for index = 1, ROWS do
-    -- What the row looks like at the moment, so that nothing is written twice.
-    record.rows[index] = {
-      lit = 0,
-      name = ROW_NAMES[record.facing][false][index][1],
-      wave = 0,
-      object = draw("draw_animation", "glow1", (index - constants.drawn_row) * PITCH, {
-        light_mode = "glow",
-        visible = false,
-        animation_speed = TWINKLE_SPEED,
-        animation_offset = index * TWINKLE_OFFSET,
-      }),
-    }
-  end
-  for _, band in pairs(config.bands) do
-    if band.color then
-      band.tint, band.flash = tints(band.color)
-      if config.signal then
-        draw(
-          "draw_sprite",
-          "tag",
-          (band.from / 100 - 0.5) * constants.scale_length,
-          { tint = band.color }
-        )
-      end
-    end
-  end
-  record.slider, record.slider_name =
-    draw("draw_sprite", "slider", (record.position - 0.5) * constants.scale_length, {})
-  record.slider_at = record.position
-  record.lamp = draw(
-    "draw_animation",
-    "lamp",
-    0,
-    { light_mode = "glow", visible = false, animation_speed = TWINKLE_SPEED }
-  )
-  record.light = add(
-    record,
-    rendering.draw_light({
-      sprite = "utility/light_medium",
-      surface = surface,
-      scale = 0.35,
-      intensity = 0.45,
-      minimum_darkness = 0.2,
-      visible = false,
-      target = { entity = entity, offset = offset(record, 1.55, sideways and -0.2 or 0) },
-    })
-  )
-  local icon = icon_sprite(config.signal)
-  if icon then
-    add(
-      record,
-      rendering.draw_sprite({
-        sprite = icon,
-        surface = surface,
-        render_layer = "entity-info-icon",
-        only_in_alt_mode = true,
-        x_scale = 0.34,
-        y_scale = 0.34,
-        target = {
-          entity = entity,
-          offset = offset(
-            record,
-            sideways and -1.5 or -1.42,
-            sideways and -0.09 or -0.02
-          ),
-        },
-      })
-    )
-  end
-  record.lights, record.row_bands, record.sparkles = 0, {}, {}
-  record.lamp_band, record.climb, record.flash = nil, nil, nil
-  record.wave = 0
-end
-
--- State --------------------------------------------------------------------------------------------------------------
+-- Lights and lamp ----------------------------------------------------------------------------------------------------
 
 local function lowest_band(config)
   local lowest, count = nil, 0
@@ -232,15 +151,15 @@ local function lowest_band(config)
   return count > 1 and lowest or nil
 end
 
-local function show_lamp(record, band)
-  local lit = band and record.config.bands[band].color or nil
-  record.lamp.visible = lit ~= nil
-  record.light.visible = lit ~= nil
-  if lit then
-    record.lamp.animation =
-      place(record, band == lowest_band(record.config) and "alarm" or "lamp", 0)
-    record.lamp.color = lit
-    record.light.color = lit
+---@param shown GaugeDisplay
+local function show_lamp(shown)
+  local lamp, light, band = shown.parts.lamp, shown.parts.light, shown.band
+  lamp.visible, light.visible = band ~= nil, band ~= nil
+  if band then
+    local part = band == lowest_band(shown.config) and "alarm" or "lamp"
+    lamp.animation = parts.place(shown.facing, part, 0)
+    lamp.color = shown.config.bands[band].color
+    light.color = shown.config.bands[band].color
   end
 end
 
@@ -250,15 +169,17 @@ local function lights_at(position)
 end
 
 -- Makes a row look the way it should by now.
-local function show_row(record, index)
-  local row, band = record.rows[index], record.row_bands[index]
-  local flashing = record.flash
-    and index >= record.flash_low
-    and index <= record.flash_high
+---@param shown GaugeDisplay
+---@param index integer
+local function show_row(shown, index)
+  local row = shown.rows[index]
+  local object, band = row.object, row.band
+  local is_flashing = shown.flash ~= nil
+    and index >= shown.flash_low
+    and index <= shown.flash_high
   local lit = not band and 0
-    or flashing and LIGHTS
-    or clamp(record.lights - (index - 1) * LIGHTS, 0, LIGHTS)
-  local object = row.object
+    or is_flashing and LIGHTS
+    or clamp(shown.lights - (index - 1) * LIGHTS, 0, LIGHTS)
   if lit == 0 then
     if row.lit ~= 0 then
       row.lit = 0
@@ -267,8 +188,8 @@ local function show_row(record, index)
     return
   end
 
-  local wave = record.wave
-  local name = ROW_NAMES[record.facing][wave ~= 0][index][lit]
+  local wave = shown.wave
+  local name = parts.row_name(shown.facing, wave ~= 0, index, lit)
   if row.name ~= name then
     row.name = name
     object.animation = name
@@ -279,11 +200,11 @@ local function show_row(record, index)
     object.animation_offset = wave == 0 and index * TWINKLE_OFFSET
       or -wave * index * FRAMES_PER_ROW
   end
-  local white = flashing or record.sparkles[index] ~= nil
-  if row.band ~= band or row.white ~= white then
-    row.band, row.white = band, white
-    local colors = record.config.bands[band]
-    object.color = white and colors.flash or colors.tint
+  local tints = shown.tints[band]
+  local tint = (is_flashing or shown.sparkles[index]) and tints.flash or tints.normal
+  if row.tint ~= tint then
+    row.tint = tint
+    object.color = tint
   end
   if row.lit == 0 then
     object.visible = true
@@ -291,219 +212,243 @@ local function show_row(record, index)
   row.lit = lit
 end
 
-local function show_rows(record, from, to)
+local function show_rows(shown, from, to)
   for index = max(1, from), min(ROWS, to) do
-    show_row(record, index)
+    show_row(shown, index)
   end
 end
 
--- Switches lights on or off, up to this position of the slider. With a tick, rows that come on sparkle.
-local function show_lights(record, position, tick)
-  local old, new = record.lights, record.band and lights_at(position) or 0
+-- Switches lights on or off, up to where the slider is. With a tick, rows that come on sparkle.
+---@param shown GaugeDisplay
+---@param tick? uint32
+local function show_lights(shown, tick)
+  local old, new = shown.lights, shown.band and lights_at(shown.position) or 0
   if new == old then
     return
   end
-  record.lights = new
+  shown.lights = new
   local from, to =
     floor(min(old, new) / LIGHTS) + 1, floor((max(old, new) - 1) / LIGHTS) + 1
   if tick and new > old then
     for index = floor((old + LIGHTS - 1) / LIGHTS) + 1, to do
-      record.sparkles[index] = tick + SPARKLE
+      shown.sparkles[index] = tick + SPARKLE
     end
   end
-  show_rows(record, from, to)
+  show_rows(shown, from, to)
 end
 
-local function move_slider(record, position)
-  -- What place() does, but this runs every tick while the slider moves.
-  local along, side, copy, at =
-    (position - 0.5) * constants.scale_length, record.facing, 0, nil
-  if side == "north" then
-    copy = along > 0 and math.ceil(along / constants.copy_shift) or 0
-    at = { 0, copy * constants.copy_shift - along + 0.01 }
+--- Lets arrows run through the lights.
+---@param shown GaugeDisplay
+---@param wave integer 1: upwards, -1: downwards, 0: none
+function display.set_wave(shown, wave)
+  if shown.wave ~= wave then
+    shown.wave = wave
+    show_rows(shown, 1, floor((shown.lights - 1) / LIGHTS) + 1)
+  end
+end
+
+-- Levels -------------------------------------------------------------------------------------------------------------
+
+---@param shown GaugeDisplay
+local function show_slider(shown)
+  local slider = shown.parts.slider
+  local name, at = parts.place(shown.facing, "slider", parts.along(shown.position))
+  if shown.slider_name ~= name then
+    shown.slider_name = name
+    slider.sprite = name
+  end
+  slider.target = { entity = shown.entity, offset = at }
+  shown.drawn_at = shown.position
+end
+
+-- Shows the present level at once, without any show.
+---@param shown GaugeDisplay
+local function jump(shown)
+  shown.position, shown.speed, shown.is_moving = shown.target, 0, false
+  shown.climb, shown.flash, shown.sparkles = nil, nil, {}
+  if shown.target >= 1 then
+    shown.is_armed = false
+  end
+  if shown.drawn_at ~= shown.position then
+    show_slider(shown)
+  end
+  shown.lights = shown.band and lights_at(shown.position) or 0
+  for index, row in ipairs(shown.rows) do
+    row.band = shown.band
+    show_row(shown, index)
+  end
+end
+
+--- Sends a gauge to a level.
+---@param shown GaugeDisplay
+---@param level? number nil switches it off
+---@param tick uint32
+---@param with_show boolean without it, the gauge is at the level at once
+function display.set_level(shown, level, tick, with_show)
+  local target = level and clamp(level, 0, 1) or 0
+  local band = level and bands.at(shown.config, level) or nil
+  local has_new_color = band ~= shown.band
+  if has_new_color then
+    shown.band = band
+    show_lamp(shown)
+  end
+  -- Filling up is only celebrated again after the level has been well below full.
+  if target < 0.9 then
+    shown.is_armed = true
+  end
+  shown.target = target
+  if not with_show then
+    jump(shown)
+    return
+  end
+
+  if has_new_color then
+    shown.climb, shown.climbed = tick, 0
+  end
+  shown.is_moving = shown.is_moving
+    or has_new_color
+    or abs(target - shown.position) > CLOSE
+    or (shown.is_armed and target >= 1)
+  if shown.is_moving then
+    return
+  end
+
+  -- Such a small step doesn't need the spring.
+  shown.position, shown.speed = target, 0
+  if abs(target - shown.drawn_at) > SLIDER_STEP or target == 0 or target == 1 then
+    show_slider(shown)
+  end
+  show_lights(shown)
+end
+
+--- Without power everything goes dark, and the slider stays where it is.
+---@param shown GaugeDisplay
+function display.switch_off(shown)
+  shown.band = nil
+  show_lamp(shown)
+  shown.climb, shown.flash, shown.sparkles, shown.lights = nil, nil, {}, 0
+  shown.target, shown.speed, shown.is_moving = shown.position, 0, false
+  for index, row in ipairs(shown.rows) do
+    row.band = nil
+    show_row(shown, index)
+  end
+end
+
+-- Movement -----------------------------------------------------------------------------------------------------------
+-- Each of these does one tick of one movement, and returns whether there is more of it to come.
+
+---@param shown GaugeDisplay
+---@return boolean
+local function swing(shown)
+  local position, speed, target = shown.position, shown.speed, shown.target
+  if position == target and speed == 0 then
+    return false
+  end
+
+  local is_moving = abs(target - position) > AT_REST or abs(speed) > AT_REST_SPEED
+  if is_moving then
+    speed = speed + (target - position) * PULL - speed * DRAG
+    position = position + speed
+    if position < 0 or position > 1 then
+      position, speed = clamp(position, 0, 1), -speed * 0.35
+    end
   else
-    at = { along, 0.01 }
+    position, speed = target, 0
   end
-  local name = SLIDER_NAMES[side][copy]
-  if record.slider_name ~= name then
-    record.slider_name = name
-    record.slider.sprite = name
+  shown.position, shown.speed = position, speed
+  if abs(position - shown.drawn_at) > SLIDER_STEP or not is_moving then
+    show_slider(shown)
   end
-  record.slider.target = { entity = record.entity, offset = at }
-  record.slider_at = position
+  return is_moving
 end
 
---- Which way the arrows run.
----@param record GaugeRecord
----@param wave integer 1: rising, -1: falling, 0: steady
-function display.set_wave(record, wave)
-  if record.wave ~= wave then
-    record.wave = wave
-    show_rows(record, 1, floor((record.lights - 1) / LIGHTS) + 1)
+---@param shown GaugeDisplay
+---@param tick uint32
+---@return boolean
+local function climb(shown, tick)
+  if not shown.climb then
+    return false
   end
+  local climbed = min(ROWS, floor((tick - shown.climb) / TICKS_PER_ROW) + 1)
+  for index = shown.climbed + 1, climbed do
+    shown.rows[index].band = shown.band
+    show_row(shown, index)
+  end
+  shown.climbed = climbed
+  if climbed == ROWS then
+    shown.climb = nil
+  end
+  return true
 end
 
-local function steam(record)
-  local entity = record.entity
-  local position = entity.position
-  local valve = offset(
-    record,
-    record.facing == "north" and 1.93 or -1.40,
-    record.facing == "north" and 0.33 or 0.2
-  )
-  entity.surface.create_trivial_smoke({
+---@param shown GaugeDisplay
+local function let_off_steam(shown)
+  local position = shown.entity.position
+  local valve = shown.facing == "north" and parts.offset("north", 1.93, 0.33)
+    or parts.offset("east", -1.40, 0.2)
+  shown.entity.surface.create_trivial_smoke({
     name = constants.steam,
     position = { position.x + valve[1], position.y + valve[2] },
   })
 end
 
--- Shows the present level at once, without any show.
-local function jump(record)
-  record.position, record.speed, record.climb, record.flash = record.target, 0, nil, nil
-  record.sparkles = {}
-  if record.target >= 1 then
-    record.armed = false
-  end
-  if record.slider_at ~= record.position then
-    move_slider(record, record.position)
-  end
-  record.lights = record.band and lights_at(record.position) or 0
-  for index = 1, ROWS do
-    record.row_bands[index] = record.band
-    show_row(record, index)
-  end
-end
-
---- Sends a gauge to a level.
----@param record GaugeRecord
----@param level? number nil switches it off
+-- The flash is a window of a few rows that moves up. Only the rows at its two ends change.
+---@param shown GaugeDisplay
 ---@param tick uint32
----@param with_show boolean without it, the gauge is at the level at once
----@return boolean is_moving true if display.animate has to be called from now on
-function display.set_level(record, level, tick, with_show)
-  local target = level and clamp(level, 0, 1) or 0
-  local band = level and bands.at(record.config, level) or nil
-  local new_band = band ~= record.band or record.lamp_band == nil
-  if new_band then
-    record.band, record.lamp_band = band, band or 0
-    show_lamp(record, band)
+---@return boolean
+local function flash(shown, tick)
+  if shown.is_armed and shown.target >= 1 and shown.position > 0.97 then
+    shown.is_armed, shown.flash, shown.flash_low, shown.flash_high = false, tick, 1, 0
   end
-  -- Filling up is only celebrated again after the level has been well below full.
-  if target < 0.9 then
-    record.armed = true
-  end
-  record.target = target
-  if not with_show then
-    jump(record)
+  if not shown.flash then
     return false
   end
-  if new_band then
-    record.climb, record.climbed = tick, 0
-  end
-  if
-    record.is_moving
-    or new_band
-    or abs(target - record.position) > CLOSE
-    or (record.armed and target >= 1)
-  then
-    return true
-  end
-  -- Such a small step doesn't need the spring.
-  record.position, record.speed = target, 0
-  if abs(target - record.slider_at) > SLIDER_STEP or target == 0 or target == 1 then
-    move_slider(record, target)
-  end
-  show_lights(record, target)
-  return false
-end
 
---- Without power everything goes dark, and the slider stays where it is.
----@param record GaugeRecord
-function display.switch_off(record)
-  record.band, record.lamp_band = nil, nil
-  show_lamp(record, nil)
-  record.climb, record.flash, record.sparkles, record.lights = nil, nil, {}, 0
-  record.target, record.speed = record.position, 0
-  for index = 1, ROWS do
-    record.row_bands[index] = nil
-    show_row(record, index)
-  end
-end
-
--- The flash is a window of a few rows that moves up. Only the rows at its two ends change.
-local function move_flash(record, tick)
-  local since = tick - record.flash
-  local old_low, old_high = record.flash_low, record.flash_high
-  record.flash_high = min(ROWS, floor(since / TICKS_PER_ROW) + 1)
-  record.flash_low = max(1, floor((since - FLASH_LENGTH) / TICKS_PER_ROW) + 2)
-  show_rows(record, old_high + 1, record.flash_high)
-  show_rows(record, old_low, record.flash_low - 1)
+  local since = tick - shown.flash
+  local old_low, old_high = shown.flash_low, shown.flash_high
+  shown.flash_high = min(ROWS, floor(since / TICKS_PER_ROW) + 1)
+  shown.flash_low = max(1, floor((since - FLASH_LENGTH) / TICKS_PER_ROW) + 2)
+  show_rows(shown, old_high + 1, shown.flash_high)
+  show_rows(shown, old_low, shown.flash_low - 1)
 
   local after = since - ROWS * TICKS_PER_ROW
   if after >= 0 and after % PUFF_EVERY == 0 then
-    steam(record)
+    let_off_steam(shown)
   end
   if after > PUFFS * PUFF_EVERY then
-    record.flash = nil
+    shown.flash = nil
   end
+  return true
+end
+
+---@param shown GaugeDisplay
+---@param tick uint32
+---@return boolean
+local function sparkle(shown, tick)
+  local is_moving = false
+  for index, over in pairs(shown.sparkles) do
+    if tick >= over then
+      shown.sparkles[index] = nil
+      show_row(shown, index)
+    else
+      is_moving = true
+    end
+  end
+  return is_moving
 end
 
 --- One tick of movement.
----@param record GaugeRecord
+---@param shown GaugeDisplay
 ---@param tick uint32
 ---@return boolean is_moving false once everything has settled
-function display.animate(record, tick)
-  local moving = false
-
-  local position, speed, target = record.position, record.speed, record.target
-  if position ~= target or speed ~= 0 then
-    if abs(target - position) > AT_REST or abs(speed) > AT_REST_SPEED then
-      speed = speed + (target - position) * PULL - speed * DRAG
-      position = position + speed
-      if position < 0 or position > 1 then
-        position, speed = clamp(position, 0, 1), -speed * 0.35
-      end
-      moving = true
-    else
-      position, speed = target, 0
-    end
-    record.position, record.speed = position, speed
-    if abs(position - record.slider_at) > SLIDER_STEP or not moving then
-      move_slider(record, position)
-    end
-  end
-  show_lights(record, position, tick)
-
-  if record.climb then
-    local climbed = min(ROWS, floor((tick - record.climb) / TICKS_PER_ROW) + 1)
-    for index = record.climbed + 1, climbed do
-      record.row_bands[index] = record.band
-      show_row(record, index)
-    end
-    record.climbed = climbed
-    if climbed == ROWS then
-      record.climb = nil
-    end
-    moving = true
-  end
-
-  if record.armed and target >= 1 and position > 0.97 then
-    record.armed, record.flash, record.flash_low, record.flash_high = false, tick, 1, 0
-  end
-  if record.flash then
-    move_flash(record, tick)
-    moving = true
-  end
-
-  for index, over in pairs(record.sparkles) do
-    if tick >= over then
-      record.sparkles[index] = nil
-      show_row(record, index)
-    else
-      moving = true
-    end
-  end
-  return moving
+function display.animate(shown, tick)
+  local is_swinging = swing(shown)
+  show_lights(shown, tick)
+  local is_climbing = climb(shown, tick)
+  local is_flashing = flash(shown, tick)
+  local is_sparkling = sparkle(shown, tick)
+  shown.is_moving = is_swinging or is_climbing or is_flashing or is_sparkling
+  return shown.is_moving
 end
 
 return display

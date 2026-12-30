@@ -1,52 +1,40 @@
 -- Colors to pick from in the window, and the one that suits a new level.
 
-local settings = require("__mac-level-gauge__.scripts.settings")
+local colors = require("__mac-level-gauge__.scripts.colors")
 
 local palette = {}
 
---- The game's color signals where there is one, so that blueprints stay easy to read. Hues are in degrees.
+--- The game's color signals where there is one, so that blueprints stay easy to read.
 ---@type PaletteEntry[]
 palette.entries = {
-  { name = "red", hue = 0, signal = { type = "virtual", name = "signal-red" } },
-  { name = "orange", hue = 30, custom = { r = 1, g = 128 / 255, b = 0 } },
-  { name = "yellow", hue = 60, signal = { type = "virtual", name = "signal-yellow" } },
-  { name = "lime", hue = 90, custom = { r = 128 / 255, g = 1, b = 0 } },
-  { name = "green", hue = 120, signal = { type = "virtual", name = "signal-green" } },
-  { name = "cyan", hue = 180, signal = { type = "virtual", name = "signal-cyan" } },
-  { name = "blue", hue = 240, signal = { type = "virtual", name = "signal-blue" } },
-  { name = "purple", hue = 270, custom = { r = 128 / 255, g = 0, b = 1 } },
-  { name = "pink", hue = 300, signal = { type = "virtual", name = "signal-pink" } },
+  { name = "red", signal = { type = "virtual", name = "signal-red" } },
+  { name = "orange", custom = { r = 1, g = 128 / 255, b = 0 } },
+  { name = "yellow", signal = { type = "virtual", name = "signal-yellow" } },
+  { name = "lime", custom = { r = 128 / 255, g = 1, b = 0 } },
+  { name = "green", signal = { type = "virtual", name = "signal-green" } },
+  { name = "cyan", signal = { type = "virtual", name = "signal-cyan" } },
+  { name = "blue", signal = { type = "virtual", name = "signal-blue" } },
+  { name = "purple", custom = { r = 128 / 255, g = 0, b = 1 } },
+  { name = "pink", signal = { type = "virtual", name = "signal-pink" } },
   { name = "white", signal = { type = "virtual", name = "signal-white" } },
 }
 
 ---@class PaletteEntry
 ---@field name string
----@field hue? number nil for white
 ---@field signal? SignalID
 ---@field custom? GaugeColor
 
 ---@param entry PaletteEntry
 ---@return GaugeColor?
 function palette.color(entry)
-  return entry.custom or settings.signal_color(entry.signal)
+  return entry.custom or colors.of(entry.signal)
 end
 
---- Whether two colors are the same, give or take what a signal's slot rounds off.
----@param a GaugeColor
----@param b GaugeColor
----@return boolean
-function palette.same(a, b)
-  for _, channel in ipairs({ "r", "g", "b" }) do
-    if math.abs((a[channel] or 0) - (b[channel] or 0)) > 0.002 then
-      return false
-    end
-  end
-  return true
-end
-
--- In degrees. Nil for grays.
+-- The place of a color on the color wheel, in degrees. Nil for grays.
+---@param color GaugeColor
+---@return number?
 local function hue(color)
-  local r, g, b = color.r or 0, color.g or 0, color.b or 0
+  local r, g, b = color.r, color.g, color.b
   local most, least = math.max(r, g, b), math.min(r, g, b)
   local span = most - least
   if span < 0.05 then
@@ -89,9 +77,10 @@ function palette.pick(config, below, above)
     ---@type boolean?
     local is_used = false
     for _, band in ipairs(config.bands) do
-      is_used = is_used or (band.color and color and palette.same(band.color, color))
+      is_used = is_used or (band.color and color and colors.same(band.color, color))
     end
-    local distance = entry.hue and math.abs(turn(entry.hue, wanted)) or 360
+    local at = color and hue(color)
+    local distance = at and math.abs(turn(at, wanted)) or 360
     if color and not is_used and (not best or distance < best_distance) then
       best, best_distance = entry, distance
     end

@@ -14,6 +14,7 @@ fi
 
 rm -rf .types
 mise x -- fmtk luals-addon --docs "$docs/runtime-api.json" --protos "$docs/prototype-api.json" .types
-# So that require("__base__.prototypes...") resolves as it does in the game.
-mkdir -p .types/__base__
+# So that require("__base__.prototypes...") and require("__core__.lualib...") resolve as they do in the game.
+mkdir -p .types/__base__ .types/__core__
 ln -s "$FACTORIO_DATA/base/prototypes" .types/__base__/prototypes
+ln -s "$FACTORIO_DATA/core/lualib" .types/__core__/lualib
