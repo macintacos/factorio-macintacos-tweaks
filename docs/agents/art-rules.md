@@ -43,6 +43,8 @@ render. Right now the next render also changes these:
 
 - **The wreck of the outfall:** its wheel, pinion and beam lie tilted, not flat.
 - **The icon of the outfall, and the thumbnail:** its water reaches the lip of the chute.
+- **The first line of both `sprites.lua`:** it names the script that wrote the file by its
+  path in the package.
 
 When you add a fix like that, add it to the list. When you commit new sprites, clear it.
 
