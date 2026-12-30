@@ -155,6 +155,22 @@ function edit.is_button(action)
   return BUTTONS[action] ~= nil
 end
 
+---@class GaugeChoice what the window remembers about the level whose color is being chosen
+---@field band? integer
+---@field from? integer its percentage at that time
+---@field count? integer how many levels there were
+
+--- The level whose color is still being chosen. If another player added, removed or moved levels since the choice was made,
+--- it means a different one now.
+---@param choice GaugeChoice
+---@param config GaugeConfig
+---@return integer? band
+function edit.still_chosen(choice, config)
+  local light = config.bands[choice.band or 0]
+  local is_same = light and choice.count == #config.bands and choice.from == light.from
+  return is_same and choice.band or nil
+end
+
 --- Changes the settings the way a player asked for. A signal that can't be used leaves them as they were.
 ---@param config GaugeConfig
 ---@param request GaugeRequest

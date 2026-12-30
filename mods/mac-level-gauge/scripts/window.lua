@@ -231,14 +231,7 @@ function window.refresh(player, config, record, is_typing)
     result.caption = tonumber(field.text) == config[name] and ""
       or { "mac-gauge.in-effect", util.format_number(config[name]) }
   end
-  -- If another player added, removed or moved levels since the choice was made, it means a different one now.
-  local choice = chooser.tags
-  local light = config.bands[choice.band or 0]
-  local chosen = light
-      and choice.count == count
-      and choice.from == light.from
-      and choice.band
-    or nil
+  local chosen = edit.still_chosen(chooser.tags, config)
   if not chosen then
     chooser.tags = {}
   end
