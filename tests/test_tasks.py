@@ -361,7 +361,3 @@ class Render(unittest.TestCase):
             self.assertIn(str(root / "work" / "render.log"), output)
             self.assertFalse(packed.exists())
             self.assert_all_end(pids)
-
-
-if __name__ == "__main__":
-    unittest.main()

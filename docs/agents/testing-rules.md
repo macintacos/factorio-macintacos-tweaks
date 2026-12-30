@@ -37,8 +37,8 @@ Factorio 2.1.28 or newer.
 
 ## Testing the tasks
 
-`tests/tasks.py` tests the scripts in `.mise/tasks/` on scratch folders, without the game.
-`mise run test-tasks` runs it.
+`tests/test_tasks.py` tests the scripts in `.mise/tasks/` on scratch folders, without the
+game. `mise run test-tasks` runs it.
 
 ## Testing the art scripts
 

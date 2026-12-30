@@ -3,11 +3,11 @@
 import math
 from collections import Counter
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import Any
 
 import bpy
 import numpy as np
+import pytest
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 from PIL import Image
@@ -88,26 +88,9 @@ def test_no_mesh_is_there_twice() -> None:
                 assert not twice, f"{model.__name__}, {direction}: {twice} built twice"
 
 
-def test_frames_of_a_wrong_size_are_refused() -> None:
+def test_frames_of_a_wrong_size_are_refused(tmp_path: Path) -> None:
     """A quick look with a small --px must not end up in the sprites."""
-    with TemporaryDirectory() as folder:
-        small = Image.new("RGBA", (TILES * 32, TILES * 32), "white")
-        try:
-            SheetWriter(Path(folder)).save("body", [small])
-        except ValueError as e:
-            assert "--px 128" in str(e), e
-        else:
-            raise AssertionError("a frame of 32 pixels per tile was packed")
-        assert not list(Path(folder).iterdir()), "a sheet was written"
-
-
-def main() -> None:
-    """Runs every test."""
-    for name, test in list(globals().items()):
-        if name.startswith("test_"):
-            test()
-            print(f"{Path(__file__).name}: {name} passed")
-
-
-if __name__ == "__main__":
-    main()
+    small = Image.new("RGBA", (TILES * 32, TILES * 32), "white")
+    with pytest.raises(ValueError, match="--px 128"):
+        SheetWriter(tmp_path).save("body", [small])
+    assert not list(tmp_path.iterdir()), "a sheet was written"

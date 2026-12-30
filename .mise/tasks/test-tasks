@@ -3,4 +3,4 @@
 
 set -euo pipefail
 
-python tests/tasks.py
+uv run pytest tests/test_tasks.py
