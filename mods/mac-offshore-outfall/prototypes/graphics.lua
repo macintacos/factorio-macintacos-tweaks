@@ -86,7 +86,7 @@ local DRY = { { states = { "off" } }, { states = NEARLY_DRY }, { states = HALF_F
 
 -- The fluid in the basin and the chute is always there, moving at the speed of the machine. When the outfall is off, a
 -- picture of the dry basin covers it. Recipe tints: quaternary is the fluid, tertiary the light it gives off (only lava
--- has any). control.lua draws the fluid that falls from the chute.
+-- has any). scripts/falling.lua draws the fluid that falls from the chute.
 always("-pool", { apply_recipe_tint = "quaternary" })
 always("-pool", { apply_recipe_tint = "tertiary" }, SHINE)
 always("-gloss", {}, SHINE)

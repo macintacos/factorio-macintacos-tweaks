@@ -447,7 +447,10 @@ return function(env)
           { element = field, player_index = player.index },
           function()
             local condition = { comparator = ">", constant = 7 }
-            return { enabled = true, set = condition, reset = condition }
+            return {
+              config = { enabled = true, set = condition, reset = condition },
+              on = true,
+            }
           end
         )
         return config and config.set.constant
@@ -456,6 +459,14 @@ return function(env)
       equal(field.style.name, "invalid_value_textfield", "panel: and turns red")
       equal(type_in("-12"), -12, "panel: a whole one counts")
       equal(field.style.name, "textbox", "panel: and isn't red any more")
+
+      local picker = conditions.reset.watched_signal
+      picker.elem_value = { type = "virtual", name = "signal-each" }
+      latch_panel.edited_config(
+        { element = picker, player_index = player.index },
+        latches.view
+      )
+      equal(picker.elem_value, nil, "panel: refuses a signal that stands for many")
     end
     player.opened = nil
     equal(player.gui.relative.mac_outfall_latch, nil, "closes the latch panel again")
@@ -548,6 +559,25 @@ return function(env)
     )
   end)
 
+  -- Undo ----------------------------------------------------------------------------------------------------------------
+  local removed, rposition = place(tile_of["water"], "north", "water")
+  removed.copy_settings(both, player)
+  at(100, function()
+    player.mine_entity(removed, true)
+  end)
+  at(102, function()
+    player.undo_redo_stack.undo()
+    local restored = surface.find_entities_filtered({
+      ghost_name = OUTFALL,
+      position = rposition,
+    })[1]
+    local tags = restored and restored.tags and restored.tags[TAG]
+    equal(tags and tags.enabled, true, "undoing a removal brings back the latch")
+    if restored then
+      restored.destroy()
+    end
+  end)
+
   -- Unlock ------------------------------------------------------------------------------------------------------------
   local function unlockers(recipe)
     local names = {}
@@ -586,6 +616,28 @@ return function(env)
     fresh.technologies[name].researched = true
   end
   equal(fresh.recipes[OUTFALL].enabled, true, "unlocked by research")
+
+  -- Windows that the old mod left open --------------------------------------------------------------------------------------
+  -- The save for the upgrade test has no player, so this runs the mod's code with the storage of the tests here.
+  at(130, function()
+    player.gui.screen.add({ type = "frame", name = "left_open" })
+    player.gui.relative.add({
+      type = "frame",
+      name = "left_open",
+      anchor = {
+        gui = defines.relative_gui_type.assembling_machine_gui,
+        position = defines.relative_gui_position.right,
+      },
+    })
+    storage._migrated = {
+      ["factorio-macintacos-tweaks"] = { outfall_latches = { "kept" } },
+    }
+    upgrade.adopt_predecessor()
+    equal(player.gui.screen.left_open, nil, "closes a window of the old mod")
+    equal(player.gui.relative.left_open, nil, "closes a panel of the old mod")
+    equal(storage.latches[1], "kept", "takes over the settings of the old mod")
+    storage.latches = {}
+  end)
 
   -- Outfalls from before 0.5.0 ------------------------------------------------------------------------------------------
   -- No save is that old, so this moves new ones to where the old ones stood. The mod's code runs with the storage of the
@@ -626,8 +678,8 @@ return function(env)
         equal(new[1].direction, facing[1], name .. "keeps its direction")
         local wires = new[1].get_wire_connector(RED, true).connection_count
         equal(wires, 1, name .. "keeps its wire")
-        equal(latches.config(new[1]).set.constant, 100, name .. "keeps its latch")
-        equal(latches.is_on(new[1]), true, name .. "keeps what the latch remembers")
+        equal(latches.view(new[1]).config.set.constant, 100, name .. "keeps its latch")
+        equal(latches.view(new[1]).on, true, name .. "keeps what the latch remembers")
       end
       equal(
         #surface.find_entities_filtered({ type = "pipe", area = area }),

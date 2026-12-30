@@ -7,17 +7,17 @@ local falling = require("__mac-offshore-outfall__.scripts.falling")
 local latch = require("__mac-offshore-outfall__.scripts.latch")
 local latches = require("__mac-offshore-outfall__.scripts.latches")
 local machine = require("__mac-offshore-outfall__.scripts.machine")
+local mined = require("__mac-offshore-outfall__.scripts.mined")
 local panel = require("__mac-offshore-outfall__.scripts.panel")
 local upgrade = require("__mac-offshore-outfall__.scripts.upgrade")
 
 local ENTITY = constants.entity
 local outfall = entities.kind(ENTITY)
 
--- storage.mined[place] = config    settings of mined outfalls, for undo
-
 local function refresh(entity)
   machine.lock(entity)
   latches.apply(entity)
+  falling.watch(entity)
 end
 
 local function on_tick()
@@ -25,16 +25,12 @@ local function on_tick()
   latches.update(panel.show_state)
 end
 
-local function place_key(surface_index, position)
-  return surface_index .. ":" .. position.x .. ":" .. position.y
-end
-
 local function on_built(event)
   local entity = event.entity
   if not outfall.is_built(entity) then
     return
   end
-  storage.mined[place_key(entity.surface_index, entity.position)] = nil
+  mined.forget(entity)
   local config = event.tags and event.tags[constants.tag]
   if config then
     latches.set(entity, latch.sanitize(config))
@@ -51,11 +47,8 @@ end
 local function on_cloned(event)
   if outfall.is_built(event.destination) then
     if outfall.is_built(event.source) and latches.has_config(event.source) then
-      latches.set(
-        event.destination,
-        table.deepcopy(latches.config(event.source)),
-        latches.is_on(event.source)
-      )
+      local view = latches.view(event.source)
+      latches.set(event.destination, table.deepcopy(view.config), view.on)
     end
     refresh(event.destination)
   end
@@ -67,8 +60,8 @@ local function on_settings_pasted(event)
     return
   end
   if outfall.is_either(source) then
-    latches.set(destination, table.deepcopy(latches.config(source)))
-    panel.refresh(destination, latches.config(destination), latches.is_on(destination))
+    latches.set(destination, table.deepcopy(latches.view(source).config))
+    panel.refresh(destination, latches.view(destination))
   end
   if outfall.is_built(destination) then
     refresh(destination)
@@ -81,7 +74,7 @@ local function on_blueprint_pasted(event)
     local config = event.tags and event.tags[constants.tag]
     latches.set(entity, latch.sanitize(config))
     refresh(entity)
-    panel.refresh(entity, latches.config(entity), latches.is_on(entity))
+    panel.refresh(entity, latches.view(entity))
   end
 end
 
@@ -96,7 +89,11 @@ local function on_setup_blueprint(event)
   end
   for index, entity in pairs(event.mapping.get()) do
     if outfall.is_built(entity) and latches.has_config(entity) then
-      blueprint.set_blueprint_entity_tag(index, constants.tag, latches.config(entity))
+      blueprint.set_blueprint_entity_tag(
+        index,
+        constants.tag,
+        latches.view(entity).config
+      )
     end
   end
 end
@@ -109,30 +106,15 @@ local function on_died(event)
   end
 end
 
--- Undoing a removal brings back a ghost with its circuit settings, but knows nothing of ours.
 local function on_mined(event)
-  local entity = event.entity
-  if outfall.is_built(entity) and latches.has_config(entity) then
-    storage.mined[place_key(entity.surface_index, entity.position)] =
-      latches.config(entity)
+  if outfall.is_built(event.entity) then
+    mined.remember(event.entity)
   end
 end
 
 local function on_undo(event)
   for _, action in pairs(event.actions) do
-    if action.type == "removed-entity" and action.target.name == ENTITY then
-      local position, surface =
-        action.target.position, game.get_surface(action.surface_index)
-      local key = place_key(action.surface_index, position)
-      local config = storage.mined[key]
-      local ghost = config
-        and surface
-        and surface.find_entities_filtered({ ghost_name = ENTITY, position = position })[1]
-      if ghost then
-        latches.set(ghost, config)
-        storage.mined[key] = nil
-      end
-    end
+    mined.restore(action)
   end
 end
 
@@ -163,11 +145,7 @@ end
 local function on_gui_opened(event)
   local entity = event.entity
   if outfall.is_either(entity) then
-    panel.open(
-      game.players[event.player_index],
-      latches.config(entity),
-      latches.is_on(entity)
-    )
+    panel.open(game.players[event.player_index], latches.view(entity))
   end
 end
 
@@ -179,10 +157,10 @@ local function on_gui_closed(event)
 end
 
 local function on_gui_changed(event)
-  local entity, config = panel.edited_config(event, latches.config)
+  local entity, config = panel.edited_config(event, latches.view)
   if entity and config then
     latches.set(entity, config)
-    panel.refresh(entity, config, latches.is_on(entity), event.player_index)
+    panel.refresh(entity, latches.view(entity), event.player_index)
   end
 end
 

@@ -46,13 +46,11 @@ data:extend({
     corpse = graphics.remnants.name,
     dying_explosion = "offshore-pump-explosion",
     resistances = table.deepcopy(pump.resistances),
-    collision_mask = table.deepcopy(pump.collision_mask),
     -- Two by two tiles on land. The front reaches out over the fluid as far as the offshore pump does.
     collision_box = { { -0.95, -1.55 }, { 0.95, 0.8 } },
     selection_box = { { -1, -1.99 }, { 1, 0.99 } },
     tile_width = 2,
     tile_height = 2,
-    tile_buildability_rules = table.deepcopy(pump.tile_buildability_rules),
     placeable_position_visualization = table.deepcopy(
       pump.placeable_position_visualization
     ),
@@ -72,7 +70,7 @@ data:extend({
     fluid_boxes = {
       {
         production_type = "input",
-        volume = 800,
+        volume = 840,
         pipe_covers = pipecoverspictures(),
         pipe_connections = {
           {

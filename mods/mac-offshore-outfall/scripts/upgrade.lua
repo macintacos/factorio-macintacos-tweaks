@@ -53,9 +53,15 @@ local CIRCUIT_CONNECTORS =
 ---@field target LuaWireConnector
 ---@field origin defines.wire_origin
 
+---@class OldOutfall
+---@field health float
+---@field latch? LatchRecord
+---@field behavior table<string, any>
+---@field wires OldWire[]
+
 -- Everything about an outfall that has to survive while it is rebuilt.
 ---@param entity LuaEntity
----@return { health: float, latch: LatchRecord?, behavior: table<string, any>, wires: OldWire[] }
+---@return OldOutfall
 local function describe(entity)
   local behavior, kept = entity.get_control_behavior(), {}
   for _, field in pairs(behavior and BEHAVIOR_FIELDS or {}) do
@@ -79,7 +85,7 @@ local function describe(entity)
 end
 
 ---@param entity LuaEntity
----@param old table from describe
+---@param old OldOutfall
 local function restore(entity, old)
   entity.health = entity.max_health * old.health
   for field, value in pairs(old.behavior) do
@@ -133,8 +139,7 @@ end
 function upgrade.enlarge(entity)
   local ahead, position = machine.AHEAD[entity.direction], entity.position --[[@as MapPosition.struct]]
   local across, along = ahead[1] == 0 and "x" or "y", ahead[1] == 0 and "y" or "x"
-  -- When the mod was updated while the game runs, the outfall is still the old one until the game restarts.
-  if position[along] % 1 == 0 or entity.prototype.tile_height ~= 2 then
+  if position[along] % 1 == 0 then
     return
   end
 

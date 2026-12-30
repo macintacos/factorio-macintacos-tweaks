@@ -1,7 +1,6 @@
 -- An outfall as a machine: the fluid it is locked to, and whether it may run.
 
 local constants = require("__mac-offshore-outfall__.constants")
-local falling = require("__mac-offshore-outfall__.scripts.falling")
 
 local machine = {}
 
@@ -34,10 +33,10 @@ end
 
 -- storage.waking[unit_number] = entity    switched back on, starting next tick
 
---- Shows whether the latch holds an outfall off, and starts or stops the machine to match.
+--- Starts or stops an outfall for its latch, and says in its status why it stands still.
 ---@param entity LuaEntity
 ---@param is_held_off boolean
-function machine.hold(entity, is_held_off)
+function machine.set_held_off(entity, is_held_off)
   if not entity.get_recipe() then
     entity.custom_status =
       { diode = defines.entity_status_diode.red, label = { "mac-outfall.no-fluid" } }
@@ -82,7 +81,6 @@ function machine.lock(entity)
   if behavior and behavior.circuit_set_recipe then
     behavior.circuit_set_recipe = false
   end
-  falling.watch(entity)
 end
 
 return machine

@@ -66,8 +66,9 @@ local function show_state(content, is_used, on)
   content.latch_state.status_text.caption = { "mac-outfall.state-" .. state }
 end
 
-local function show(content, config, on, keep_text)
-  show_state(content, config.enabled, on)
+local function show(content, view, keep_text)
+  local config = view.config
+  show_state(content, config.enabled, view.on)
   content.use_latch.state = config.enabled
   for _, name in pairs({ "set", "reset" }) do
     local row, condition = content.conditions[name], config[name]
@@ -86,9 +87,8 @@ end
 
 --- Shows the panel next to the window that is opening.
 ---@param player LuaPlayer
----@param config LatchConfig
----@param on boolean
-function panel.open(player, config, on)
+---@param view LatchView
+function panel.open(player, view)
   panel.close(player)
   local frame = player.gui.relative.add({
     type = "frame",
@@ -127,9 +127,10 @@ function panel.open(player, config, on)
     content.add({ type = "flow", name = "conditions", direction = "vertical" })
   add_condition(conditions, "set")
   add_condition(conditions, "reset")
-  show(content, config, on)
+  show(content, view)
 end
 
+--- Removes the panel, if it is there.
 ---@param player LuaPlayer
 function panel.close(player)
   local frame = player.gui.relative[FRAME]
@@ -152,12 +153,11 @@ end
 
 --- Shows new settings to everyone who has this outfall open.
 ---@param entity LuaEntity
----@param config LatchConfig
----@param on boolean
+---@param view LatchView
 ---@param editor_index? uint32 the player who is typing, whose text fields are left alone
-function panel.refresh(entity, config, on, editor_index)
+function panel.refresh(entity, view, editor_index)
   for_each_viewer(entity, function(content, player)
-    show(content, config, on, player.index == editor_index)
+    show(content, view, player.index == editor_index)
   end)
 end
 
@@ -185,10 +185,10 @@ end
 
 --- If the event came from our panel, returns the open outfall (or ghost) and the settings now shown.
 ---@param event table
----@param config_of fun(entity: LuaEntity): LatchConfig the settings from before
+---@param view_of fun(entity: LuaEntity): LatchView to look up the settings from before
 ---@return LuaEntity? entity
 ---@return LatchConfig? config
-function panel.edited_config(event, config_of)
+function panel.edited_config(event, view_of)
   local element = event.element
   if not (element and element.valid and element.tags.mac_outfall) then
     return nil
@@ -205,7 +205,7 @@ function panel.edited_config(event, config_of)
       feedback.refuse(player, { "mac-outfall.no-wildcards" })
     end
   end
-  local before = config_of(entity)
+  local before = view_of(entity).config
   return entity,
     {
       enabled = content.use_latch.state --[[@as boolean]],

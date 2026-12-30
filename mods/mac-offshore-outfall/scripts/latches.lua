@@ -6,31 +6,25 @@ local constants = require("__mac-offshore-outfall__.constants")
 
 local latches = {}
 
----@class LatchRecord
----@field entity LuaEntity
+---@class LatchView
 ---@field config LatchConfig
 ---@field on boolean
+
+---@class LatchRecord: LatchView
+---@field entity LuaEntity
 
 -- storage.latches[unit_number] = record    every outfall that has settings
 -- storage.latched[unit_number] = record    the same records, only those with the latch switched on
 
---- The settings an outfall or ghost has, or the ones it starts with.
+--- The settings and the state of an outfall or ghost, or the ones it starts with. The latch of a ghost is never on.
 ---@param entity LuaEntity
----@return LatchConfig
-function latches.config(entity)
+---@return LatchView
+function latches.view(entity)
   if entity.type == "entity-ghost" then
-    return latch.sanitize((entity.tags or {})[constants.tag])
+    return { config = latch.sanitize((entity.tags or {})[constants.tag]), on = false }
   end
-  local record = storage.latches[entity.unit_number]
-  return record and record.config or latch.default_config()
-end
-
---- Whether the latch of an outfall is on. A ghost's never is.
----@param entity LuaEntity
----@return boolean
-function latches.is_on(entity)
-  local record = entity.type ~= "entity-ghost" and storage.latches[entity.unit_number]
-  return record and record.on or false
+  return storage.latches[entity.unit_number]
+    or { config = latch.default_config(), on = false }
 end
 
 --- Whether an outfall was ever given settings.
@@ -44,7 +38,7 @@ end
 ---@param entity LuaEntity
 function latches.apply(entity)
   local record = storage.latched[entity.unit_number]
-  machine.hold(entity, record ~= nil and not record.on)
+  machine.set_held_off(entity, record ~= nil and not record.on)
 end
 
 --- Gives an outfall or ghost new settings.

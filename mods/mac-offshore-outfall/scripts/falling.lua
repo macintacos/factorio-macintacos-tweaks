@@ -20,15 +20,21 @@ local PARTS = {
   foam = { render_layer = "ground-patch-higher2" },
 }
 
--- storage.falling[unit_number] = {
---   entity, fluid, direction,
---   batches, tick       when the running measurement began, and how many batches were finished by then
---   seen, seen_tick     the last count, and when it last changed
---   flow                pumped fluid, where 1 is the full flow of an outfall
---   strength            how strongly the fluid is drawn, in steps of a tenth
---   parts               the drawings, while there are any
--- }
+---@class FallingRecord
+---@field entity LuaEntity
+---@field fluid string
+---@field direction defines.direction
+---@field batches uint32 how many were finished when the running measurement began
+---@field tick uint32 when the running measurement began
+---@field seen uint32 the last count
+---@field seen_tick uint32 when the count last changed
+---@field flow number pumped fluid, where 1 is the full flow of an outfall
+---@field strength number how strongly the fluid is drawn, in steps of a tenth
+---@field parts? table<string, LuaRenderObject> the drawings, while there are any
 
+-- storage.falling[unit_number] = record
+
+---@param record FallingRecord
 local function hide(record)
   for _, part in pairs(record.parts or {}) do
     if part.valid then
@@ -41,10 +47,6 @@ end
 --- Starts watching an outfall, or starts over after it was turned or got another fluid.
 ---@param entity LuaEntity
 function falling.watch(entity)
-  -- Missing when the mod was updated while the game runs. It needs a restart before there is anything to draw.
-  if not storage.falling then
-    return
-  end
   local recipe, old = entity.get_recipe(), storage.falling[entity.unit_number]
   local fluid = recipe and recipe.ingredients[1].name
   if old and old.fluid == fluid and old.direction == entity.direction then
@@ -75,6 +77,8 @@ function falling.reset()
   storage.falling = {}
 end
 
+---@param record FallingRecord
+---@param tick uint32
 local function measure(record, tick)
   local count = record.entity.products_finished
   if count ~= record.seen then
@@ -99,6 +103,8 @@ local function measure(record, tick)
   end
 end
 
+---@param record FallingRecord
+---@param tick uint32
 local function draw(record, tick)
   local flow, idle = math.min(record.flow, 1), tick - record.seen_tick
   -- Thin out while nothing more comes, unless waits this long are normal for the flow.
@@ -155,7 +161,7 @@ end
 --- Has to run every falling.INTERVAL ticks.
 ---@param event NthTickEventData
 function falling.update(event)
-  for unit_number, record in pairs(storage.falling or {}) do
+  for unit_number, record in pairs(storage.falling) do
     if record.entity.valid then
       measure(record, event.tick)
       draw(record, event.tick)
