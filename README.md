@@ -36,7 +36,8 @@ which installs every other tool.
    ```
 
 3. Restart Factorio, and turn on **Mac's Tweaks** or only the mods you want. You can add
-   them to an existing save.
+   them to an existing save. If you used 0.8.0 or older, read
+   [how to upgrade](#upgrading-from-080-or-older) first.
 
 After a `git pull`, repeat steps 2 and 3. If Factorio isn't in its usual place, set the
 variables that [`scripts/factorio.sh`](scripts/factorio.sh) lists.
@@ -47,6 +48,11 @@ Up to 0.8.0, all of this was one mod. Before you start the game, remove
 `factorio-macintacos-tweaks` from the mods folder. On macOS that is
 `~/Library/Application Support/factorio/mods`, and on Linux `~/.factorio/mods`. The new
 mods take over what the old one built in your saves.
+
+Open and save each old game once with all the mods on, before you turn any of them off.
+The game deletes the buildings of a mod that is off. If Mac's Level Gauge is off, the game
+can even crash while it loads an old save. The save itself is fine, and opens again with
+the mod on.
 
 ## Development
 
