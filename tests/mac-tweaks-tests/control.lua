@@ -22,6 +22,7 @@ local SUITES = {
     "gauge.screens",
     "gauge.building",
     "gauge.settings",
+    "gauge.blueprints",
     "gauge.window",
   },
   upgrade = { "upgrade" },

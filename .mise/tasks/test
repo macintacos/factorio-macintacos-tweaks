@@ -88,13 +88,40 @@ def prepare(home: Path, data: str, mods: Iterable[Path]) -> None:
         (home / "mods" / mod.name).symlink_to(mod)
 
 
+def pack_blueprints(root: Path, home: Path) -> Path:
+    """Make a mod out of the strings in blueprints/, because no mod can read a file."""
+    mod = home / "mac-tweaks-test-blueprints"
+    mod.mkdir(parents=True)
+    info = {
+        "name": mod.name,
+        "version": "0.0.1",
+        "title": "Mac's Tweaks test blueprints",
+        "author": "macintacos",
+        "factorio_version": "2.1",
+    }
+    (mod / "info.json").write_text(json.dumps(info))
+    strings = {path.name: path.read_text() for path in root.glob("blueprints/*.txt")}
+    (mod / "strings.lua").write_text(
+        f"return helpers.json_to_table([[{json.dumps(strings)}]])"
+    )
+    return mod
+
+
 def prepare_run(run: Run, home: Path, data: str, root: Path) -> list[str]:
     """Set one of the runs up, and return the arguments that make the game test."""
     built = [
         path for mod in run.mods for path in (root / "dist").glob(f"{mod}_[0-9]*.zip")
     ]
     folders = ["mac-tweaks-tests", *([run.stand_in] if run.stand_in else [])]
-    prepare(home, data, [*(root / "tests" / folder for folder in folders), *built])
+    prepare(
+        home,
+        data,
+        [
+            *(root / "tests" / folder for folder in folders),
+            pack_blueprints(root, home),
+            *built,
+        ],
+    )
 
     if not run.space_age:
         disabled = [{"name": name, "enabled": False} for name in SPACE_AGE]
@@ -122,6 +149,7 @@ def prepare_save(save: Path, home: Path, data: str, mods: Path, root: Path) -> l
         data,
         [
             root / "tests" / "mac-tweaks-tests",
+            pack_blueprints(root, home),
             *other_mods(mods, built),
             *(root / "dist").glob("*.zip"),
         ],

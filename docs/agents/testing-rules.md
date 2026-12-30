@@ -28,6 +28,9 @@ Factorio 2.1.28 or newer.
   `game.tick_paused = false`, or the run hangs until its time limit.
 - `tests/mac-tweaks-test-tabs/` is the stand-in for other people's mods. What
   `mac-crafting-tabs` should sort goes in there.
+- `gauge/blueprints.lua` in the test mod imports every string in `blueprints/` and knows
+  the settings of each gauge. When you add or change a blueprint, change them there too.
+  `data-updates.lua` stands in for what the blueprints use of Cybersyn.
 - Checks describe the behavior in words, because the message is all that a failure shows.
 - A bug fix starts with a check that fails.
 - For a new file, add its name to its suite in `control.lua`.
