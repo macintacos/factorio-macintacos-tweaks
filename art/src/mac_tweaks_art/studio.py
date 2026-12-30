@@ -181,7 +181,6 @@ class Studio:
         """What surrounds the machine under each lighting."""
         world = bpy.data.worlds.new("world")
         self._scene.world = world
-        world.use_nodes = True
         self._tree = world.node_tree
         self._tree.nodes.clear()
         nodes, links = self._tree.nodes, self._tree.links

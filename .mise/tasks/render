@@ -5,7 +5,7 @@
 # USAGE   choices "all" "gauge" "outfall"
 # USAGE }
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.13"
 #
 # [tool.ty.environment]
 # root = ["../.."]
@@ -132,9 +132,7 @@ def main() -> None:
     work = Path(os.environ.get("WORK") or mkdtemp())
     log = work / "render.log"
 
-    # Blender's wheel is tagged for another Python, so uv would install it again for every
-    # job and pull it out from under the others. Install it once, and run the jobs without a
-    # sync.
+    # Sync once here, because the jobs run side by side and share one environment.
     subprocess.run(["uv", "sync", "--all-packages"], check=True)
 
     if what != "gauge":

@@ -24,7 +24,7 @@ node                    = "lts"
 
 # Python — the sprite renderer in art/. ruff and ty live in pyproject.toml.
 uv     = "latest"
-python = "3.11"   # Blender's module comes for no other version
+python = "3.13"   # Blender's module comes for no other version
 
 # Cross-language baseline (Markdown / YAML / TOML / Shell).
 rumdl                 = "latest" # Markdown format + lint (config in .rumdl.toml)
