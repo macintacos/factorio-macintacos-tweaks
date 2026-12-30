@@ -349,6 +349,31 @@ return function(env)
     )
   end)
 
+  -- Cloning tiles raises no event for the tiles themselves.
+  local by_area, area_position = place(tile_of["water"], "north", "water")
+  local by_brush, brush_position = place(tile_of["water"], "north", "water")
+  local dry = site(LAND, "north")
+  at(100, function()
+    surface.clone_area({
+      source_area = { { dry.x - 1, dry.y - 3 }, { dry.x + 1, dry.y - 1 } },
+      destination_area = {
+        { area_position.x - 1, area_position.y - 3 },
+        { area_position.x + 1, area_position.y - 1 },
+      },
+      clone_entities = false,
+      clear_destination_entities = false,
+    })
+    equal(by_area.get_recipe(), nil, "stops when an area of land is cloned there")
+    surface.clone_brush({
+      source_offset = { dry.x, dry.y },
+      destination_offset = { brush_position.x, brush_position.y },
+      source_positions = { { dry.x - 1, dry.y - 2 }, { dry.x, dry.y - 2 } },
+      clone_entities = false,
+      clear_destination_entities = false,
+    })
+    equal(by_brush.get_recipe(), nil, "stops when a brush of land is cloned there")
+  end)
+
   -- Built by hand, and by others ---------------------------------------------------------------------------------------
   local free = site(tile_of["water"], "north")
   at(20, function()

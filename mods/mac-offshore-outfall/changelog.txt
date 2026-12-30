@@ -9,6 +9,7 @@ Date: 2026-12-29
     - The comparison in the SR latch panel is exactly as high as the signal next to it.
   Bugfixes:
     - Fixed that an outfall stayed off after the landfill in front of it was mined.
+    - Fixed that an outfall didn't notice when the tiles in front of it were cloned in the map editor.
     - Fixed that an outfall lost its latch when it was replaced by one of another quality.
     - Fixed that a signal the latch can't use also removed the one that was there.
     - Fixed that a number that can't be read stayed in its field after pressing Enter.

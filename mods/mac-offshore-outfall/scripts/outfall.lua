@@ -126,15 +126,14 @@ local function on_destroyed(event)
   end
 end
 
--- Landfill and the like can change what is in front of an outfall.
-local function on_tiles_changed(event)
-  local surface = game.get_surface(event.surface_index)
-  if not surface or #event.tiles == 0 then
+-- What is in front of the outfalls near these tiles may have changed.
+local function refresh_around(surface, positions)
+  if not next(positions) then
     return
   end
   local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
-  for _, tile in pairs(event.tiles) do
-    local x, y = tile.position.x, tile.position.y
+  for _, position in pairs(positions) do
+    local x, y = position.x, position.y
     left, top, right, bottom =
       math.min(left, x), math.min(top, y), math.max(right, x), math.max(bottom, y)
   end
@@ -142,6 +141,37 @@ local function on_tiles_changed(event)
   for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY, area = area })) do
     refresh(entity)
   end
+end
+
+local function on_tiles_changed(event)
+  local surface = game.get_surface(event.surface_index)
+  if not surface then
+    return
+  end
+  local positions = {}
+  for index, tile in pairs(event.tiles) do
+    positions[index] = tile.position
+  end
+  refresh_around(surface, positions)
+end
+
+local function on_area_cloned(event)
+  if event.clone_tiles then
+    local area = event.destination_area
+    refresh_around(event.destination_surface, { area.left_top, area.right_bottom })
+  end
+end
+
+local function on_brush_cloned(event)
+  if not event.clone_tiles then
+    return
+  end
+  local from, to = event.source_offset, event.destination_offset
+  local positions = {}
+  for index, position in pairs(event.source_positions) do
+    positions[index] = { x = position.x + to.x - from.x, y = position.y + to.y - from.y }
+  end
+  refresh_around(event.destination_surface, positions)
 end
 
 local function on_gui_opened(event)
@@ -215,6 +245,8 @@ local handlers = {
   [defines.events.on_player_mined_tile] = on_tiles_changed,
   [defines.events.on_robot_mined_tile] = on_tiles_changed,
   [defines.events.script_raised_set_tiles] = on_tiles_changed,
+  [defines.events.on_area_cloned] = on_area_cloned,
+  [defines.events.on_brush_cloned] = on_brush_cloned,
   [defines.events.on_gui_opened] = on_gui_opened,
   [defines.events.on_gui_closed] = on_gui_closed,
   [defines.events.on_gui_checked_state_changed] = on_gui_changed,
