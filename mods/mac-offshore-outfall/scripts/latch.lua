@@ -5,9 +5,11 @@ local signals = require("__mac-core__.scripts.signals")
 
 local latch = {}
 
+---@alias LatchComparator ">"|"<"|"="|"≥"|"≤"|"≠"
+
 ---@class LatchCondition
 ---@field signal? SignalID
----@field comparator string one of latch.comparators
+---@field comparator LatchComparator
 ---@field constant int
 
 ---@class LatchConfig
@@ -16,8 +18,10 @@ local latch = {}
 ---@field reset LatchCondition
 
 --- In the order of the game's own list.
+---@type LatchComparator[]
 latch.comparators = { ">", "<", "=", "≥", "≤", "≠" }
 
+---@type table<LatchComparator, fun(a: int, b: int): boolean>
 local compare = {
   [">"] = function(a, b)
     return a > b

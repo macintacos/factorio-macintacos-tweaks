@@ -199,7 +199,7 @@ local function read_condition(row, before)
   number_field.mark(row.threshold, number ~= nil)
   return {
     signal = row.watched_signal.elem_value,
-    comparator = latch.comparators[row.comparison.selected_index] --[[@as string]],
+    comparator = latch.comparators[row.comparison.selected_index] --[[@as LatchComparator]],
     constant = number and signals.to_amount(number) or before.constant,
   }
 end
