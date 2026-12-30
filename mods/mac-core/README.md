@@ -12,7 +12,7 @@ mod needs it.
 | `scripts.entities` | Checks for one kind of building, built or as a ghost | Runtime |
 | `scripts.events` | The events for a building that appears, except cloning, as one group | Runtime |
 | `scripts.feedback` | A refusal next to the cursor, as the game shows it | Runtime |
-| `scripts.number_field` | A text field for a number, which turns red when it can't be read | Runtime |
+| `scripts.number_field` | A text field for a number, which turns red when it can't be read and keeps what somebody is typing | Runtime |
 | `scripts.signals` | What a signal stands for, and the numbers a wire can carry | Runtime |
 
 Require a module by its full path, such as `require("__mac-core__.scripts.signals")`.

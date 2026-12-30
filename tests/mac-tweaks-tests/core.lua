@@ -1,10 +1,11 @@
 -- Tests of the code that the other mods share.
 
 local color = require("__mac-core__.color")
+local number_field = require("__mac-core__.scripts.number_field")
 local signals = require("__mac-core__.scripts.signals")
 
 return function(env)
-  local equal, surface = env.equal, env.surface
+  local equal, surface, player = env.equal, env.surface, env.player
 
   -- The game reads a color the same way when it draws something in it.
   for _, written in pairs({
@@ -81,4 +82,24 @@ return function(env)
   }) do
     equal(signals.to_amount(case[1]), case[2], "what a wire carries for " .. case[1])
   end
+
+  local field = player.gui.screen.add({ type = "textfield", tags = { width = 50 } })
+  for text, is_draft in pairs({
+    ["7"] = true,
+    ["7.0"] = true,
+    ["8"] = false,
+    ["7*"] = true,
+  }) do
+    field.text = text
+    equal(
+      number_field.is_draft(field, 7, tonumber),
+      is_draft,
+      "somebody may be typing 7: '" .. text .. "'"
+    )
+  end
+  number_field.mark(field, false)
+  number_field.show(field, 2147483647)
+  equal(field.text, "2147483647", "a number is written out in full")
+  equal(field.style.name, "textbox", "a number that was written out isn't red")
+  field.destroy()
 end

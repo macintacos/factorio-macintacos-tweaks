@@ -121,35 +121,37 @@ local function whole_channel(number)
   return math.max(0, math.min(255, math.floor(number + 0.5)))
 end
 
--- Whether somebody may still be typing in a field: it is red, or holds the number in other words, such as 12*480.
-local function is_draft(field, number, round)
-  local typed = numbers.parse(field.text)
-  if typed then
-    return round(typed) == number
-  end
-  return field.style.name == "invalid_value_textfield"
-end
+-- What becomes of a typed number, by the action in the tags of its field.
+local ROUND = {
+  full = signals.to_amount,
+  empty = signals.to_amount,
+  from = bands.percentage,
+  mix = whole_channel,
+}
 
 ---@param is_typing boolean leaves alone what somebody may still be typing
----@param round fun(number: number): integer what becomes of a typed number
-local function show_number(field, number, is_typing, round)
-  if is_typing and is_draft(field, number, round) then
-    return
+local function show_number(field, number, is_typing)
+  local function read(text)
+    local typed = numbers.parse(text)
+    return typed and ROUND[field.tags.mac_gauge](typed)
   end
-  local text = string.format("%.0f", number)
-  if field.text ~= text then
-    field.text = text
+  if not (is_typing and number_field.is_draft(field, number, read)) then
+    number_field.show(field, number)
   end
-  number_field.mark(field, true)
 end
 
 local function show_levels(content, config, chosen, is_typing)
   local rows, count = content.levels, #config.bands
+  if rows.tags.count ~= count then
+    layout.build_rows(rows, count)
+    -- Nobody is typing in fields that are new.
+    is_typing = false
+  end
   for band, light in ipairs(config.bands) do
     show_swatch(rows["swatch" .. band], layout.SWATCH, light.color, band == chosen)
     rows["name" .. band].caption = { "mac-gauge.level-" .. bands.name(config, band) }
     rows["slider" .. band].slider_value = light.from
-    show_number(rows["from" .. band], light.from, is_typing, bands.percentage)
+    show_number(rows["from" .. band], light.from, is_typing)
     rows["amount" .. band].caption =
       { "mac-gauge.amount", util.format_number(scale.amount(config, light.from)) }
     local insert, has_room = rows["insert" .. band], bands.gap(config, band) ~= nil
@@ -190,7 +192,7 @@ local function show_chooser(chooser, config, chosen, is_typing)
   for _, name in ipairs(layout.CHANNELS) do
     local value = whole_channel(color[name] * 255)
     chooser.rows["slider_" .. name].slider_value = value
-    show_number(chooser.rows["field_" .. name], value, is_typing, whole_channel)
+    show_number(chooser.rows["field_" .. name], value, is_typing)
   end
   chooser.same.signal.elem_value = not is_preset and not light.custom and light.signal
     or nil
@@ -225,12 +227,9 @@ function window.refresh(player, config, record, is_typing)
   for _, name in ipairs(layout.ENDS) do
     local field, result =
       content.reading.ends[name], content.reading.ends[name .. "_result"]
-    show_number(field, config[name], is_typing, signals.to_amount)
+    show_number(field, config[name], is_typing)
     result.caption = tonumber(field.text) == config[name] and ""
       or { "mac-gauge.in-effect", util.format_number(config[name]) }
-  end
-  if content.levels.tags.count ~= count then
-    layout.build_rows(content.levels, count)
   end
   -- If another player added, removed or moved levels since the choice was made, it means a different one now.
   local choice = chooser.tags

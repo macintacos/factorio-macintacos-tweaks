@@ -440,6 +440,11 @@ return function(env)
     send(defines.events.on_gui_click, content.levels.swatch3)
     somebody(add_level)
     equal(content.chooser.visible, false, "closes the colors, which level is it now?")
+    equal(
+      content.levels.from2.text,
+      "17",
+      "somebody else's new level shows its percentage"
+    )
     content.reading.ends.full.text = "500"
     send(defines.events.on_gui_text_changed, content.reading.ends.full)
     equal(content.chooser.visible, false, "the colors stay closed until somebody asks")
