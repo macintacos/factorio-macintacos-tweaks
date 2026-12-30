@@ -48,11 +48,16 @@ run() {
 		--disable-audio "$@" >"$home/log" 2>&1 || status=$?
 	grep -aoE '(FAIL|RESULT) .*' "$home/log" >"$home/results" || true
 	# Without a result it stopped halfway, and the end of the log says why.
-	grep -q '^RESULT' "$home/results" || tail -n 30 "$home/log" >>"$home/results"
+	if ! grep -q '^RESULT' "$home/results"; then
+		tail -n 30 "$home/log" >>"$home/results"
+		[ "$status" -ne 0 ] || status=1
+	fi
 	[ "$status" -ne 142 ] || echo "stopped after $TIME_LIMIT seconds" >>"$home/results"
 	sed "s/^/$(printf '%-22s' "$name") /" "$home/results"
 	return "$status"
 }
+
+all="tabs outfall gauge"
 
 if [ -n "${usage_save:-}" ]; then
 	prepare save
@@ -68,25 +73,26 @@ if [ -n "${usage_save:-}" ]; then
 	cp "$FACTORIO_MODS/mod-list.json" "$work/save/mods/"
 	[ ! -f "$FACTORIO_MODS/mod-settings.dat" ] || cp "$FACTORIO_MODS/mod-settings.dat" "$work/save/mods/"
 	(cd "${MISE_ORIGINAL_CWD:-.}" && cp "$usage_save" "$work/save/save.zip")
-	run save --test-save "$work/save/save.zip" --test-arg mods
+	run save --test-save "$work/save/save.zip" --test-arg "$all"
 	exit
 fi
 
-scenario=(--test-scenario mac-tweaks-tests/empty --test-arg mods)
+scenario=(--test-scenario mac-tweaks-tests/empty --test-arg)
 runs=()
 
 prepare mac-tweaks mac-core mac-level-gauge mac-offshore-outfall mac-crafting-tabs mac-tweaks
-run mac-tweaks "${scenario[@]}" &
+run mac-tweaks "${scenario[@]}" "$all" &
 runs+=($!)
 
-for mod in mac-level-gauge mac-offshore-outfall mac-crafting-tabs; do
+for suite in gauge:mac-level-gauge outfall:mac-offshore-outfall tabs:mac-crafting-tabs; do
+	mod=${suite#*:}
 	if [ "$mod" = mac-crafting-tabs ]; then
 		prepare "$mod" "$mod"
 	else
 		prepare "$mod" mac-core "$mod"
 	fi
 	without_space_age "$mod"
-	run "$mod" "${scenario[@]}" &
+	run "$mod" "${scenario[@]}" "${suite%:*}" &
 	runs+=($!)
 done
 
@@ -94,7 +100,7 @@ done
 prepare tabs mac-crafting-tabs
 ln -s "$PWD/tests/mac-tweaks-test-tabs" "$work/tabs/mods/"
 without_space_age tabs
-run tabs "${scenario[@]}" &
+run tabs "${scenario[@]}" tabs &
 runs+=($!)
 
 prepare upgrade mac-core mac-level-gauge mac-offshore-outfall mac-crafting-tabs mac-tweaks

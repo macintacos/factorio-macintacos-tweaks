@@ -1,22 +1,24 @@
--- Runs the tests of the mods that are active, then ends the game. `mise run test` picks the mods and passes what to test
--- in script.test_arg: "mods" for the mods themselves, or "upgrade" for a save from before they were separate mods.
+-- Runs the suites named in script.test_arg, separated by spaces, then ends the game. `mise run test` picks the mods and
+-- the suites that go with them.
 
-if not script.test_arg then
+local wanted = script.test_arg
+if not wanted then
   return
 end
 
-local suites = {}
-if script.test_arg == "upgrade" then
-  suites = { require("__mac-tweaks-tests__.upgrade") }
-else
-  for mod, suite in pairs({
-    ["mac-crafting-tabs"] = "tabs",
-    ["mac-offshore-outfall"] = "outfall",
-    ["mac-level-gauge"] = "gauge",
-  }) do
-    if script.active_mods[mod] then
-      suites[#suites + 1] = require(suite)
-    end
+-- The files of each suite.
+local SUITES = {
+  tabs = { "tabs" },
+  outfall = { "outfall" },
+  gauge = { "gauge" },
+  upgrade = { "upgrade" },
+}
+
+---@type { name: string, run: fun(env: table) }[]
+local files = {}
+for name in wanted:gmatch("%S+") do
+  for _, file in ipairs(SUITES[name] or error("there is no suite " .. name)) do
+    files[#files + 1] = { name = file, run = require("__mac-tweaks-tests__." .. file) }
   end
 end
 
@@ -37,7 +39,7 @@ local function equal(actual, expected, message)
   )
 end
 
--- What the suites want to do later, by the number of ticks after the start.
+-- What the current file wants to do later, by the number of ticks after its start.
 local steps, last_step = {}, 0
 local planned, done = 0, 0
 
@@ -48,14 +50,16 @@ local function at(tick, step)
   last_step = math.max(last_step, tick)
 end
 
-local function prepare_field()
+-- A surface of its own, and a player without a window.
+local function prepare_field(name)
   local player = game.players[1]
-  local surface = game.create_surface("mac-tweaks-tests")
+  local surface = game.create_surface("mac-tweaks-tests-" .. name)
   surface.generate_with_lab_tiles = true
   surface.request_to_generate_chunks({ 0, 0 }, 16)
   surface.request_to_generate_chunks({ 1000, 1000 }, 1)
   surface.force_generate_chunk_requests()
 
+  player.opened = nil
   player.force.character_reach_distance_bonus = 2000
   player.force.create_ghost_on_entity_death = true
   -- The suites put water where they like, which a character wouldn't survive.
@@ -64,15 +68,19 @@ local function prepare_field()
   return surface, player
 end
 
-local start = nil
+local current, start, checks_before = 0, 0, 0
+
+local function start_next(tick)
+  current, start, checks_before = current + 1, tick, checks
+  steps, last_step, planned, done = {}, 0, 0, 0
+  local file = files[current]
+  local surface, player = prepare_field(file.name)
+  file.run({ check = check, equal = equal, at = at, surface = surface, player = player })
+end
 
 script.on_event(defines.events.on_tick, function(event)
-  if not start then
-    start = event.tick
-    local surface, player = prepare_field()
-    for _, suite in ipairs(suites) do
-      suite({ check = check, equal = equal, at = at, surface = surface, player = player })
-    end
+  if current == 0 then
+    start_next(event.tick)
   end
 
   local now = event.tick - start
@@ -80,10 +88,18 @@ script.on_event(defines.events.on_tick, function(event)
     step()
     done = done + 1
   end
-  if now > last_step then
-    -- Half a tick never comes, and neither does one that has passed.
-    equal(done, planned, "steps that ran")
+  if now <= last_step then
+    return
+  end
+
+  local name = files[current].name
+  check(checks > checks_before, name .. " checks something")
+  -- Half a tick never comes, and neither does one that has passed.
+  equal(done, planned, "steps that ran in " .. name)
+  if files[current + 1] then
+    start_next(event.tick)
+  else
     log(("RESULT %d checks, %d failed"):format(checks, failures))
-    script.finish_test(checks > 0 and failures == 0)
+    script.finish_test(failures == 0)
   end
 end)

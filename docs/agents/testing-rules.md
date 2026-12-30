@@ -13,19 +13,25 @@ Factorio 2.1.24 or newer.
 
 ## Writing them
 
-- `tests/mac-tweaks-tests/` is a mod. `control.lua` picks the suites for the mods that are
-  loaded, and calls each with a table: `check` and `equal` to check something,
-  `at(tick, step)` to do something later, and the `surface` and `player` to do it with.
+- `tests/mac-tweaks-tests/` is a mod. `.mise/tasks/test` names the suites of each run, and
+  `SUITES` in `control.lua` says which files belong to a suite.
+- The files run one after another. Each returns a function that gets a table: `check` and
+  `equal` to check something, `at(tick, step)` to do something later, counted from the
+  start of that file, and the `surface` and `player` to do it with.
+- Every file has a surface of its own, so only its own sites and ticks can get in its way.
+  The player's undo history goes on from file to file: undo only what the same file did.
+- A file fails when it checks nothing, or when one of its steps never ran.
 - To open a window, set `player.opened`. To paste settings, call
   `target.copy_settings(source, player)`. To undo, call `player.undo_redo_stack.undo()` a
   tick or more later. All of them raise the events that a real player does.
 - `tests/mac-tweaks-test-tabs/` is the stand-in for other people's mods. What
   `mac-crafting-tabs` should sort goes in there.
-- Suites share one surface, so build in a spot that no other suite uses.
 - Checks describe the behavior in words, because the message is all that a failure shows.
 - A bug fix starts with a check that fails.
-- For a new mod, add a suite, list it in `control.lua`, add the mod as an optional
-  dependency in `info.json`, and add it to the runs in `.mise/tasks/test`.
+- For a new file, add its name to its suite in `control.lua`.
+- For a new mod, add a suite to `control.lua`, add the mod as an optional dependency in
+  `info.json`, and add the suite to the runs in `.mise/tasks/test`. The suite has to stop
+  with an error when its mod is missing. A `require` of one of the mod's files does that.
 
 ## What they can't reach
 

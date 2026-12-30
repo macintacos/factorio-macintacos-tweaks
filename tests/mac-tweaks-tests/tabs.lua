@@ -1,5 +1,9 @@
 -- Tests of the tabs in the crafting menu. Which ones exist depends on the mods, so each part looks at the active ones.
 
+if not script.active_mods["mac-crafting-tabs"] then
+  error("mac-crafting-tabs is turned off")
+end
+
 local RAILWAY, CIRCUIT, TRANSPORT =
   "mobile-factory-trains-railway", "circuit", "transport"
 
