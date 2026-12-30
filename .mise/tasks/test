@@ -23,7 +23,9 @@ prepare() {
 	local home="$work/$1" mod
 	shift
 	mkdir -p "$home/mods"
-	printf '[path]\nread-data=%s\nwrite-data=%s\n' "$FACTORIO_DATA" "$home" >"$home/config.ini"
+	# A crash log holds local paths with your user name, and the game would send it to its developers.
+	printf '[path]\nread-data=%s\nwrite-data=%s\n[other]\nenable-crash-log-uploading=false\n' \
+		"$FACTORIO_DATA" "$home" >"$home/config.ini"
 	ln -s "$PWD/tests/mac-tweaks-tests" "$home/mods/"
 	for mod in "$@"; do
 		ln -s "$PWD/dist/$mod"_[0-9]*.zip "$home/mods/"
