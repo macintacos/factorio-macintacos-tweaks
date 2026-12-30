@@ -119,6 +119,17 @@ return function(env)
         )
       end
     end
+    if script.active_mods["mac-tweaks-test-tabs"] then
+      check(
+        before(recipes["solid-fuel-from-wood"], recipes["solid-fuel-from-coal"]),
+        "recipes for the same fuel keep the order they had"
+      )
+      equal(
+        recipes["solid-fuel-in-secret"].group.name,
+        "intermediate-products",
+        "tab of a hidden recipe for a fuel"
+      )
+    end
   else
     equal(
       items["solid-fuel"].group.name,

@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "title": "Mac's Tweaks test tabs",
   "author": "macintacos",
-  "description": "Adds what mac-crafting-tabs looks for: the tabs of other mods, and some of the items it puts there.",
+  "description": "Adds what mac-crafting-tabs looks for: the tabs of other mods, and some of the items and recipes it puts there.",
   "factorio_version": "2.1",
   "dependencies": [
     "base"
