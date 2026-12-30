@@ -13,7 +13,7 @@ builds them and copies them into this machine's Factorio.
 | `tests/saves/` | Saves from released versions, for the upgrade test |
 | `art/` | Python scripts that render and pack the sprites with Blender |
 | `blueprints/` | Blueprint strings, exactly as the game exported them |
-| `design/` | What the windows should look like, and why |
+| `design/` | What windows and buildings should look like, and why |
 | `docs/agents/` | Rules for one area of the repository each |
 | `.mise/tasks/`, `scripts/` | The tasks, and what they share |
 
@@ -59,7 +59,7 @@ file whose exit matches your change before you edit that area.
   > touch
 touch: Load every file whose area the change touches
   a mod: Lua code, prototypes, locale, versions, changelogs, or a new mod > mods
-  what a player sees in a window: layout, styles, wording, states > design
+  what a player sees: windows, wording, messages, and what a building shows > design
   tests, or how to prove that a change works > testing
   sprites, or the scripts that render them > art
   any doc: which one to update, and how > documentation

@@ -14,7 +14,7 @@ edit: Edit every doc the change affects
   how mods are built, versioned or upgraded > mods-rules
   how tests run, or what they can't reach > testing-rules
   how sprites are rendered or packed > art-rules
-  how a window looks, is worded or behaves > design
+  how a window looks, is worded or behaves, or what a building shows > design
   a doc is added, renamed or removed > documentation-rules
 readme: Edit README.md
   > done
@@ -58,8 +58,8 @@ done!: Commit the docs together with the change they describe
   `.mise/tasks/test` and `tests/mac-tweaks-tests/control.lua`.
 - **`docs/agents/art-rules.md`:** how to change sprites. Changes with `art/` and
   `.mise/tasks/render`.
-- **`design/`:** how windows look and why. `design/README.md` is its index and says how to
-  update each page.
+- **`design/`:** how windows and buildings look, and why. `design/README.md` is its index
+  and says how to update each page.
 
 ## Writing
 
