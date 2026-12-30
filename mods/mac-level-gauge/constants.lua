@@ -21,6 +21,8 @@ return {
   },
   power_kilowatts = 5,
   max_levels = 10,
+  -- Stands in the settings where there is no signal, so it can't be measured itself.
+  marker = "signal-info",
   -- Sprites on the buttons in the window.
   icons = "mac-level-gauge-window-",
 }

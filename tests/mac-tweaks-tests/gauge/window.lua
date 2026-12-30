@@ -344,6 +344,12 @@ return function(env)
     send("pick", measured, { type = "virtual", name = "signal-everything" })
     equal(config_of(edited).signal.name, "copper-plate", "can't measure everything")
     equal(measured.elem_value.name, "copper-plate", "and the button shows that")
+    send("pick", measured, { type = "virtual", name = "signal-info" })
+    equal(
+      (config_of(edited).signal or {}).name,
+      "copper-plate",
+      "can't measure the signal that marks empty settings"
+    )
     if not content.chooser.visible then
       send("click", rows.swatch1)
     end

@@ -1,6 +1,7 @@
 -- What the elements of the window do to the settings of a gauge.
 
 local signals = require("__mac-core__.scripts.signals")
+local constants = require("__mac-level-gauge__.constants")
 local bands = require("__mac-level-gauge__.scripts.bands")
 local colors = require("__mac-level-gauge__.scripts.colors")
 local palette = require("__mac-level-gauge__.scripts.palette")
@@ -123,6 +124,8 @@ local SIGNALS = {
   measured = function(config, signal)
     if signals.is_wildcard(signal) then
       return "no-wildcards"
+    elseif signal and signal.name == constants.marker then
+      return "no-marker"
     end
     config.signal = signal
     return nil

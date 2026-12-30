@@ -26,7 +26,7 @@ local settings = {}
 ---@field full number the amount at the top
 ---@field bands GaugeBand[]
 
-local MARKER = "signal-info"
+local MARKER = constants.marker
 local CUSTOM = { type = "virtual", name = "signal-white" }
 local FIRST_BAND = 3
 -- The ends of the scale, unless somebody sets other ones.
