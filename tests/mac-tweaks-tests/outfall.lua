@@ -524,10 +524,28 @@ return function(env)
       end
     end
     surface.set_tiles(tiles, true, true, true, true)
-    if buried.valid then
-      equal(buried.get_recipe(), nil, "stops when the water is filled in")
-      check(buried.custom_status, "says why it stopped")
+    check(buried.valid, "stays when the water is filled in")
+    equal(buried.get_recipe(), nil, "stops when the water is filled in")
+    check(buried.custom_status, "says why it stopped")
+  end)
+
+  local landlocked, lposition = place(tile_of["water"], "north", "water")
+  at(100, function()
+    local tiles = {}
+    for _, x in pairs({ -0.5, 0.5 }) do
+      tiles[#tiles + 1] =
+        { name = "landfill", position = { lposition.x + x, lposition.y - 1.5 } }
     end
+    surface.set_tiles(tiles, true, true, true, true)
+    equal(landlocked.get_recipe(), nil, "stops at landfill")
+    for _, tile in pairs(tiles) do
+      player.mine_tile(surface.get_tile(tile.position[1], tile.position[2]))
+    end
+    equal(
+      landlocked.get_recipe() and landlocked.get_recipe().name,
+      "mac-outfall-water",
+      "goes on when the landfill is mined"
+    )
   end)
 
   -- Unlock ------------------------------------------------------------------------------------------------------------

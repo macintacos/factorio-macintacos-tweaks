@@ -5,6 +5,8 @@ Date: 2026-12-29
     - The offshore outfall is a mod of its own. Up to 0.8.0 it was part of Mac's Tweaks. Outfalls in existing saves keep their settings.
     - The Set and Reset conditions gray out completely while the SR latch is off.
     - The SR latch panel shows the state of the latch at the top, also while the latch is off. A number that can't be read turns red and changes nothing, instead of counting as 0.
+  Bugfixes:
+    - Fixed that an outfall stayed off after the landfill in front of it was mined.
 ---------------------------------------------------------------------------------------------------
 Version: 0.5.1
 Date: 2026-12-27
