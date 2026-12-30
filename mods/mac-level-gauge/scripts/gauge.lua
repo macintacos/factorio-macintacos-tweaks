@@ -120,7 +120,11 @@ local function refresh(entity)
   record.config = config
   record.status = nil
   reading.restart(record)
-  record.display = display.draw(entity, config, record.display)
+  local old = record.display
+  record.display = display.draw(entity, config, old)
+  if old then
+    display.resume(record.display, old)
+  end
   read(record, game.tick)
   return record
 end

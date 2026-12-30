@@ -8,6 +8,7 @@ Date: 2026-12-29
     - The ready-made colors have tooltips with their names.
   Bugfixes:
     - Fixed that the game crashed when it loaded a save with a powered gauge after the mod was removed.
+    - Fixed that a gauge went dark while a slider in its window was dragged.
     - Fixed that a gauge kept showing pasted settings after the paste was undone.
     - Fixed that the window stayed open for good when the player died.
     - Fixed that a gauge lost all its levels when the mod of the measured signal was removed.

@@ -247,6 +247,23 @@ function display.set_wave(shown, wave)
   end
 end
 
+--- Lights a gauge that was drawn from scratch the way it was before. Otherwise its colors would climb up from the bottom
+--- again with every change to its settings, and it would stay dark while somebody drags a slider.
+---@param shown GaugeDisplay
+---@param old GaugeDisplay
+function display.resume(shown, old)
+  if not old.band then
+    return
+  end
+  shown.band, shown.wave = bands.at(shown.config, shown.position), old.wave
+  shown.lights = shown.band and lights_at(shown.position) or 0
+  show_lamp(shown)
+  for index, row in ipairs(shown.rows) do
+    row.band = shown.band
+    show_row(shown, index)
+  end
+end
+
 -- Levels -------------------------------------------------------------------------------------------------------------
 
 ---@param shown GaugeDisplay

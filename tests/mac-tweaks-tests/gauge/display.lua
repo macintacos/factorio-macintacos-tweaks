@@ -159,6 +159,22 @@ return function(env)
     equal(shown(changing).lights, 41, "a small step switches a light on")
   end)
 
+  -- Setting it up while it shows something ------------------------------------------------------------------------------
+  -- Somebody drags a slider in its window, so the settings change every other tick.
+  local dragged = rig(800)
+  local fewest = 100
+  for tick = SETTLED, SETTLED + 40, 2 do
+    at(tick, function()
+      reload(dragged)
+    end)
+    at(tick + 1, function()
+      fewest = math.min(fewest, shown(dragged).lights)
+    end)
+  end
+  at(SETTLED + 42, function()
+    equal(fewest, 80, "stays lit while its settings change")
+  end)
+
   -- The status dot has the color the user chose, as far as the game has one ----------------------------------------------
   local dots = {
     ["signal-red"] = "red",
