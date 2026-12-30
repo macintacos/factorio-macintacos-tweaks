@@ -479,11 +479,12 @@ class Render(unittest.TestCase):
         copy_task("render", root)
         write_command(root / "bin", "uv", uv)
         return subprocess.Popen(
-            ["bash", "render"],
+            [sys.executable, "render"],
             cwd=root,
             env={
                 **os.environ,
                 "PATH": f"{root / 'bin'}:{os.environ['PATH']}",
+                "PYTHONPATH": str(root),
                 "WORK": str(root / "work"),
                 "usage_what": "gauge",
             },
@@ -509,19 +510,19 @@ class Render(unittest.TestCase):
             assert_all_end(self, pids)
 
     def test_says_where_the_log_is_when_a_job_fails(self) -> None:
-        """The other jobs end too, and nothing is packed."""
+        """It doesn't wait for the jobs before it. They end too, and nothing is packed."""
         with TemporaryDirectory() as folder:
             root = Path(folder)
             pids, packed = root / "pids", root / "packed"
             render = self.start(
                 root,
                 f"""case $* in
-                *north*slider*) sleep 1; exit 3 ;;
+                *iconlit*) sleep 1; exit 3 ;;
                 *mac_tweaks_art.pack*) touch '{packed}' ;;
                 *mac_tweaks_art*) echo $$ >>'{pids}'; exec sleep 30 ;;
                 esac""",
             )
-            output, _ = render.communicate(timeout=60)
+            output, _ = render.communicate(timeout=10)
             self.assertNotEqual(render.returncode, 0)
             self.assertIn(str(root / "work" / "render.log"), output)
             self.assertFalse(packed.exists())
