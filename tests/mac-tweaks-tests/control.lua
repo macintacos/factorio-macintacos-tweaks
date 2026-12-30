@@ -10,7 +10,12 @@ end
 local SUITES = {
   core = { "core" },
   tabs = { "tabs" },
-  outfall = { "outfall.machine", "outfall.latch", "outfall.old_saves" },
+  outfall = {
+    "outfall.machine",
+    "outfall.latch",
+    "outfall.settings",
+    "outfall.old_saves",
+  },
   gauge = {
     "gauge.display",
     "gauge.screens",

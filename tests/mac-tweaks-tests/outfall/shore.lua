@@ -8,6 +8,7 @@ local DIRECTIONS = {
   west = { defines.direction.west, -1, 0 },
 }
 local LAND = prototypes.tile["grass-1"] and "grass-1" or "landfill"
+local TAG = "mac-offshore-outfall-latch"
 local A = { type = "virtual", name = "signal-A" }
 
 return function(env)
@@ -83,16 +84,27 @@ return function(env)
     return outfall, position, d
   end
 
+  -- An outfall on water that starts with these latch settings, built from a ghost.
+  local function latched(config)
+    local ghost, position, d = place("water", "north", nil, {
+      name = "entity-ghost",
+      inner_name = OUTFALL,
+      tags = { [TAG] = config },
+    })
+    local _, outfall = ghost.revive({ raise_revive = true })
+    return outfall, position, d
+  end
+
   local RED = defines.wire_connector_id.circuit_red
-  local function wired_signal(outfall, position, d)
+  local function wired_signal(outfall, position, d, wire)
     local combinator = surface.create_entity({
       name = "constant-combinator",
       position = { position.x - d[2] * 2 + d[3] * 2, position.y - d[3] * 2 + d[2] * 2 },
       force = "player",
     })
     combinator
-      .get_wire_connector(RED, true)
-      .connect_to(outfall.get_wire_connector(RED, true))
+      .get_wire_connector(wire or RED, true)
+      .connect_to(outfall.get_wire_connector(wire or RED, true))
     local section = combinator.get_or_create_control_behavior().get_section(1)
     return function(name, value)
       section.set_slot(
@@ -105,6 +117,7 @@ return function(env)
   return {
     site = site,
     place = place,
+    latched = latched,
     wired_signal = wired_signal,
     DIRECTIONS = DIRECTIONS,
     LAND = LAND,
@@ -114,6 +127,6 @@ return function(env)
       set = { signal = A, comparator = ">", constant = 100 },
       reset = { signal = A, comparator = "<", constant = 20 },
     },
-    TAG = "mac-offshore-outfall-latch",
+    TAG = TAG,
   }
 end

@@ -1,6 +1,8 @@
 -- Tests of the outfall as a machine: its fluids, flow, placement, power, circuit condition and recipe.
 
 local make_shore = require("__mac-tweaks-tests__.outfall.shore")
+local handlers = require("__mac-offshore-outfall__.scripts.outfall").events
+
 local OUTFALL = "mac-offshore-outfall"
 local RED = defines.wire_connector_id.circuit_red
 
@@ -226,6 +228,11 @@ return function(env)
     prototypes.entity["pump"].get_max_energy_usage() * 2,
     "uses as much power as two pumps"
   )
+  equal(
+    prototypes.entity[OUTFALL].electric_energy_source_prototype.drain,
+    prototypes.entity["pump"].electric_energy_source_prototype.drain * 2,
+    "and drains as much as two when it stands still"
+  )
 
   local right = place(tile_of["water"], "north", "water", { inlet = 0.5 })
   at(60, function()
@@ -293,6 +300,13 @@ return function(env)
         "mac-outfall-water",
         "recipe survives 'Set recipe'"
       )
+      player.opened = stubborn
+      player.opened = nil
+      equal(
+        stubborn.get_or_create_control_behavior().circuit_set_recipe,
+        false,
+        "'Set recipe' is unticked when the window closes"
+      )
     end)
   end
 
@@ -334,6 +348,33 @@ return function(env)
       "goes on when the landfill is mined"
     )
   end)
+
+  -- Built by hand, and by others ---------------------------------------------------------------------------------------
+  local free = site(tile_of["water"], "north")
+  at(20, function()
+    local from = player.position
+    player.teleport({ free.x, free.y + 4 })
+    player.cursor_stack.set_stack({ name = OUTFALL, count = 1 })
+    player.build_from_cursor({ position = free, direction = defines.direction.north })
+    player.clear_cursor()
+    player.teleport(from)
+    local built = surface.find_entities_filtered({ name = OUTFALL, position = free })[1]
+    equal(
+      built and built.get_recipe() and built.get_recipe().name,
+      "mac-outfall-water",
+      "recipe of an outfall that was built by hand"
+    )
+  end)
+  -- Real robots and platforms would take too much to set up.
+  for _, event in pairs({
+    "on_robot_built_entity",
+    "on_space_platform_built_entity",
+    "on_robot_mined_entity",
+    "on_robot_built_tile",
+    "on_robot_mined_tile",
+  }) do
+    check(handlers[defines.events[event]], "listens to " .. event)
+  end
 
   -- Unlock ------------------------------------------------------------------------------------------------------------
   local function unlockers(recipe)

@@ -2,6 +2,7 @@
 
 local make_shore = require("__mac-tweaks-tests__.outfall.shore")
 local handlers = require("__mac-offshore-outfall__.scripts.outfall").events
+local latch = require("__mac-offshore-outfall__.scripts.latch")
 local latch_panel = require("__mac-offshore-outfall__.scripts.panel")
 
 local OUTFALL = "mac-offshore-outfall"
@@ -77,6 +78,63 @@ return function(env)
   end)
 
   local unlatched = place(WATER, "east")
+  local green, gposition, gd = shore.latched(LATCH)
+  local gsend =
+    wired_signal(green, gposition, gd, defines.wire_connector_id.circuit_green)
+  gsend("signal-A", 150)
+  at(20, function()
+    equal(green.disabled_by_script, false, "a latch listens to the green wire")
+    for comparator, expected in pairs({
+      [">"] = "false false true",
+      ["<"] = "true false false",
+      ["="] = "false true false",
+      ["≥"] = "false true true",
+      ["≤"] = "true true false",
+      ["≠"] = "true false true",
+    }) do
+      local results = {}
+      for constant = 151, 149, -1 do
+        local config = latch.default_config()
+        config.set = { signal = A, comparator = comparator, constant = constant }
+        results[#results + 1] = tostring(latch.next_state(green, config, false))
+      end
+      equal(
+        table.concat(results, " "),
+        expected,
+        "150 " .. comparator .. " 151, 150 and 149"
+      )
+    end
+  end)
+
+  -- With a condition as well --------------------------------------------------------------------------------------------
+  local double, dposition, dd = place(WATER, "north", "water")
+  double.copy_settings(green, player)
+  local double_behavior = double.get_or_create_control_behavior()
+  double_behavior.circuit_enable_disable = true
+  double_behavior.circuit_condition =
+    { first_signal = A, comparator = "<", constant = 200 }
+  local dsend = wired_signal(double, dposition, dd)
+  for index, case in ipairs({
+    { 150, true, "the latch is on and the condition is met" },
+    { 250, false, "only the latch is on" },
+    { 10, false, "only the condition is met" },
+  }) do
+    local pumped
+    at(index * 40, function()
+      dsend("signal-A", case[1])
+    end)
+    at(index * 40 + 10, function()
+      pumped = double.products_finished
+    end)
+    at(index * 40 + 30, function()
+      equal(
+        double.products_finished > pumped,
+        case[2],
+        "whether it runs when " .. case[3]
+      )
+    end)
+  end
+
   -- The latch panel ---------------------------------------------------------------------------------------------------
   at(100, function()
     player.opened = both
@@ -114,6 +172,15 @@ return function(env)
       equal(field.style.name, "invalid_value_textfield", "panel: and turns red")
       equal(type_in("-12"), -12, "panel: a whole one counts")
       equal(field.style.name, "textbox", "panel: and isn't red any more")
+
+      conditions.set.comparison.selected_index = 4
+      content.use_latch.state = false
+      local _, edited = latch_panel.edited_config(
+        { element = content.use_latch, player_index = player.index },
+        before
+      )
+      equal(edited and edited.set.comparator, "≥", "panel: takes the comparator")
+      equal(edited and edited.enabled, false, "panel: takes the checkbox")
 
       local picker = conditions.reset.watched_signal
       picker.elem_value = { type = "virtual", name = "signal-each" }
@@ -196,8 +263,36 @@ return function(env)
     equal(field.style.name, "textbox", "panel: which isn't red")
     fill_in(defines.events.on_gui_confirmed, "99999999999")
     equal(field.text, "2147483647", "panel: Enter shows the most a wire can carry")
+
+    local somebody_else = player.index + 1
+    field.text = "5"
+    latch_panel.refresh(ghost_outfall, { config = LATCH, on = false }, somebody_else)
+    equal(field.text, "100", "panel: shows what somebody else types")
+
+    local content = player.gui.relative.mac_outfall_latch.content
+    content.use_latch.state = false
+    local name = defines.events.on_gui_checked_state_changed
+    handlers[name]({
+      name = name,
+      element = content.use_latch,
+      player_index = player.index,
+    })
+    equal(ghost_outfall.tags[TAG].enabled, false, "panel: the checkbox counts at once")
     player.opened = nil
     ghost_outfall.destroy()
+  end)
+
+  at(160, function()
+    player.opened = green
+    gsend("signal-A", 10)
+  end)
+  at(165, function()
+    equal(
+      player.gui.relative.mac_outfall_latch.content.latch_state.status_text.caption[1],
+      "mac-outfall.state-off",
+      "an open panel follows the latch"
+    )
+    player.opened = nil
   end)
 
   -- Death ---------------------------------------------------------------------------------------------------------------

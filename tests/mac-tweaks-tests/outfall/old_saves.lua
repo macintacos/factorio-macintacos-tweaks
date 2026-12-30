@@ -6,7 +6,8 @@ local upgrade = require("__mac-offshore-outfall__.scripts.upgrade")
 
 local OUTFALL = "mac-offshore-outfall"
 local WATER = "water"
-local RED = defines.wire_connector_id.circuit_red
+local RED, GREEN =
+  defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
 
 return function(env)
   local equal, at, surface, player = env.equal, env.at, env.surface, env.player
@@ -27,13 +28,17 @@ return function(env)
       },
     })
     storage._migrated = {
-      ["factorio-macintacos-tweaks"] = { outfall_latches = { "kept" } },
+      ["factorio-macintacos-tweaks"] = {
+        outfall_latches = { "kept" },
+        outfall_latched = { "at work" },
+      },
     }
     upgrade.adopt_predecessor()
     equal(player.gui.screen.left_open, nil, "closes a window of the old mod")
     equal(player.gui.relative.left_open, nil, "closes a panel of the old mod")
     equal(storage.latches[1], "kept", "takes over the settings of the old mod")
-    storage.latches = {}
+    equal(storage.latched[1], "at work", "and which of its latches are in use")
+    storage.latches, storage.latched = {}, {}
   end)
 
   -- Outfalls from before 0.5.0 ------------------------------------------------------------------------------------------
@@ -45,6 +50,12 @@ return function(env)
       local name = "an outfall on " .. size .. ", facing " .. direction .. ", "
       local old, stand, facing = place(WATER, direction)
       wired_signal(old, stand, facing)
+      wired_signal(old, stand, facing, GREEN)
+      old.health = 150
+      local condition =
+        { first_signal = LATCH.set.signal, comparator = "<", constant = 7 }
+      local behavior = old.get_or_create_control_behavior()
+      behavior.circuit_enable_disable, behavior.circuit_condition = true, condition
       latches.set(old, LATCH, true)
       local function from_center(ahead, across)
         return {
@@ -75,6 +86,12 @@ return function(env)
         equal(new[1].direction, facing[1], name .. "keeps its direction")
         local wires = new[1].get_wire_connector(RED, true).connection_count
         equal(wires, 1, name .. "keeps its wire")
+        wires = new[1].get_wire_connector(GREEN, true).connection_count
+        equal(wires, 1, name .. "keeps its green wire")
+        equal(new[1].health, 150, name .. "keeps its health")
+        behavior = new[1].get_or_create_control_behavior()
+        equal(behavior.circuit_enable_disable, true, name .. "keeps 'Enable if'")
+        equal(behavior.circuit_condition.constant, 7, name .. "keeps its condition")
         equal(latches.view(new[1]).config.set.constant, 100, name .. "keeps its latch")
         equal(latches.view(new[1]).on, true, name .. "keeps what the latch remembers")
       end
@@ -88,4 +105,27 @@ return function(env)
       equal(dropped[1] and dropped[1].stack.name, "pipe", name .. "drops the pipe")
     end
   end
+
+  local squeezed, stand = place(WATER, "north")
+  squeezed.teleport({ stand.x, stand.y - 0.5 }, nil, false, false)
+  surface.create_entity({
+    name = "steel-chest",
+    position = { stand.x - 0.5, stand.y + 0.5 },
+    force = "player",
+  })
+  surface.create_entity({
+    name = "pipe",
+    position = { stand.x + 0.5, stand.y + 0.5 },
+    force = "player",
+  })
+  upgrade.enlarge(squeezed)
+  local around = { { stand.x - 4, stand.y - 4 }, { stand.x + 4, stand.y + 4 } }
+  equal(squeezed.valid, false, "an old outfall without room is taken down")
+  local item = surface.find_entities_filtered({ type = "item-entity", area = around })[1]
+  equal(item and item.stack.name, OUTFALL, "and handed back as an item")
+  equal(
+    #surface.find_entities_filtered({ type = "pipe", area = around }),
+    1,
+    "the pipe behind it stays"
+  )
 end
