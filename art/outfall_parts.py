@@ -791,12 +791,12 @@ def sluice_gate(model: Model, plan: Plan) -> None:
         model.box(
             (side * (pw + 0.03), yg, zc + 0.05), (0.15, 0.12, 0.04), "steel", None, 0.008
         )
-        model.box(
-            (0, yg, level(0.49)),
-            (2 * CHUTE_HALF + 0.10, 0.05, 0.13),
-            "steel",
-            bevel=0.012,
-        )
+    model.box(
+        (0, yg, level(0.49)),
+        (2 * CHUTE_HALF + 0.10, 0.05, 0.13),
+        "steel",
+        bevel=0.012,
+    )
     for i in range(4):
         model.box(
             ((i - 1.5) * 0.21, yg, level(0.49)),

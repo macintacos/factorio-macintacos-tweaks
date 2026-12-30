@@ -1,16 +1,26 @@
 """Tests of the scripts in art/. They build the models with Blender and render nothing."""
 
 import math
+from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import bpy
+import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
 import outfall
-from layout import DIRECTIONS, TILES
+from gauge import Gauge
+from layout import DIRECTIONS, TILES, View
 from outfall import FALLS, Outfall
-from studio import Studio
+from studio import Studio, reset_blender
+
+
+def shape(item: Any) -> tuple[str, bytes]:
+    """The part that a mesh belongs to, and where its corners are."""
+    corners = [item.matrix_world @ v.co for v in item.data.vertices]
+    return item["part"], np.round(corners, 4).tobytes()
 
 
 def set_up(options: str) -> tuple[Outfall, Studio]:
@@ -60,6 +70,19 @@ def test_crop_fits_what_the_camera_sees() -> None:
                 assert 0.04 < tiles < 0.07, (
                     f"{options}: {tiles:.3f} tiles of room to the {side} of the {name}"
                 )
+
+
+def test_no_mesh_is_there_twice() -> None:
+    """Equal meshes in one place shade each other and leave noise."""
+    for direction in DIRECTIONS:
+        for icon in (False, True):
+            for model in (Outfall, Gauge):
+                reset_blender()
+                machine = model(View(direction, angled=icon), icon=icon)
+                bpy.context.view_layer.update()
+                shapes = Counter(shape(item) for item in machine.meshes)
+                twice = [part for (part, _), count in shapes.items() if count > 1]
+                assert not twice, f"{model.__name__}, {direction}: {twice} built twice"
 
 
 def main() -> None:
