@@ -1,277 +1,202 @@
-"""Crops rendered frames into sprite sheets, builds the icon and writes sizes and shifts to sprites.lua."""
+"""Packs the rendered frames of the offshore outfall into its sprite sheets.
 
-import sys, os, math
-from PIL import Image, ImageFilter, ImageEnhance, ImageChops
-from scipy.ndimage import binary_dilation, binary_opening, gaussian_filter
+Also builds its icon, the thumbnail of the mod pack and sprites.lua.
+"""
+
+import argparse
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Final
+
 import numpy as np
+from PIL import Image, ImageFilter
+from scipy.ndimage import binary_dilation, gaussian_filter
+
 from grade import grade, halve
+from layout import DIRECTIONS, FRAMES, SPRITE_PIXELS, TILES
+from sheets import (
+    Array,
+    SheetWriter,
+    additive,
+    alpha,
+    bounds,
+    bright,
+    burnt,
+    contact_shade,
+    grid,
+    icon,
+    light_of,
+    open_picture,
+    picture,
+    pixels,
+    recolored,
+    shadow,
+    square,
+    with_alpha,
+)
 
-ren, flu, repo = sys.argv[1:4]
-gdir = f"{repo}/mods/mac-offshore-outfall/graphics"
-os.makedirs(gdir, exist_ok=True)
-D = ["north", "east", "south", "west"]
-T = 7
-NF = 32
-meta = {}
-arr = lambda im: np.asarray(im, dtype=np.float32)
-pic = lambda a: Image.fromarray(np.clip(a + 0.5, 0, 255).astype("uint8"), "RGBA")
+# Where the machine points on the screen: to the right, and down.
+AHEAD: Final = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
+
+RGB = tuple[float, float, float]
 
 
-def load(p, px):
-    a = arr(Image.open(p).convert("RGBA")).copy()
-    k = a.shape[0] // (T * px)
-    a[..., :3] *= a[..., 3:] / 255
-    a = a.reshape(T * px, k, T * px, k, 4).mean((1, 3))
-    al = a[..., 3:]
-    a[..., :3] = np.where(al > 0.5, a[..., :3] * 255 / np.maximum(al, 0.5), 0)
-    return pic(a)
+def shadow_on_water(frames: Path, direction: str) -> Image.Image:
+    """The shadow of the machine, weaker where it falls on water."""
+    x, y = grid()
+    right, down = AHEAD[direction]
+    ahead = x * right + y * down
+    fade = 1 - 0.35 * np.clip((ahead - 0.95) / 0.5, 0, 1)
+    cast = alpha(halve(open_picture(frames / f"{direction}-shadow-00.png"))) / 255
+    contact = contact_shade(halve(open_picture(frames / f"{direction}-contact-00.png")))
+    return shadow(cast * fade, contact * fade * fade)
 
 
-def bbox(ims, lo=3):
-    m = np.max([np.asarray(i.getchannel("A")) for i in ims], 0) > lo
-    y, x = np.where(m)
-    return [x.min(), y.min(), x.max() + 1, y.max() + 1]
+def cut_to_light(frames: Sequence[Image.Image], floor: int) -> list[Image.Image]:
+    """Makes everything transparent that adds less light than the floor."""
+    return [with_alpha(i, np.where(bright([i], floor), 255, 0)) for i in frames]
 
 
-def save(key, ims, px, line=8, lo=3):
-    b = bbox(ims, lo)
-    b = [max(0, b[0] - 2), max(0, b[1] - 2), min(T * px, b[2] + 2), min(T * px, b[3] + 2)]
-    if (b[2] - b[0]) % 2:
-        b[2] += 1
-    if (b[3] - b[1]) % 2:
-        b[3] += 1
-    w, h = b[2] - b[0], b[3] - b[1]
-    n = len(ims)
-    line = min(line, n)
-    S = Image.new("RGBA", (w * line, h * math.ceil(n / line)))
-    for i, im in enumerate(ims):
-        S.paste(im.crop(b), (w * (i % line), h * (i // line)))
-    S.save(f"{gdir}/{key}.png", optimize=True)
-    meta[key] = dict(
-        width=w,
-        height=h,
-        frame_count=n,
-        line_length=line,
-        scale=32 / px,
-        shift=((b[0] + b[2]) / 2 / px - T / 2, (b[1] + b[3]) / 2 / px - T / 2),
+def pack_direction(sheets: SheetWriter, frames: Path, fluid: Path, name: str) -> None:
+    """Packs the sheets of one direction."""
+
+    def rendered(layer: str, frame: int = 0) -> Image.Image:
+        return open_picture(frames / f"{name}-{layer}-{frame:02d}.png")
+
+    def simulated(layer: str) -> list[Image.Image]:
+        return [Image.open(fluid / f"{name}-{layer}-{f:02d}.png") for f in range(FRAMES)]
+
+    body = grade(rendered("body"))
+    sheets.save(f"{name}-body", [body])
+    sheets.save(f"{name}-shadow", [shadow_on_water(frames, name)])
+    sheets.save(f"{name}-wheel", [grade(rendered("moving", f)) for f in range(FRAMES)])
+
+    pool = [halve(rendered("fluid", f)) for f in range(FRAMES)]
+    sheets.save(f"{name}-pool", pool)
+    # what covers the fluid when the outfall is off
+    wet = binary_dilation(np.max([alpha(i) for i in pool], 0) > 0, iterations=2)
+    sheets.save(f"{name}-dry", [with_alpha(body, alpha(body) * wet)])
+
+    gloss = [light_of(halve(rendered("gloss", f))) for f in range(FRAMES)]
+    gloss = [additive(np.minimum(light * 0.9, 95)) for light in gloss]
+    sheets.save(f"{name}-gloss", cut_to_light(gloss, 6))
+    lamps = light_of(halve(rendered("led")))
+    lamps = lamps + 0.55 * gaussian_filter(lamps, 2.2) * 2.2  # the glow around them
+    sheets.save(f"{name}-lamps", cut_to_light([additive(lamps)], 3))
+    lit = additive(light_of(halve(rendered("lit"))) * 0.8)
+    sheets.save(f"{name}-lit", cut_to_light([lit], 3))
+
+    jets = simulated("jet")
+    if name != "south":  # the machine stands in front of its own water
+        front = 1 - alpha(halve(rendered("body"))) / 255
+        jets = [with_alpha(jet, alpha(jet) * front) for jet in jets]
+    sheets.save(f"{name}-jet", jets)
+    sheets.save(f"{name}-foam", simulated("foam"))
+    shine = [additive(shine_of(jet)) for jet in jets]
+    sheets.save(f"{name}-shine", cut_to_light(shine, 6))
+
+
+def shine_of(jet: Image.Image) -> Array:
+    """The light that the brightest streaks of the jet give off if its fluid glows."""
+    a = pixels(jet)
+    return np.clip((a[..., 0] / 255 - 0.60) / 0.34, 0, 1) ** 1.3 * a[..., 3] * 0.36
+
+
+def reflection(frames: Path) -> Image.Image:
+    """Red marks where the water darkens, one variation per direction."""
+    width, height = 132, 192
+    middle = TILES * 32 // 2
+    box = (
+        middle - width // 2,
+        middle - height // 2,
+        middle + width // 2,
+        middle + height // 2,
     )
+    sheet = Image.new("RGBA", (width * len(DIRECTIONS), height))
+    for i, direction in enumerate(DIRECTIONS):
+        body = halve(open_picture(frames / f"{direction}-body-00.png"), 4)
+        blurred = body.getchannel("A").crop(box).filter(ImageFilter.GaussianBlur(5))
+        mark = Image.new("RGBA", (width, height), (255, 0, 0, 0))
+        mark.putalpha(blurred)
+        sheet.paste(mark, (width * i, 0))
+    return sheet
 
 
-def tint(im, c):
-    return pic(arr(im) * np.array([*c, 1], dtype=np.float32))
+def wreck(frames: Path) -> Image.Image:
+    """The wreck on its shadow, as corpses draw none of their own."""
+    cast = alpha(halve(open_picture(frames / "north-shadow-00.png"))) / 255
+    contact = contact_shade(halve(open_picture(frames / "north-contact-00.png")))
+    base = shadow(cast, contact)
+    base.putalpha(base.getchannel("A").point(lambda v: int(v * 0.55)))
+    base.alpha_composite(burnt(grade(open_picture(frames / "north-main-00.png"))))
+    return base
 
 
-def alpha(im, a):
-    a = np.clip(a, 0, 255).astype("uint8")
-    o = im.copy()
-    o.putalpha(Image.fromarray(a))
-    return o
+def portrait(frames: Path) -> Image.Image:
+    """The machine with water in it, for the icon."""
+    size = TILES * SPRITE_PIXELS * 2
 
-
-grid = lambda px: (
-    (np.mgrid[0 : T * px, 0 : T * px][::-1] + 0.5) / px - T / 2
-)  # tiles from the centre, x then y down
-FWD = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
-
-
-def shadow(d, folder, px, water):
-    """The cast shadow plus soft contact shading, weaker where it falls on water."""
-    c = arr(load(f"{ren}/{folder}{d}-shadow-00.png", px).getchannel("A")) / 255
-    k = arr(load(f"{ren}/{folder}{d}-contact-00.png", px).getchannel("A")) / 255
-    k = np.clip((k - 0.03) * 1.15, 0, 1)
-    x, y = grid(px)
-    ahead = x * FWD[d][0] + y * FWD[d][1]
-    if water:
-        f = 1 - 0.35 * np.clip((ahead - 0.95) / 0.5, 0, 1)
-        c = c * f
-        k = k * f * f
-    return pic(
-        np.dstack(
-            [
-                np.zeros((*c.shape, 3)),
-                255 * (1 - (1 - np.clip(c * 1.1, 0, 1)) * (1 - 0.75 * k)),
-            ]
+    def water(name: str, low: RGB, high: RGB) -> Image.Image:
+        """Colors a grey layer of fluid."""
+        a = open_picture(frames / f"{name}.png").resize((size, size), Image.LANCZOS)
+        a = pixels(a)
+        light = np.clip((a[..., :1] / 255 - 0.24) / 0.66, 0, 1)
+        color = (np.array(low) * (1 - light) + np.array(high) * light) * 255
+        return picture(
+            np.concatenate([color, np.clip((a[..., 3:] - 30) * 2.2, 0, 255)], -1)
         )
-    )
+
+    def machine(name: str) -> Image.Image:
+        return recolored(grade(open_picture(frames / f"{name}.png")), 1.05, 1.08)
+
+    image = Image.new("RGBA", (size, size))
+    image.alpha_composite(water("icon-foam-08", (0.12, 0.46, 0.70), (0.80, 0.96, 1)))
+    image.alpha_composite(machine("north-body-00"))
+    image.alpha_composite(water("north-fluid-00", (0.02, 0.26, 0.60), (0.42, 0.80, 1)))
+    gloss = pixels(halve(open_picture(frames / "north-gloss-00.png")))
+    gloss = picture(gloss * np.array([0.35, 0.35, 0.35, 1], dtype=np.float32))
+    shiny = pixels(image).copy()
+    shiny[..., :3] += light_of(gloss)[..., None]
+    image = picture(shiny)
+    image.alpha_composite(water("icon-jet-08", (0.03, 0.28, 0.60), (0.58, 0.88, 1)))
+    image.alpha_composite(machine("north-moving-00"))
+
+    left, top, right, bottom = bounds(alpha(image) > 90)
+    side = max(right - left, bottom - top) * 1.02
+    return square(image, ((left + right) / 2, (top + bottom) / 2), side)
 
 
-def lum(im):
-    a = arr(im)
-    return a[..., :3].mean(-1) * a[..., 3] / 255
+def thumbnail(image: Image.Image) -> Image.Image:
+    """The icon on a dark background, for the mod portal."""
+    down = np.linspace(0, 1, 144)[:, None, None]
+    top, bottom = np.array([[[74, 84, 80, 255]]]), np.array([[[26, 33, 36, 255]]])
+    shade = top * (1 - down) + bottom * down
+    background = picture(np.broadcast_to(shade, (144, 144, 4)))
+    background.alpha_composite(image.resize((132, 132), Image.LANCZOS), (6, 6))
+    return background.convert("RGB")
 
 
-def light(l):
-    l = np.clip(l, 0, 255)
-    return pic(
-        np.dstack([l, l, l, np.full(l.shape, 255.0)])
-    )  # for additive sheets: black adds nothing
+def main() -> None:
+    """Packs everything."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("frames", type=Path, help="what outfall.py rendered")
+    parser.add_argument("fluid", type=Path, help="what fluid.py drew")
+    parser.add_argument("mods", type=Path, help="the folder of the mods")
+    args = parser.parse_args()
+
+    mod = args.mods / "mac-offshore-outfall"
+    graphics = mod / "graphics"
+    sheets = SheetWriter(graphics)
+    for direction in DIRECTIONS:
+        pack_direction(sheets, args.frames, args.fluid, direction)
+    reflection(args.frames).save(graphics / "reflection.png", optimize=True)
+    sheets.save("remnants", [wreck(args.frames / "rem")])
+    sheets.write_lua(mod / "prototypes" / "sprites.lua", "art/pack.py")
+
+    image = portrait(args.frames / "icon")
+    icon(image, (1.0, 1.06, 1.12, 1.15)).save(graphics / "icon.png", optimize=True)
+    thumbnail(image).save(args.mods / "mac-tweaks" / "thumbnail.png", optimize=True)
 
 
-def trim(ims, floor=6):
-    """Additive sheets are cropped by brightness, not by alpha."""
-    for im in ims:
-        a = arr(im).copy()
-        a[..., 3] = np.where(a[..., :3].max(-1) > floor, 255, 0)
-        yield pic(a)
-
-
-def halo(im, r, k):
-    """Lamp lenses with the glow around them."""
-    l = lum(im)
-    return light(l + k * gaussian_filter(l, r) * r)
-
-
-for d in D:
-    big = lambda p, f=0: Image.open(f"{ren}/{d}-{p}-{f:02d}.png").convert("RGBA")
-    raw = halve(big("body"))
-    save(f"{d}-body", [grade(big("body"))], 64)
-    save(f"{d}-shadow", [shadow(d, "", 64, True)], 64)
-    save(f"{d}-wheel", [grade(big("moving", f)) for f in range(NF)], 64)
-    pool = [halve(big("fluid", f)) for f in range(NF)]
-    save(f"{d}-pool", pool, 64)
-    wet = binary_dilation(
-        np.max([np.asarray(im.getchannel("A")) for im in pool], 0) > 0, iterations=2
-    )  # what covers the fluid when the outfall is off
-    dry = grade(big("body"))
-    save(f"{d}-dry", [alpha(dry, arr(dry.getchannel("A")) * wet)], 64)
-    save(
-        f"{d}-gloss",
-        list(
-            trim(
-                light(np.minimum(lum(halve(big("gloss", f))) * 0.9, 95))
-                for f in range(NF)
-            )
-        ),
-        64,
-    )
-    save(f"{d}-lamps", list(trim([halo(halve(big("led")), 2.2, 0.55)], 3)), 64)
-    save(f"{d}-lit", list(trim([light(lum(halve(big("lit"))) * 0.8)], 3)), 64)
-    jets = [Image.open(f"{flu}/{d}-jet-{f:02d}.png") for f in range(NF)]
-    if d != "south":  # the machine stands in front of its own water
-        front = 1 - arr(raw.getchannel("A")) / 255
-        jets = [alpha(j, arr(j.getchannel("A")) * front) for j in jets]
-    save(f"{d}-jet", jets, 64)
-    save(f"{d}-foam", [Image.open(f"{flu}/{d}-foam-{f:02d}.png") for f in range(NF)], 64)
-    save(
-        f"{d}-shine",
-        list(
-            trim(
-                light(
-                    np.clip((arr(j)[..., 0] / 255 - 0.60) / 0.34, 0, 1) ** 1.3
-                    * arr(j)[..., 3]
-                    * 0.36
-                )
-                for j in jets
-            )
-        ),
-        64,
-    )
-# reflection: red marks where the water darkens, one variation per direction
-R = Image.new("RGBA", (132 * 4, 192))
-for i, d in enumerate(D):
-    a = (
-        load(f"{ren}/{d}-body-00.png", 32)
-        .getchannel("A")
-        .crop((112 - 66, 112 - 96, 112 + 66, 112 + 96))
-        .filter(ImageFilter.GaussianBlur(5))
-    )
-    o = Image.new("RGBA", (132, 192), (255, 0, 0, 0))
-    o.putalpha(a)
-    R.paste(o, (132 * i, 0))
-R.save(f"{gdir}/reflection.png", optimize=True)
-# wreckage; corpses draw no separate shadow, so it is part of the picture
-w = grade(Image.open(f"{ren}/rem/north-main-00.png").convert("RGBA"))
-a = w.getchannel("A")
-w = ImageEnhance.Brightness(ImageEnhance.Color(w).enhance(0.72)).enhance(0.72)
-w.putalpha(a)
-base = shadow("north", "rem/", 64, False)
-base.putalpha(base.getchannel("A").point(lambda v: int(v * 0.55)))
-base.alpha_composite(w)
-save("remnants", [base], 64)
-# icon with mipmaps, and the mod thumbnail
-n = T * 128
-big = lambda p: (
-    Image.open(f"{ren}/icon/{p}.png").convert("RGBA").resize((n, n), Image.LANCZOS)
-)
-
-
-def water(p, lo, hi):
-    a = arr(big(p))
-    L = np.clip((a[..., :1] / 255 - 0.24) / 0.66, 0, 1)
-    return pic(
-        np.concatenate(
-            [
-                (np.array(lo) * (1 - L) + np.array(hi) * L) * 255,
-                np.clip((a[..., 3:] - 30) * 2.2, 0, 255),
-            ],
-            -1,
-        )
-    )
-
-
-def bright(im, b, c):
-    a = im.getchannel("A")
-    im = ImageEnhance.Color(ImageEnhance.Brightness(im).enhance(b)).enhance(c)
-    im.putalpha(a)
-    return im
-
-
-def plus(im, l):
-    a = arr(im).copy()
-    a[..., :3] += lum(l)[..., None]
-    return pic(a)
-
-
-C = Image.new("RGBA", (n, n))
-C.alpha_composite(water("icon-foam-08", (0.12, 0.46, 0.70), (0.80, 0.96, 1)))
-C.alpha_composite(
-    bright(grade(Image.open(f"{ren}/icon/north-body-00.png").convert("RGBA")), 1.05, 1.08)
-)
-C.alpha_composite(water("north-fluid-00", (0.02, 0.26, 0.60), (0.42, 0.80, 1)))
-C = plus(
-    C,
-    tint(
-        halve(Image.open(f"{ren}/icon/north-gloss-00.png").convert("RGBA")),
-        (0.35, 0.35, 0.35),
-    ),
-)
-C.alpha_composite(water("icon-jet-08", (0.03, 0.28, 0.60), (0.58, 0.88, 1)))
-C.alpha_composite(
-    bright(
-        grade(Image.open(f"{ren}/icon/north-moving-00.png").convert("RGBA")), 1.05, 1.08
-    )
-)
-b = bbox([C], 90)
-s = max(b[2] - b[0], b[3] - b[1]) * 1.02
-cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
-C = C.crop((int(cx - s / 2), int(cy - s / 2), int(cx + s / 2), int(cy + s / 2)))
-out = Image.new("RGBA", (120, 64))
-x = 0
-for z, sharpen, light in ((64, 95, 1.0), (32, 95, 1.06), (16, 60, 1.12), (8, 60, 1.15)):
-    m = C.resize((z, z), Image.LANCZOS)
-    q = m.getchannel("A")
-    m = ImageEnhance.Brightness(
-        m.convert("RGB").filter(ImageFilter.UnsharpMask(0.8, sharpen, 0))
-    ).enhance(light)
-    m.putalpha(q)
-    out.paste(m, (x, 0))
-    x += z
-out.save(f"{gdir}/icon.png", optimize=True)
-g = np.linspace(0, 1, 144)[:, None, None]
-th = pic(
-    np.broadcast_to(
-        np.array([[[74, 84, 80, 255]]]) * (1 - g) + np.array([[[26, 33, 36, 255]]]) * g,
-        (144, 144, 4),
-    ).copy()
-)
-th.alpha_composite(C.resize((132, 132), Image.LANCZOS), (6, 6))
-th.convert("RGB").save(f"{repo}/mods/mac-tweaks/thumbnail.png", optimize=True)
-with open(f"{repo}/mods/mac-offshore-outfall/prototypes/sprites.lua", "w") as f:
-    f.write(
-        "-- Written by art/pack.py. Sizes and shifts of the sheets in graphics/.\nreturn {\n"
-    )
-    for k, m in meta.items():
-        f.write(
-            f'  ["{k}"] = {{ width = {m["width"]}, height = {m["height"]}, frame_count = {m["frame_count"]}, line_length = {m["line_length"]}, scale = {m["scale"]:g}, shift = {{ {m["shift"][0]:.5f}, {m["shift"][1]:.5f} }} }},\n'
-        )
-    f.write("}\n")
+if __name__ == "__main__":
+    main()

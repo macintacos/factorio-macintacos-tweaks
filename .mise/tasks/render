@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+#MISE description="Render the sprites again: about seven minutes. Set WORK to a folder to keep the frames"
+#USAGE arg "[what]" help="Render only this" default="all" {
+#USAGE   choices "all" "gauge" "outfall"
+#USAGE }
+
+set -euo pipefail
+
+what=${usage_what:-all}
+work=${WORK:-$(mktemp -d)}
+
+# Blender's wheel is tagged for another Python, so uv would install it again for every job
+# and pull it out from under the others. Install it once, and run the jobs without a sync.
+uv sync --group render
+python=(uv run --no-sync --group render)
+
+script() {
+	local name=$1
+	shift
+	"${python[@]}" "art/$name.py" "$@"
+}
+blender() {
+	local model=$1
+	shift
+	nice "${python[@]}" "art/$model.py" "$@" >>"$work/render.log" 2>&1
+}
+finish() {
+	for job in "${jobs[@]}"; do wait "$job"; done
+}
+
+if [ "$what" != gauge ]; then
+	mkdir -p "$work"/{render/rem,render/icon,fluid}
+	jobs=()
+	for d in north east south west; do
+		common=(--out "$work/render" --direction "$d" --px 128 --threads 2)
+		(
+			blender outfall "${common[@]}" --samples 48 --passes body,shadow,contact,led,lit
+			blender outfall "${common[@]}" --samples 16 --passes moving --frames all
+		) &
+		jobs+=($!)
+		blender outfall "${common[@]}" --samples 10 --passes fluid,gloss --frames all &
+		jobs+=($!)
+		script fluid "$d" "$work/fluid" &
+		jobs+=($!)
+	done
+	blender outfall --out "$work/render/rem" --direction north --px 128 --samples 40 --threads 2 \
+		--wreck --passes main,shadow,contact &
+	jobs+=($!)
+	blender outfall --out "$work/render/icon" --direction north --px 256 --samples 20 --threads 2 \
+		--icon --angle 148 --pitch 50 --passes body,moving,fluid,gloss &
+	jobs+=($!)
+	script fluid icon "$work/render/icon" --angle 148 --pitch 50 --frames 8 &
+	jobs+=($!)
+	finish
+	script pack "$work/render" "$work/fluid" mods
+fi
+
+if [ "$what" != outfall ]; then
+	mkdir -p "$work"/gauge/{rem,icon}
+	jobs=()
+	for d in north east; do
+		blender gauge --out "$work/gauge" --direction "$d" --px 128 --samples 48 --threads 4 \
+			--passes body,shadow,contact,slider,tag,rowlit,bulblit &
+		jobs+=($!)
+		blender gauge --out "$work/gauge/rem" --direction "$d" --px 128 --samples 32 --threads 2 \
+			--wreck --passes main,contact &
+		jobs+=($!)
+	done
+	blender gauge --out "$work/gauge/icon" --direction north --px 256 --samples 20 --threads 3 \
+		--icon --angle 322 --pitch 52 --passes body,iconlit &
+	jobs+=($!)
+	finish
+	script pack_gauge "$work/gauge" mods
+	script gauge_icons mods
+fi
+echo "Sprites updated. Working files are in $work"

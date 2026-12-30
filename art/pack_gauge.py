@@ -1,200 +1,174 @@
-"""Turns the rendered gauge into sprite sheets, animates the glow, builds the icon and writes sizes and shifts to sprites.lua."""
+"""Packs the rendered frames of the level gauge into its sprite sheets.
 
-import sys, os, math
-from PIL import Image, ImageFilter, ImageEnhance
-from scipy.ndimage import gaussian_filter
+Also animates its lights, and builds its icon and sprites.lua.
+"""
+
+import argparse
+import math
+from pathlib import Path
+
 import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter
+
 from grade import grade, halve
+from layout import FRAMES, SPRITE_PIXELS
+from sheets import (
+    Array,
+    SheetWriter,
+    additive,
+    alpha,
+    black,
+    bright,
+    burnt,
+    contact_shade,
+    grid,
+    icon,
+    light_of,
+    open_picture,
+    picture,
+    pixels,
+    recolored,
+    shadow,
+    square,
+)
 
-ren, repo = sys.argv[1:3]
-gdir = f"{repo}/mods/mac-level-gauge/graphics"
-os.makedirs(gdir, exist_ok=True)
-T = 7
-PX = 64
-NF = 32
-SIZE = T * PX
-meta = {}
-arr = lambda im: np.asarray(im, dtype=np.float32)
-pic = lambda a: Image.fromarray(np.clip(a + 0.5, 0, 255).astype("uint8"), "RGBA")
-raw = lambda p: Image.open(f"{ren}/{p}.png").convert("RGBA")
-x, y = (np.mgrid[0:SIZE, 0:SIZE][::-1] + 0.5) / PX - T / 2  # tiles from the centre
 
-
-def save(key, ims, line=8):
-    """Crops all frames to what is visible in any of them; additive sheets go by brightness, the others by alpha."""
-    additive = key.endswith(("pixels", "lamp", "alarm"))
-    m = np.max(
-        [arr(i)[..., :3].max(-1) if additive else arr(i)[..., 3] for i in ims], 0
-    ) > (7 if additive else 3)
-    v, u = np.where(m)
-    l, t, r, b = max(0, u.min() - 2), max(0, v.min() - 2), u.max() + 3, v.max() + 3
-    r += (r - l) % 2
-    b += (b - t) % 2
-    w, h = int(r - l), int(b - t)
-    n = len(ims)
-    line = min(line, n)
-    S = Image.new("RGBA", (w * line, h * math.ceil(n / line)))
-    for i, im in enumerate(ims):
-        S.paste(im.crop((l, t, r, b)), (w * (i % line), h * (i // line)))
-    S.save(f"{gdir}/{key}.png", optimize=True)
-    meta[key] = dict(
-        width=w,
-        height=h,
-        frame_count=n,
-        line_length=line,
-        scale=32 / PX,
-        shift=((l + r) / 2 / PX - T / 2, (t + b) / 2 / PX - T / 2),
+def twinkle(column: int, frame: int) -> float:
+    """Brightness of a light that is steady but for a little flicker."""
+    t = frame / FRAMES
+    return (
+        0.87
+        + 0.09 * math.sin(2 * math.pi * (t + column * 0.37))
+        + 0.04 * math.sin(4 * math.pi * (t + column * 0.61))
     )
 
 
-def shadow(d):
-    c = arr(halve(raw(f"{d}-shadow")).getchannel("A")) / 255
-    k = arr(halve(raw(f"{d}-contact")).getchannel("A")) / 255
-    k = np.clip((k - 0.03) * 1.15, 0, 1)
-    return pic(
-        np.dstack(
-            [
-                np.zeros((*c.shape, 3)),
-                255 * (1 - (1 - np.clip(c * 1.1, 0, 1)) * (1 - 0.75 * k)),
-            ]
-        )
+def arrow(column: int, frame: int) -> float:
+    """Brightness of a light while the level changes.
+
+    An arrow head moves on by one row every four frames and drags a tail behind it.
+    """
+    behind = (frame // 4 - abs(column - 2)) % 8
+    return {0: 1.0, 1: 0.74, 2: 0.56}.get(behind, 0.42)
+
+
+def lights(row: Image.Image, direction: str) -> list[Image.Image]:
+    """One row of the display with one to five lights on, twinkling and as arrows."""
+    x, y = grid()
+    across = x if direction == "north" else -y
+    light = light_of(row)
+    light = light / light.max() * 250
+
+    # tell the five lights apart, and give each a glow
+    lit = across[light > 125]
+    middle = (lit.min() + lit.max()) / 2
+    column = np.clip(np.round((across - middle) * SPRITE_PIXELS / 8) + 2, 0, 4).astype(
+        int
     )
-
-
-def lum(im):
-    a = arr(im)
-    return a[..., :3].mean(-1) * a[..., 3] / 255
-
-
-light = lambda l: pic(
-    np.dstack([np.clip(l, 0, 255)] * 3 + [np.full(l.shape, 255.0)])
-)  # for additive sheets: black adds nothing
-for d in ("north", "east"):
-    save(f"{d}-body", [grade(raw(f"{d}-body"))])
-    save(f"{d}-shadow", [shadow(d)])
-    save(f"{d}-slider", [grade(raw(f"{d}-slider"))])
-    save(f"{d}-tag", [grade(raw(f"{d}-tag"))])
-    # One row of the display, with one to five of its lights on. First the steady ones, which twinkle a little, then the
-    # ones for a changing level: an arrow head that moves on by one row every four frames and drags a tail behind it.
-    L = lum(halve(raw(f"{d}-rowlit")))
-    L = L / L.max() * 250
-    across = x if d == "north" else -y
-    mid = across[L > 125]
-    mid = (mid.min() + mid.max()) / 2
-    which = np.clip(np.round((across - mid) * PX / 8) + 2, 0, 4).astype(int)
-    lamps = [np.where(which == j, L, 0) for j in range(5)]
+    lamps = [np.where(column == j, light, 0) for j in range(5)]
     lamps = [
         a + 0.30 * gaussian_filter(a, 2.4) + 0.10 * gaussian_filter(a, 7.0) for a in lamps
     ]
-    twinkle = lambda j, f: (
-        0.87
-        + 0.09 * math.sin(2 * math.pi * (f / NF + j * 0.37))
-        + 0.04 * math.sin(4 * math.pi * (f / NF + j * 0.61))
-    )
-    arrow = lambda j, f: {0: 1.0, 1: 0.74, 2: 0.56}.get((f // 4 - abs(j - 2)) % 8, 0.42)
-    save(
-        f"{d}-pixels",
-        [
-            light(sum(lamps[j] * kind(j, f) for j in range(lit)))
-            for kind in (twinkle, arrow)
-            for lit in range(1, 6)
-            for f in range(NF)
-        ],
-    )
-    # the lamp: a steady one that breathes, and a mirror that goes round
-    B = lum(halve(raw(f"{d}-bulblit")))
-    inside = B > 0.45 * B.max()
-    cy, cx = [v[inside].mean() for v in (y, x)]
-    dx = x - cx
-    soft = gaussian_filter(B, 6.0)
-    save(
-        f"{d}-lamp",
-        [
-            light(
-                B * (0.86 + 0.10 * math.sin(2 * math.pi * f / NF))
-                + 0.7 * soft * (1 + 0.12 * math.sin(2 * math.pi * f / NF))
-            )
-            for f in range(NF)
-        ],
-    )
+    return [
+        additive(sum(lamps[j] * brightness(j, f) for j in range(count)))
+        for brightness in (twinkle, arrow)
+        for count in range(1, 6)
+        for f in range(FRAMES)
+    ]
 
-    def beam(t):
-        a = 2 * math.pi * t
-        front = 0.5 + 0.5 * math.cos(a)
-        return (
-            0.30
-            + 1.05 * front**1.5 * np.exp(-(((dx - 0.12 * math.sin(a)) / 0.075) ** 2))
-            + 0.18 * front
+
+def steady_lamp(light: Array) -> list[Image.Image]:
+    """The warning lamp, breathing."""
+    glow = gaussian_filter(light, 6.0)
+    frames = []
+    for f in range(FRAMES):
+        breath = math.sin(2 * math.pi * f / FRAMES)
+        frames.append(
+            additive(light * (0.86 + 0.10 * breath) + 0.7 * glow * (1 + 0.12 * breath))
         )
-
-    save(
-        f"{d}-alarm",
-        [
-            light(
-                B * beam(f / NF)
-                + soft * (0.25 + 1.5 * (0.5 + 0.5 * math.cos(2 * math.pi * f / NF)) ** 2)
-            )
-            for f in range(NF)
-        ],
-    )
+    return frames
 
 
-# wreckage; corpses draw no separate shadow, so it is part of the picture
-def wreck(d):
-    w = grade(raw(f"rem/{d}-main"))
-    a = w.getchannel("A")
-    w = ImageEnhance.Brightness(ImageEnhance.Color(w).enhance(0.72)).enhance(0.72)
-    w.putalpha(a)
-    k = np.clip(
-        (arr(halve(raw(f"rem/{d}-contact")).getchannel("A")) / 255 - 0.03) * 1.15, 0, 1
-    )
-    base = pic(np.dstack([np.zeros((SIZE, SIZE, 3)), k * 150]))
-    base.alpha_composite(w)
+def turning_lamp(light: Array) -> list[Image.Image]:
+    """The warning lamp with a mirror that goes round in it."""
+    x, _ = grid()
+    dx = x - x[light > 0.45 * light.max()].mean()
+    glow = gaussian_filter(light, 6.0)
+    frames = []
+    for f in range(FRAMES):
+        a = 2 * math.pi * (f / FRAMES)
+        front = 0.5 + 0.5 * math.cos(a)
+        beam = np.exp(-(((dx - 0.12 * math.sin(a)) / 0.075) ** 2))
+        mirror = 0.30 + 1.05 * front**1.5 * beam + 0.18 * front
+        frames.append(additive(light * mirror + glow * (0.25 + 1.5 * front**2)))
+    return frames
+
+
+def pack_direction(sheets: SheetWriter, frames: Path, name: str) -> None:
+    """Packs the sheets of one direction."""
+
+    def rendered(layer: str) -> Image.Image:
+        return open_picture(frames / f"{name}-{layer}.png")
+
+    cast = alpha(halve(rendered("shadow"))) / 255
+    contact = contact_shade(halve(rendered("contact")))
+    sheets.save(f"{name}-body", [grade(rendered("body"))])
+    sheets.save(f"{name}-shadow", [shadow(cast, contact)])
+    sheets.save(f"{name}-slider", [grade(rendered("slider"))])
+    sheets.save(f"{name}-tag", [grade(rendered("tag"))])
+
+    bulb = light_of(halve(rendered("bulblit")))
+    for layer, images in (
+        ("pixels", lights(halve(rendered("rowlit")), name)),
+        ("lamp", steady_lamp(bulb)),
+        ("alarm", turning_lamp(bulb)),
+    ):
+        sheets.save(f"{name}-{layer}", images, bright(images, 7))
+
+
+def wreck(frames: Path, direction: str) -> Image.Image:
+    """The wreck on its shadow, as corpses draw none of their own."""
+    contact = contact_shade(halve(open_picture(frames / f"{direction}-contact.png")))
+    base = black(contact * 150)
+    base.alpha_composite(burnt(grade(open_picture(frames / f"{direction}-main.png"))))
     return base
 
 
-save(
-    "remnants", [wreck(d) for d in ("north", "east", "north", "east")], line=1
-)  # the gauge looks the same turned by 180 degrees
+def portrait(frames: Path) -> Image.Image:
+    """The gauge lit in green, for the icon."""
+    body = open_picture(frames / "north-body.png")
+    lit = light_of(halve(open_picture(frames / "north-iconlit.png")))
+    glow = np.clip(lit - light_of(halve(body)), 0, 255)
+    glow = glow + 0.35 * gaussian_filter(glow, 4.0)
+    a = pixels(recolored(grade(body), 1.12, 1.10)).copy()
+    a[..., :3] += glow[..., None] * np.array((0.16, 1.12, 0.24), dtype=np.float32)
+    image = picture(a)
+
+    y, x = np.where(alpha(image) > 90)
+    side = max(np.ptp(x), np.ptp(y)) * 1.03
+    return square(image, ((x.min() + x.max()) / 2, (y.min() + y.max()) / 2), side)
 
 
-# icon with mipmaps, lit in green
-def bright(im, b, c):
-    a = im.getchannel("A")
-    im = ImageEnhance.Color(ImageEnhance.Brightness(im).enhance(b)).enhance(c)
-    im.putalpha(a)
-    return im
+def main() -> None:
+    """Packs everything."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("frames", type=Path, help="what gauge.py rendered")
+    parser.add_argument("mods", type=Path, help="the folder of the mods")
+    args = parser.parse_args()
+
+    mod = args.mods / "mac-level-gauge"
+    sheets = SheetWriter(mod / "graphics")
+    for direction in ("north", "east"):
+        pack_direction(sheets, args.frames, direction)
+    # the gauge looks the same turned by 180 degrees
+    wrecks = [wreck(args.frames / "rem", d) for d in ("north", "east")]
+    sheets.save("remnants", wrecks * 2, line=1)
+    sheets.write_lua(mod / "prototypes" / "sprites.lua", "art/pack_gauge.py")
+
+    image = icon(portrait(args.frames / "icon"), (1.05, 1.10, 1.15, 1.15))
+    image.save(mod / "graphics" / "icon.png", optimize=True)
 
 
-off = grade(raw("icon/north-body"))
-on = halve(raw("icon/north-iconlit"))
-glow = np.clip(lum(on) - lum(halve(raw("icon/north-body"))), 0, 255)
-glow = glow + 0.35 * gaussian_filter(glow, 4.0)
-C = arr(bright(off, 1.12, 1.10)).copy()
-C[..., :3] += glow[..., None] * np.array((0.16, 1.12, 0.24), dtype=np.float32)
-C = pic(C)
-v, u = np.where(arr(C)[..., 3] > 90)
-s = max(np.ptp(u), np.ptp(v)) * 1.03
-cx, cy = (u.min() + u.max()) / 2, (v.min() + v.max()) / 2
-C = C.crop((int(cx - s / 2), int(cy - s / 2), int(cx + s / 2), int(cy + s / 2)))
-out = Image.new("RGBA", (120, 64))
-at = 0
-for z, sharpen, light_ in ((64, 95, 1.05), (32, 95, 1.10), (16, 60, 1.15), (8, 60, 1.15)):
-    m = C.resize((z, z), Image.LANCZOS)
-    q = m.getchannel("A")
-    m = ImageEnhance.Brightness(
-        m.convert("RGB").filter(ImageFilter.UnsharpMask(0.8, sharpen, 0))
-    ).enhance(light_)
-    m.putalpha(q)
-    out.paste(m, (at, 0))
-    at += z
-out.save(f"{gdir}/icon.png", optimize=True)
-with open(f"{repo}/mods/mac-level-gauge/prototypes/sprites.lua", "w") as f:
-    f.write(
-        "-- Written by art/pack_gauge.py. Sizes and shifts of the sheets in graphics/.\nreturn {\n"
-    )
-    for k, m in meta.items():
-        f.write(
-            f'  ["{k}"] = {{ width = {m["width"]}, height = {m["height"]}, frame_count = {m["frame_count"]}, line_length = {m["line_length"]}, scale = {m["scale"]:g}, shift = {{ {m["shift"][0]:.5f}, {m["shift"][1]:.5f} }} }},\n'
-        )
-    f.write("}\n")
+if __name__ == "__main__":
+    main()
