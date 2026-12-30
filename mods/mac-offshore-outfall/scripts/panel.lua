@@ -79,8 +79,7 @@ local function show(content, view, keeps_text)
     row.watched_signal.elem_value = condition.signal
     row.comparison.selected_index = comparator_index[condition.comparator]
     if not (keeps_text and keeps_text(row.threshold, condition.constant)) then
-      row.threshold.text = tostring(condition.constant)
-      number_field.mark(row.threshold, true)
+      number_field.show(row.threshold, condition.constant)
     end
     content.conditions[name .. "_label"].enabled = config.enabled
     for _, element in pairs(row.children) do
@@ -160,24 +159,23 @@ local function for_each_viewer(entity, callback)
   end
 end
 
--- Whether a text already comes to this number, or can't be read yet, because somebody is typing it.
-local function can_stay(field, constant)
-  local number = tonumber(field.text)
-  return number == nil or signals.to_amount(number) == constant
+-- The number that a text counts as, or nil if it can't be read.
+---@param text string
+---@return int?
+local function read_constant(text)
+  local number = tonumber(text)
+  return number and signals.to_amount(number)
 end
 
---- Shows new settings to everyone who has this outfall open. Nobody loses what they are typing to somebody else.
+--- Shows new settings to everyone who has this outfall open. Nobody loses what they are typing.
 ---@param entity LuaEntity
 ---@param view LatchView
----@param editor_index? uint32 the player who changed them
----@param is_typing? boolean whether that player is still typing
-function panel.refresh(entity, view, editor_index, is_typing)
+---@param editor_index? uint32 the player who changed them and is done typing, so gets every number written out
+function panel.refresh(entity, view, editor_index)
   for_each_viewer(entity, function(content, player)
     show(content, view, function(field, constant)
-      if player.index == editor_index then
-        return is_typing
-      end
-      return can_stay(field, constant)
+      return player.index ~= editor_index
+        and number_field.is_draft(field, constant, read_constant)
     end)
   end)
 end
@@ -195,12 +193,12 @@ end
 ---@param before LatchCondition
 ---@return LatchCondition
 local function read_condition(row, before)
-  local number = tonumber(row.threshold.text)
-  number_field.mark(row.threshold, number ~= nil)
+  local constant = read_constant(row.threshold.text)
+  number_field.mark(row.threshold, constant ~= nil)
   return {
     signal = row.watched_signal.elem_value,
     comparator = latch.comparators[row.comparison.selected_index] --[[@as LatchComparator]],
-    constant = number and signals.to_amount(number) or before.constant,
+    constant = constant or before.constant,
   }
 end
 

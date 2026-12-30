@@ -201,7 +201,8 @@ local function on_gui_changed(event)
   if entity and config then
     latches.set(entity, config)
     local is_typing = event.name == defines.events.on_gui_text_changed
-    panel.refresh(entity, latches.view(entity), event.player_index, is_typing)
+    local editor_index = not is_typing and event.player_index or nil
+    panel.refresh(entity, latches.view(entity), editor_index)
   end
 end
 
