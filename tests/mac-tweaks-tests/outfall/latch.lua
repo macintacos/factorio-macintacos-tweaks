@@ -206,6 +206,12 @@ return function(env)
     player.opened = nil
   end)
 
+  -- A number from a blueprint -------------------------------------------------------------------------------------------
+  local cleaned =
+    latch.sanitize({ set = { constant = 1.5 }, reset = { constant = 1e12 } })
+  equal(cleaned.set.constant, 2, "a blueprint's number is made whole")
+  equal(cleaned.reset.constant, 2147483647, "and kept to what a wire can carry")
+
   -- Replacing ------------------------------------------------------------------------------------------------------------
   if prototypes.quality["uncommon"] then
     local better = { name = OUTFALL, quality = "uncommon" }

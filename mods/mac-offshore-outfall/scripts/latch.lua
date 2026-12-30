@@ -83,11 +83,12 @@ local function valid_condition(condition, default)
       signal = nil
     end
   end
+  local number = tonumber(condition.constant)
   return {
     signal = signal,
     comparator = compare[condition.comparator] and condition.comparator
       or default.comparator,
-    constant = tonumber(condition.constant) --[[@as int]] or default.constant,
+    constant = number and signals.to_amount(number) or default.constant,
   }
 end
 
