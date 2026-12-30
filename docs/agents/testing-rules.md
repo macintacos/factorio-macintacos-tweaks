@@ -33,6 +33,11 @@ Factorio 2.1.24 or newer.
   `info.json`, and add the suite to the runs in `.mise/tasks/test`. The suite has to stop
   with an error when its mod is missing. A `require` of one of the mod's files does that.
 
+## Testing the tasks
+
+`tests/tasks.py` tests the scripts in `.mise/tasks/` on scratch folders, without the game.
+`mise run test-tasks` runs it.
+
 ## What they can't reach
 
 - Mods can't send GUI clicks. The suites `require` the mod's own files and call its

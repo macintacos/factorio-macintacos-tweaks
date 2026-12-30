@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-#MISE description="Run every check: lint, then the tests in Factorio"
-#MISE depends=["lint", "test"]
+#MISE description="Run every check: lint, the tests in Factorio, and the tests of the tasks"
+#MISE depends=["lint", "test", "test-tasks"]
 
 set -euo pipefail
 

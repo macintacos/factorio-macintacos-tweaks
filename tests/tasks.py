@@ -1,0 +1,87 @@
+"""Tests of the tasks in .mise/tasks/, on scratch folders. Factorio isn't needed."""
+
+import importlib.util
+import sys
+import unittest
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+TASKS = ROOT / ".mise" / "tasks"
+
+DASHES = "-" * 99
+CHANGELOG = f"""{DASHES}
+Version: 0.2.0
+Date: 2026-12-30
+  Changes:
+    - One entry.
+    - Another entry,
+      on two lines.
+  Bugfixes:
+    - One entry.
+{DASHES}
+Version: 0.1.0
+  Features:
+    - One entry.
+"""
+
+
+def load_build() -> Any:
+    """Import the build task, which has no .py at the end of its name."""
+    sys.dont_write_bytecode = True
+    loader = SourceFileLoader("build", str(TASKS / "build"))
+    spec = importlib.util.spec_from_loader("build", loader)
+    assert spec
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+class Changelog(unittest.TestCase):
+    """What the build says about a changelog."""
+
+    def test_accepts_what_the_game_reads(self) -> None:
+        """Dates and categories are optional, and an entry may say anything."""
+        build = load_build()
+        for text in (
+            CHANGELOG,
+            CHANGELOG.replace("\nVersion: 0.1.0", "\nVersion: 0.1.0\n"),
+            CHANGELOG.replace("One entry.", "Needs Version: 3 of it."),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(list(build.changelog_problems(text)), [])
+
+    def test_names_the_line_the_game_would_refuse(self) -> None:
+        """Each rule of changelog-format.html, broken once."""
+        build = load_build()
+        entry = "    - One entry."
+        for what, line, text in (
+            ("98 dashes", 1, CHANGELOG.replace(DASHES, DASHES[1:], 1)),
+            ("100 dashes", 10, f"-{DASHES}".join(CHANGELOG.rsplit(DASHES, 1))),
+            ("empty line below", 2, CHANGELOG.replace("\nVersion", "\n\nVersion", 1)),
+            ("no dashes", 10, "".join(CHANGELOG.rsplit(f"{DASHES}\n", 1))),
+            ("tab", 5, CHANGELOG.replace(entry, "\t- One entry.", 1)),
+            ("trailing space", 5, CHANGELOG.replace(entry, f"{entry} ", 1)),
+            ("Windows line end", 5, CHANGELOG.replace(entry, f"{entry}\r", 1)),
+            ("3 spaces", 5, CHANGELOG.replace(entry, entry[1:], 1)),
+            ("5 spaces", 7, CHANGELOG.replace("      on", "     on")),
+            ("no colon", 4, CHANGELOG.replace("Changes:", "Changes")),
+            ("no category", 4, CHANGELOG.replace("  Changes:\n", "")),
+            ("no space", 2, CHANGELOG.replace("Version: ", "Version:", 1)),
+            ("two numbers", 11, CHANGELOG.replace("0.1.0", "0.1")),
+            ("version 0.0.0", 11, CHANGELOG.replace("0.1.0", "0.0.0")),
+            ("large number", 11, CHANGELOG.replace("0.1.0", "0.1.65536")),
+            ("same version", 11, CHANGELOG.replace("0.1.0", "0.2.0")),
+            ("two dates", 4, CHANGELOG.replace("Date", "Date: today\nDate")),
+            ("same entry", 6, CHANGELOG.replace(entry, f"{entry}\n{entry}", 1)),
+            ("text on top", 1, f"Changes\n{CHANGELOG}"),
+            ("no version", 1, ""),
+        ):
+            with self.subTest(what):
+                problems = list(build.changelog_problems(text))
+                self.assertIn(line, [number for number, _ in problems])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Test the tasks themselves, on scratch folders and without Factorio"
+
+set -euo pipefail
+
+python tests/tasks.py

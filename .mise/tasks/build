@@ -6,27 +6,73 @@ import json
 import os
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 # Only for people who read the repository.
 LEFT_OUT = {"README.md", "docs", ".DS_Store"}
 
-# How a version starts in a changelog. The game wants this exact number of dashes, and
-# doesn't say so when there are more or less.
-VERSION = re.compile(r"^-{99}\nVersion: (\S+)\n", re.MULTILINE)
+DASHES = "-" * 99
+VERSION = re.compile(r"Version: (\d+)\.(\d+)\.(\d+)")
+CATEGORY = re.compile(r"  \S.*:")
+ENTRY = re.compile(r"    - \S.*|      \S.*")
+
+
+def changelog_problems(text: str) -> Iterator[tuple[int, str]]:
+    """Find what the game's changelog-format.html forbids, with the number of the line.
+
+    Headless Factorio says nothing about a broken changelog, so its tests can't either.
+    """
+    versions: set[str] = set()
+    entries: set[tuple[str, str]] = set()
+    category, dated, above = "", False, ""
+    for number, line in enumerate(f"{text}\n".split("\n"), 1):
+        if "\t" in line or line != line.rstrip():
+            yield number, "no tabs, and no spaces at the end of a line"
+        elif above == DASHES:
+            version = VERSION.fullmatch(line)
+            if not version or not 0 < max(map(int, version.groups())) <= 65535:
+                yield number, "a version has to follow the dashes, like Version: 1.2.3"
+            elif line in versions:
+                yield number, "this version is in the changelog twice"
+            versions.add(line)
+            entries.clear()
+            category, dated = "", False
+        elif line in ("", DASHES):
+            pass
+        elif not line.strip("-"):
+            yield number, "it has to be 99 dashes"
+        elif not versions or line.startswith("Version:"):
+            yield number, "a version starts with a line of 99 dashes"
+        elif line.startswith("Date: "):
+            if dated:
+                yield number, "a version can only have one date"
+            dated = True
+        elif CATEGORY.fullmatch(line):
+            category = line
+        elif not ENTRY.fullmatch(line):
+            yield number, "not a date, a category (  Name:) or an entry (    - Text)"
+        elif not category:
+            yield number, "an entry needs a category above it"
+        elif (category, line) in entries:
+            yield number, "this entry is in the category twice"
+        else:
+            entries.add((category, line))
+        above = line
+    if not versions:
+        yield 1, "there is no version"
 
 
 def check_changelog(mod: Path, version: str) -> None:
-    """Stop if the game couldn't read the changelog, or if this version isn't in it."""
-    text = (mod / "changelog.txt").read_text()
-    versions = VERSION.findall(text)
-    if len(versions) != text.count("Version: "):
-        sys.exit(f"{mod}/changelog.txt: every version needs a line of 99 dashes above it")
-    if versions[0] != version:
-        sys.exit(
-            f"{mod}/changelog.txt starts with {versions[0]}, info.json has {version}"
-        )
+    """Stop if the game couldn't read the changelog, or if this version isn't on top."""
+    path = mod / "changelog.txt"
+    text = path.read_bytes().decode()
+    problems = [f"{path}:{line}: {what}" for line, what in changelog_problems(text)]
+    if problems:
+        sys.exit("\n".join(problems))
+    if not text.startswith(f"{DASHES}\nVersion: {version}\n"):
+        sys.exit(f"{path}:2: info.json has version {version}")
 
 
 def pack(mod: Path, dist: Path) -> Path:

@@ -71,9 +71,9 @@ Rules for everything in `mods/`.
   Otherwise raise `version` in `info.json` and start a new section.
 - If a mod needs something new from `mac-core`, raise the version of `mac-core` and the
   minimum in the mod's `dependencies`.
-- The game is strict about the format of a changelog, down to the number of dashes, which
-  `mise run build` checks. `auxiliary/changelog-format.html` in the game's docs describes
-  it.
+- The game is strict about the format of a changelog, down to the number of dashes.
+  `auxiliary/changelog-format.html` in the game's docs describes it, and `mise run build`
+  checks it.
 
 ## Adding a mod
 
