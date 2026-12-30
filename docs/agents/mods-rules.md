@@ -66,11 +66,12 @@ Rules for everything in `mods/`.
 - `mac-core` and `mac-crafting-tabs`, which does without `mac-core`, declare the old mod
   incompatible, so that it never loads next to the new ones.
 - `scripts/upgrade.lua` in the outfall holds everything that only old saves need.
-- While the versions stay the same, the game (2.1.28) calls `on_configuration_changed`
-  when a file changed that the data stage loads, in any mod. A change in `scripts/` alone
-  isn't enough, and neither is a new migration, whatever the game's docs say. So a new key
-  in `storage` also needs a Lua file in the mod's `migrations/` that fills it in, or a
-  save from an earlier build of the same version stops on the first tick.
+- Raise a mod's version before anybody gets a build with a new key in `storage`, and that
+  includes the game of the mod's owner. The game always calls `on_configuration_changed`
+  when the version of a mod changed. While the versions stay the same, it (2.1.28) only
+  does so when a file changed that the data stage loads, in any mod. A change in
+  `scripts/` alone isn't enough, and neither is a new migration, whatever the game's docs
+  say. The first tick would then stop the game, because the key is missing.
 
 ## Versions and changelogs
 
