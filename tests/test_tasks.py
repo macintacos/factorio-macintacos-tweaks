@@ -495,7 +495,7 @@ class Render(unittest.TestCase):
         )
 
     def test_ends_its_jobs_on_ctrl_c(self) -> None:
-        """Bash lets background jobs ignore Ctrl-C."""
+        """They run apart from the terminal, so the task has to end them."""
         with TemporaryDirectory() as folder:
             root = Path(folder)
             pids = root / "pids"
