@@ -21,6 +21,8 @@ Rules for everything in `mods/`.
   needs it.
 - Require every file by its full path: `require("__mac-level-gauge__.scripts.bands")`. Two
   mods have files with the same name, and the type checker can't tell short paths apart.
+- Call the table that a module returns what its callers call it: `local bands = {}`, not
+  `local M = {}`.
 - Keep decisions apart from the game's objects where you can, as `bands.lua` and
   `window/edit.lua` in the gauge do. The tests can then call them directly.
 
@@ -35,6 +37,8 @@ Rules for everything in `mods/`.
   `on_entity_cloned`, which has other fields. Handle all of them.
 - Some changes come without the event you would expect. Undoing a paste only raises
   `on_undo_applied`, and `on_gui_closed` stays away when a player dies or leaves.
+- The game keeps no undo step for a paste between two outfalls, so the latch can't follow
+  an undo there.
 - Check `valid` before you use an entity or GUI element that you kept from an earlier
   tick.
 - Do no work for what nobody sees. The gauge only draws while it is on somebody's screen.
@@ -67,8 +71,9 @@ Rules for everything in `mods/`.
   Otherwise raise `version` in `info.json` and start a new section.
 - If a mod needs something new from `mac-core`, raise the version of `mac-core` and the
   minimum in the mod's `dependencies`.
-- The game is strict about the format of a changelog, down to the number of dashes.
-  `auxiliary/changelog-format.html` in the game's docs describes it.
+- The game is strict about the format of a changelog, down to the number of dashes, which
+  `mise run build` checks. `auxiliary/changelog-format.html` in the game's docs describes
+  it.
 
 ## Adding a mod
 
