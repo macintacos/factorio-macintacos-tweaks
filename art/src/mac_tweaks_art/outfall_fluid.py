@@ -1,6 +1,7 @@
 """The fluid in the offshore outfall: meshes whose colors carry its streaks."""
 
 import math
+from dataclasses import dataclass
 from typing import Any, Final
 
 import bpy
@@ -18,6 +19,46 @@ _RINGS, _SPOKES = 54, 224  # the grid of the pool
 _COLUMNS, _ROWS = 56, 60  # the grid of the stream
 
 Array = Any
+
+
+@dataclass(frozen=True, slots=True)
+class Whirl:
+    """A wave that goes around in the pool.
+
+    Attributes:
+        radius: Where it is strongest.
+        width: How far it reaches from there.
+        waves: How many fit around the pool.
+        turns: How many of them pass a place in a loop.
+        phase: Where it starts, in radians.
+        twist: How much it trails behind further out.
+        strength: Its height.
+    """
+
+    radius: float
+    width: float
+    waves: int
+    turns: int
+    phase: float
+    twist: float
+    strength: float
+
+
+@dataclass(frozen=True, slots=True)
+class Ripple:
+    """A wave that runs down the chute.
+
+    Attributes:
+        turns: How many of its waves pass a place in a loop.
+        phase: Where it starts, in radians.
+        across: How narrow it is from side to side.
+        strength: Its height.
+    """
+
+    turns: int
+    phase: float
+    across: float
+    strength: float
 
 
 def _grid(rows: int, columns: int, *, around: bool) -> list[tuple[int, int, int, int]]:
@@ -60,11 +101,11 @@ class Fluid:
         rng = np.random.default_rng(4)
         self._whirls = [_random_whirl(rng) for _ in range(110)]
         self._ripples = [
-            (
-                int(rng.integers(1, 4)),
-                rng.random() * 2 * math.pi,
-                (rng.random() * 2 - 1) * 46,
-                0.4 + 0.6 * rng.random(),
+            Ripple(
+                turns=int(rng.integers(1, 4)),
+                phase=rng.random() * 2 * math.pi,
+                across=(rng.random() * 2 - 1) * 46,
+                strength=0.4 + 0.6 * rng.random(),
             )
             for _ in range(60)
         ]
@@ -95,12 +136,15 @@ class Fluid:
         r, a = np.meshgrid(radii, turns, indexing="ij")
         height = np.zeros_like(r)
         pattern = np.zeros_like(r)
-        for i, (r0, width, m, n, phase, twist, strength) in enumerate(self._whirls):
+        for i, whirl in enumerate(self._whirls):
             wave = (
-                strength
-                * np.exp(-(((r - r0) / width) ** 2))
+                whirl.strength
+                * np.exp(-(((r - whirl.radius) / whirl.width) ** 2))
                 * np.cos(
-                    m * a + twist * m * 0.35 * np.log(r) - 2 * math.pi * n * t + phase
+                    whirl.waves * a
+                    + whirl.twist * whirl.waves * 0.35 * np.log(r)
+                    - 2 * math.pi * whirl.turns * t
+                    + whirl.phase
                 )
             )
             height += wave
@@ -120,11 +164,12 @@ class Fluid:
 
         height = np.zeros((_ROWS, _COLUMNS))
         pattern = np.zeros((_ROWS, _COLUMNS))
-        for i, (n, phase, across, strength) in enumerate(self._ripples):
+        for i, ripple in enumerate(self._ripples):
+            phase = ripple.phase
             wave = (
-                strength
-                * np.cos(across * q * 0.55 + phase + 0.8 * np.sin(2 * q + phase))
-                * np.cos(2 * math.pi * n * ((y - start) / 1.7 - t) + phase * 3)
+                ripple.strength
+                * np.cos(ripple.across * q * 0.55 + phase + 0.8 * np.sin(2 * q + phase))
+                * np.cos(2 * math.pi * ripple.turns * ((y - start) / 1.7 - t) + phase * 3)
             )
             height += wave
             pattern += wave * (1 if i % 2 else -1)
@@ -143,20 +188,20 @@ class Fluid:
         _update(self._stream, (q * half, np.broadcast_to(y, height.shape), z), shade)
 
 
-def _random_whirl(rng: np.random.Generator) -> tuple[float, ...]:
-    """Radius, width, waves around, turns per loop, phase, twist and strength."""
+def _random_whirl(rng: np.random.Generator) -> Whirl:
+    """Throws the dice, in an order that the finished sprites depend on."""
     radius = 0.14 + 0.66 * rng.random()
     waves = int(rng.integers(1, 7))
     speed = 0.75 - 0.55 * (radius - 0.14) / 0.66
     turns = max(1, round(waves * speed * (0.8 + 0.4 * rng.random())))
-    return (
-        radius,
-        0.022 + 0.05 * rng.random(),
-        waves,
-        turns,
-        rng.random() * 2 * math.pi,
-        3.2 + 2.0 * rng.random(),
-        1 / (waves**0.3),
+    return Whirl(
+        radius=radius,
+        width=0.022 + 0.05 * rng.random(),
+        waves=waves,
+        turns=turns,
+        phase=rng.random() * 2 * math.pi,
+        twist=3.2 + 2.0 * rng.random(),
+        strength=1 / (waves**0.3),
     )
 
 
