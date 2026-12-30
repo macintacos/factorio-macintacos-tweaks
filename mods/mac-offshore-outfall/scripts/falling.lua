@@ -12,7 +12,7 @@ falling.INTERVAL = 5
 -- Frames per tick at full flow.
 local SPEED = 0.5
 -- The states in graphics.lua take this many ticks to decide that the outfall is off.
-local PATIENCE = 54
+local PATIENCE = (constants.waits + 1) * constants.ticks_per_state
 
 local PARTS = {
   jet = { render_layer = "object" },

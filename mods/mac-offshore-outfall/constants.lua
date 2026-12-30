@@ -6,6 +6,9 @@ local constants = {
   -- How long a batch takes. Short ones let the outfall follow the supply closely. With one tick, the game would never see
   -- it working.
   batch_ticks = 3,
+  -- How many states of the graphics bridge the wait for more fluid after the first one, and how long each of them takes.
+  waits = 26,
+  ticks_per_state = 2,
   -- One hidden recipe per natural fluid: prefix .. fluid name.
   recipe_prefix = "mac-outfall-",
   -- Key for the latch settings in blueprint and ghost tags.

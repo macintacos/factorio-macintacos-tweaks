@@ -44,12 +44,11 @@ local function state(name, duration, next_active, next_inactive)
     next_inactive = next_inactive,
   }
 end
-local WAITS = 26
 state("off", 1, "filling-1", "off")
 state("filling-1", 2, "filling-2", "filling-2")
 state("filling-2", 2, "on-0", "on-0")
-for i = 0, WAITS do
-  state("on-" .. i, 1, "on-0", i < WAITS and "on-" .. (i + 1) or "draining-1")
+for i = 0, constants.waits do
+  state("on-" .. i, 1, "on-0", i < constants.waits and "on-" .. (i + 1) or "draining-1")
 end
 state("draining-1", 3, "on-0", "draining-2")
 state("draining-2", 3, "on-0", "off")
