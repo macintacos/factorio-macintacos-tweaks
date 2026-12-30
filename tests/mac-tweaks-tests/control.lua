@@ -8,6 +8,7 @@ end
 
 -- The files of each suite.
 local SUITES = {
+  core = { "core" },
   tabs = { "tabs" },
   outfall = { "outfall.machine", "outfall.latch", "outfall.old_saves" },
   gauge = {

@@ -57,7 +57,7 @@ run() {
 	return "$status"
 }
 
-all="tabs outfall gauge"
+all="core tabs outfall gauge"
 
 if [ -n "${usage_save:-}" ]; then
 	prepare save
@@ -84,13 +84,12 @@ prepare mac-tweaks mac-core mac-level-gauge mac-offshore-outfall mac-crafting-ta
 run mac-tweaks "${scenario[@]}" "$all" &
 runs+=($!)
 
-for suite in gauge:mac-level-gauge outfall:mac-offshore-outfall tabs:mac-crafting-tabs; do
+for suite in core:mac-core gauge:mac-level-gauge outfall:mac-offshore-outfall tabs:mac-crafting-tabs; do
 	mod=${suite#*:}
-	if [ "$mod" = mac-crafting-tabs ]; then
-		prepare "$mod" "$mod"
-	else
-		prepare "$mod" mac-core "$mod"
-	fi
+	case "$mod" in
+	mac-core | mac-crafting-tabs) prepare "$mod" "$mod" ;;
+	*) prepare "$mod" mac-core "$mod" ;;
+	esac
 	without_space_age "$mod"
 	run "$mod" "${scenario[@]}" "${suite%:*}" &
 	runs+=($!)
