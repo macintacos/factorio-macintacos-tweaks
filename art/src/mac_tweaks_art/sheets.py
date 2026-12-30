@@ -9,7 +9,7 @@ from typing import Any, Final
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
-from layout import SPRITE_PIXELS, TILES
+from mac_tweaks_art.layout import SPRITE_PIXELS, TILES
 
 Array = Any
 Box = tuple[int, int, int, int]  # left, top, right, bottom

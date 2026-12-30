@@ -2,6 +2,12 @@ version = 1
 revision = 5
 requires-python = "==3.11.*"
 
+[manifest]
+members = [
+    "factorio-macintacos-tweaks",
+    "mac-tweaks-art",
+]
+
 [[package]]
 name = "bpy"
 version = "4.5.18"
@@ -93,16 +99,7 @@ wheels = [
 ]
 
 [[package]]
-name = "idna"
-version = "3.22"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f4/93/83426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02/idna-3.22.tar.gz", hash = "sha256:136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed", size = 227462, upload-time = "2026-12-10T23:00:32.737Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl", hash = "sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4", size = 70668, upload-time = "2026-12-10T23:00:31.536Z" },
-]
-
-[[package]]
-name = "macs-tweaks-art"
+name = "factorio-macintacos-tweaks"
 version = "0.0.0"
 source = { virtual = "." }
 
@@ -110,12 +107,6 @@ source = { virtual = "." }
 dev = [
     { name = "ruff" },
     { name = "ty" },
-]
-render = [
-    { name = "bpy" },
-    { name = "numpy" },
-    { name = "pillow" },
-    { name = "scipy" },
 ]
 
 [package.metadata]
@@ -125,11 +116,33 @@ dev = [
     { name = "ruff", specifier = ">=0.17.8" },
     { name = "ty", specifier = ">=1.5.0" },
 ]
-render = [
-    { name = "bpy", specifier = "==4.5.*" },
+
+[[package]]
+name = "idna"
+version = "3.22"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f4/93/83426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02/idna-3.22.tar.gz", hash = "sha256:136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed", size = 227462, upload-time = "2026-12-10T23:00:32.737Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl", hash = "sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4", size = 70668, upload-time = "2026-12-10T23:00:31.536Z" },
+]
+
+[[package]]
+name = "mac-tweaks-art"
+version = "0.0.0"
+source = { editable = "art" }
+dependencies = [
+    { name = "bpy" },
     { name = "numpy" },
     { name = "pillow" },
     { name = "scipy" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "bpy", specifier = "==4.5.*" },
+    { name = "numpy", specifier = ">=1.26.4" },
+    { name = "pillow", specifier = ">=13.0.0" },
+    { name = "scipy", specifier = ">=1.17.1" },
 ]
 
 [[package]]

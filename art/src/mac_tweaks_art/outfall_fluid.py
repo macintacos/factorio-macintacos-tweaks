@@ -6,9 +6,9 @@ from typing import Any, Final
 import bpy
 import numpy as np
 
-from geometry import Model, Object
-from layout import FRAMES
-from outfall_parts import CHUTE_HALF, CHUTE_START, RADIUS, Plan, level
+from mac_tweaks_art.geometry import Model, Object
+from mac_tweaks_art.layout import FRAMES
+from mac_tweaks_art.outfall_parts import CHUTE_HALF, CHUTE_START, RADIUS, Plan, level
 
 LAYER: Final = "streaks"  # the color layer that the fluid's material shows
 

@@ -3,5 +3,5 @@
 
 set -euo pipefail
 
-uv sync --group render
-PYTHONPATH=art uv run --no-sync --group render python tests/art.py
+uv sync --all-packages
+uv run --no-sync python art/tests/test_art.py

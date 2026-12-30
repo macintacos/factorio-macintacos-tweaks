@@ -27,7 +27,7 @@ local FLASH_LENGTH = 10
 -- Once the flash has reached the top, the relief valve lets off some steam.
 local PUFFS, PUFF_EVERY = 6, 4
 -- While the level rises or falls, arrows run through the lit rows in that direction. They move on by one row every few
--- frames, see art/pack_gauge.py. Otherwise the lights twinkle a little, each row in its own time.
+-- frames, see art/src/mac_tweaks_art/pack_gauge.py. Otherwise the lights twinkle a little, each row in its own time.
 local FRAMES_PER_ROW, ARROW_SPEED = 4, 0.5
 local TWINKLE_SPEED, TWINKLE_OFFSET = 0.22, 11
 
@@ -407,7 +407,7 @@ end
 ---@param shown GaugeDisplay
 local function let_off_steam(shown)
   local position = shown.entity.position
-  -- Where the valve is on the model, see art/gauge.py.
+  -- Where the valve is on the model, see art/src/mac_tweaks_art/gauge.py.
   local valve = shown.facing == "north" and parts.offset("north", 1.93, 0.33)
     or parts.offset("east", -1.40, 0.2)
   shown.entity.surface.create_trivial_smoke({

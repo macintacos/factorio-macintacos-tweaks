@@ -9,7 +9,7 @@ from typing import Any, Final
 import bpy
 from mathutils import Vector
 
-from layout import DIRECTIONS, TILES, View, turn_of
+from mac_tweaks_art.layout import DIRECTIONS, TILES, View, turn_of
 
 RGB = tuple[float, float, float]
 Object = Any

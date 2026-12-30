@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
-from layout import (
+from mac_tweaks_art.layout import (
     DIRECTIONS,
     FRAMES,
     SPRITE_PIXELS,

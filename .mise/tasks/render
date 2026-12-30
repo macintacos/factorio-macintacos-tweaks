@@ -11,19 +11,19 @@ work=${WORK:-$(mktemp -d)}
 
 # Blender's wheel is tagged for another Python, so uv would install it again for every job
 # and pull it out from under the others. Install it once, and run the jobs without a sync.
-uv sync --group render
-python=(uv run --no-sync --group render)
+uv sync --all-packages
+python=(uv run --no-sync python)
 
 jobs=()
 script() {
 	local name=$1
 	shift
-	"${python[@]}" "art/$name.py" "$@"
+	"${python[@]}" -m "mac_tweaks_art.$name" "$@"
 }
 blender() {
 	local model=$1
 	shift
-	nice "${python[@]}" "art/$model.py" "$@" >>"$work/render.log" 2>&1
+	nice "${python[@]}" -m "mac_tweaks_art.$model" "$@" >>"$work/render.log" 2>&1
 }
 # Ends processes and all that they started.
 stop() {

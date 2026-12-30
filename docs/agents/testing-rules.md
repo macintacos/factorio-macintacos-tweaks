@@ -42,7 +42,7 @@ Factorio 2.1.28 or newer.
 
 ## Testing the art scripts
 
-`tests/art.py` builds the models with Blender and checks them without rendering.
+`art/tests/test_art.py` builds the models with Blender and checks them without rendering.
 `mise run test-art` runs it.
 
 ## What they can't reach

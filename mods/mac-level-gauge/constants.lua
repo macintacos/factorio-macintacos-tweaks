@@ -3,7 +3,7 @@ return {
   -- The display has a light for every percent.
   rows = 20,
   lights_per_row = 5,
-  -- The scale on the sprite: its length in tiles, and which row the lit sprite was drawn for. See art/gauge.py.
+  -- The scale on the sprite: its length in tiles, and which row the lit sprite was drawn for. See art/src/mac_tweaks_art/gauge.py.
   scale_length = 2.5,
   drawn_row = 11,
   -- Length of the animations.

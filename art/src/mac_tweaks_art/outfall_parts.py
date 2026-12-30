@@ -10,8 +10,18 @@ from typing import Final
 
 from mathutils import Matrix, Vector
 
-from geometry import BACK, FORWARD, UP, Model, Object, Point, curve, elbowed, ring
-from layout import View
+from mac_tweaks_art.geometry import (
+    BACK,
+    FORWARD,
+    UP,
+    Model,
+    Object,
+    Point,
+    curve,
+    elbowed,
+    ring,
+)
+from mac_tweaks_art.layout import View
 
 DECK: Final = 0.14  # height of the deck
 TALL: Final = 1.18  # what heights in the basin are a fraction of, see `level`

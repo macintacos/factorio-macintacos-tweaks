@@ -10,8 +10,8 @@ import bmesh
 import bpy
 from mathutils import Matrix, Vector, noise
 
-from layout import View
-from materials import Materials
+from mac_tweaks_art.layout import View
+from mac_tweaks_art.materials import Materials
 
 Point = Any  # a Vector, or three numbers that make one
 Object = Any

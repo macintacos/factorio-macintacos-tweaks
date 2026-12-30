@@ -12,9 +12,9 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy.ndimage import binary_dilation, gaussian_filter
 
-from grade import grade, halve
-from layout import DIRECTIONS, FRAMES, SPRITE_PIXELS, TILES
-from sheets import (
+from mac_tweaks_art.grade import grade, halve
+from mac_tweaks_art.layout import DIRECTIONS, FRAMES, SPRITE_PIXELS, TILES
+from mac_tweaks_art.sheets import (
     Array,
     SheetWriter,
     additive,
@@ -191,7 +191,7 @@ def main() -> None:
         pack_direction(sheets, args.frames, args.fluid, direction)
     reflection(args.frames).save(graphics / "reflection.png", optimize=True)
     sheets.save("remnants", [wreck(args.frames / "rem")])
-    sheets.write_lua(mod / "prototypes" / "sprites.lua", "art/pack.py")
+    sheets.write_lua(mod / "prototypes" / "sprites.lua", "art/src/mac_tweaks_art/pack.py")
 
     image = portrait(args.frames / "icon")
     icon(image, (1.0, 1.06, 1.12, 1.15)).save(graphics / "icon.png", optimize=True)

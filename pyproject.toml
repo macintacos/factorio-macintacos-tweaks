@@ -1,25 +1,27 @@
-# The sprite renderer in art/. Nothing here ships with a mod.
+# The tools for the Python code: the tasks in .mise/tasks/, and the sprite renderer in art/.
 [project]
-name    = "macs-tweaks-art"
+name    = "factorio-macintacos-tweaks"
 version = "0.0.0"
-# The only Python that Blender's module comes for.
+# What art/ needs, because the workspace shares one environment.
 requires-python = "==3.11.*"
 dependencies    = []
 
 [dependency-groups]
 dev = ["ruff>=0.17.8", "ty>=1.5.0"]
-# Blender is 300 MB, so only `mise run render` and `mise run test-art` install it.
-render = ["bpy==4.5.*", "numpy", "pillow", "scipy"]
 
 [tool.uv]
 package = false
 
-# The scripts in art/ import each other by their bare names, and tests/art.py does too.
-[tool.ty.environment]
-root = [".", "art"]
+# Blender is 300 MB, so only `mise run render` and `mise run test-art` install this member.
+[tool.uv.workspace]
+members = ["art"]
 
-# Blender ships no types and is not installed for a commit, so the libraries of the render
-# group count as untyped, whether they are installed or not.
+# The package in art/ isn't installed for a commit either, so its tests find it here.
+[tool.ty.environment]
+root = [".", "art/src"]
+
+# Blender ships no types and is not installed for a commit, so the libraries of art/
+# count as untyped, whether they are installed or not.
 [tool.ty.analysis]
 replace-imports-with-any = [
   "bmesh.**",
@@ -34,7 +36,7 @@ replace-imports-with-any = [
 [tool.ruff]
 line-length    = 90
 target-version = "py311"
-src            = ["art"]
+src            = ["art/src"]
 
 # E/W pycodestyle · F pyflakes · I isort · UP pyupgrade · B bugbear ·
 # SIM flake8-simplify · D pydocstyle (docstrings).

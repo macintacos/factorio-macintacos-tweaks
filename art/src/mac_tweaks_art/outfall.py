@@ -8,10 +8,10 @@ from typing import Final
 import bpy
 from mathutils import Matrix, Vector
 
-import outfall_parts as parts
-from geometry import Model, Object
-from layout import FRAMES, View, parse_frames
-from materials import (
+from mac_tweaks_art import outfall_parts as parts
+from mac_tweaks_art.geometry import Model, Object
+from mac_tweaks_art.layout import FRAMES, View, parse_frames
+from mac_tweaks_art.materials import (
     Materials,
     RustSource,
     emission,
@@ -21,9 +21,9 @@ from materials import (
     shared_materials,
     worn,
 )
-from outfall_fluid import LAYER, Fluid
-from outfall_parts import Plan, Rocker
-from studio import (
+from mac_tweaks_art.outfall_fluid import LAYER, Fluid
+from mac_tweaks_art.outfall_parts import Plan, Rocker
+from mac_tweaks_art.studio import (
     Lighting,
     Studio,
     argument_parser,

@@ -12,12 +12,12 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 from PIL import Image
 
-import outfall
-from gauge import Gauge
-from layout import DIRECTIONS, TILES, View
-from outfall import FALLS, Outfall
-from sheets import SheetWriter
-from studio import Studio, reset_blender
+from mac_tweaks_art import outfall
+from mac_tweaks_art.gauge import Gauge
+from mac_tweaks_art.layout import DIRECTIONS, TILES, View
+from mac_tweaks_art.outfall import FALLS, Outfall
+from mac_tweaks_art.sheets import SheetWriter
+from mac_tweaks_art.studio import Studio, reset_blender
 
 
 def shape(item: Any) -> tuple[str, bytes]:

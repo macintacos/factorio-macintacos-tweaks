@@ -331,7 +331,8 @@ class Render(unittest.TestCase):
             root = Path(folder)
             pids = root / "pids"
             render = self.start(
-                root, f"case $* in *art/*) echo $$ >>'{pids}'; exec sleep 30 ;; esac"
+                root,
+                f"case $* in *mac_tweaks_art*) echo $$ >>'{pids}'; exec sleep 30 ;; esac",
             )
             for _ in range(50):
                 if pids.exists() and len(pids.read_text().split()) == 5:
@@ -351,8 +352,8 @@ class Render(unittest.TestCase):
                 root,
                 f"""case $* in
                 *north*slider*) sleep 1; exit 3 ;;
-                *art/pack*) touch '{packed}' ;;
-                *art/*) echo $$ >>'{pids}'; exec sleep 30 ;;
+                *mac_tweaks_art.pack*) touch '{packed}' ;;
+                *mac_tweaks_art*) echo $$ >>'{pids}'; exec sleep 30 ;;
                 esac""",
             )
             output, _ = render.communicate(timeout=60)

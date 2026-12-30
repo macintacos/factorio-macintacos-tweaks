@@ -12,9 +12,8 @@ builds them and copies them into this machine's Factorio.
 | `tests/mac-tweaks-tests/` | The test mod, with one suite per mod and one for old saves |
 | `tests/mac-tweaks-test-tabs/` | A stand-in for the mods that add crafting tabs |
 | `tests/tasks.py` | Tests of the tasks |
-| `tests/art.py` | Tests of the art scripts |
 | `tests/saves/` | Saves from released versions, for the upgrade test |
-| `art/` | Python scripts that render and pack the sprites with Blender |
+| `art/` | A Python package that renders and packs the sprites with Blender, and its tests |
 | `blueprints/` | Blueprint strings, exactly as the game exported them |
 | `design/` | What windows and buildings should look like, and why |
 | `docs/agents/` | Rules for one area of the repository each |

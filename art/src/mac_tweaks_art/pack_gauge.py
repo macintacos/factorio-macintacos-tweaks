@@ -11,9 +11,9 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 
-from grade import grade, halve
-from layout import FRAMES, SPRITE_PIXELS
-from sheets import (
+from mac_tweaks_art.grade import grade, halve
+from mac_tweaks_art.layout import FRAMES, SPRITE_PIXELS
+from mac_tweaks_art.sheets import (
     Array,
     SheetWriter,
     additive,
@@ -164,7 +164,9 @@ def main() -> None:
     # the gauge looks the same turned by 180 degrees
     wrecks = [wreck(args.frames / "rem", d) for d in ("north", "east")]
     sheets.save("remnants", wrecks * 2, line=1)
-    sheets.write_lua(mod / "prototypes" / "sprites.lua", "art/pack_gauge.py")
+    sheets.write_lua(
+        mod / "prototypes" / "sprites.lua", "art/src/mac_tweaks_art/pack_gauge.py"
+    )
 
     image = icon(portrait(args.frames / "icon"), (1.05, 1.10, 1.15, 1.15))
     image.save(mod / "graphics" / "icon.png", optimize=True)

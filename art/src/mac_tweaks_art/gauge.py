@@ -13,10 +13,17 @@ from typing import Final
 import bpy
 from mathutils import Matrix, Vector
 
-from geometry import BACK, UP, Model, Object, Point, curve
-from layout import ROOT2, SPRITE_PIXELS, View
-from materials import Graph, Materials, plain, shared_materials, worn
-from studio import Lighting, Studio, argument_parser, reset_blender, turn, view_of
+from mac_tweaks_art.geometry import BACK, UP, Model, Object, Point, curve
+from mac_tweaks_art.layout import ROOT2, SPRITE_PIXELS, View
+from mac_tweaks_art.materials import Graph, Materials, plain, shared_materials, worn
+from mac_tweaks_art.studio import (
+    Lighting,
+    Studio,
+    argument_parser,
+    reset_blender,
+    turn,
+    view_of,
+)
 
 PASSES: Final = {
     "main": Lighting.STUDIO,  # all of it, for the wreck

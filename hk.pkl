@@ -61,12 +61,10 @@ local linters = new Mapping<String, Step> {
     check_diff = null
     check_after_diff = false
   }
-  // ty via uv's preview `uv check`. It checks the whole project too, so it has no
-  // {{ files }} and no glob either, but it only finds files that end in .py.
+  // Not `uv check`: it reads only the root of the workspace, and passes without a word on art/.
   ["Python(Type)      [[builtins.ty]]"] = (Builtins.ty) {
     glob = null
-    check = "uv check && uv run ty check .mise/tasks/build"
-    env { ["UV_PREVIEW"] = "1" }
+    check = "uv run ty check . .mise/tasks/build"
   }
 
   ["Shell(Lint)       [[builtins.shellcheck]]"] = Builtins.shellcheck
