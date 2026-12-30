@@ -177,18 +177,21 @@ class Jet:
         self.landing_x = self._x + self._vx * self._lands_after
         self.landing_y = self._y + self._vy * self._lands_after
         self._spout = spout
-        self._brightness: Array = None
 
-    def light(self, rng: np.random.Generator) -> None:
-        """Makes some particles brighter; streaks and pulses then travel with them."""
+    def light(self, rng: np.random.Generator) -> Array:
+        """Makes some particles brighter; streaks and pulses then travel with them.
+
+        Returns:
+            The brightness of every particle, which `draw` asks for.
+        """
         patches = np.interp(self._across, np.linspace(-1, 1, 31), rng.random(31))
         strands = _per_particle(0.40 + 0.26 * rng.random(STRANDS) ** 1.2 + 0.28 * patches)
         rhythm = _per_particle(2.2 * patches + 0.35 * rng.random(STRANDS))
         pulse = np.sin(2 * np.pi * (2 * self._born / LOOP + rhythm))
-        self._brightness = strands * (0.74 + 0.26 * pulse)
+        return strands * (0.74 + 0.26 * pulse)
 
-    def draw(self, t: float) -> tuple[Array, Array]:
-        """Brightness and alpha at a time."""
+    def draw(self, t: float, brightness: Array) -> tuple[Array, Array]:
+        """Brightness and alpha at a time, for particles as bright as this."""
         spout = self._spout
         age = (t - self._born) % LOOP
         ok = age < self._lands_after
@@ -205,7 +208,7 @@ class Jet:
         density /= np.percentile(density[density > density.max() * 0.02], 60)
         total = splat(near, 0.95)
         least = total.max() * 1e-5
-        shine = splat(near * self._brightness, 0.95) / np.maximum(total, least)
+        shine = splat(near * brightness, 0.95) / np.maximum(total, least)
         alpha = np.clip(1 - np.exp(-6.5 * density**1.15), 0, 1) * 0.96
 
         # shade it like a surface, but not at the lip, where it is still smooth
@@ -339,12 +342,12 @@ class Simulation:
         self._jet = Jet(rng, spout)
         self._spray = Spray(rng, spout, self._jet)
         self._foam = Foam(rng, spout, self._jet)
-        self._jet.light(rng)
+        self._brightness = self._jet.light(rng)
 
     def draw(self, frame: int) -> dict[str, Image.Image]:
         """The layers of a frame by name."""
         t = frame / FPS
-        light, jet = self._jet.draw(t)
+        light, jet = self._jet.draw(t, self._brightness)
         spray = self._spray.draw(t) * (1 - 0.75 * jet)
         alpha = 1 - (1 - jet) * (1 - spray)
         light = np.clip(light, 0.2, 1) * jet * (1 - spray) + 0.98 * spray
