@@ -69,12 +69,18 @@ end
 
 local function on_blueprint_pasted(event)
   local entity = event.entity
+  if not outfall.is_either(entity) then
+    return
+  end
+
+  -- The game writes a ghost's tags itself, and event.tags is missing for one.
   if outfall.is_built(entity) then
     local config = event.tags and event.tags[constants.tag]
     latches.set(entity, latch.sanitize(config))
     refresh(entity)
-    panel.refresh(entity, latches.view(entity), event.player_index)
   end
+
+  panel.refresh(entity, latches.view(entity), event.player_index)
 end
 
 local function on_setup_blueprint(event)

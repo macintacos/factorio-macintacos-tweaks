@@ -1,5 +1,6 @@
 -- Tests of how the settings of a latch get to another outfall.
 
+local util = require("__core__.lualib.util")
 local make_shore = require("__mac-tweaks-tests__.outfall.shore")
 local handlers = require("__mac-offshore-outfall__.scripts.outfall").events
 local latch = require("__mac-offshore-outfall__.scripts.latch")
@@ -113,6 +114,28 @@ return function(env)
   paste_over(cleared_spot)
   at(2, function()
     equal(cleared.disabled_by_script, false, "and takes away the latch it is pasted over")
+  end)
+
+  local _, shaded = place(WATER, "north", nil, {
+    name = "entity-ghost",
+    inner_name = OUTFALL,
+    tags = { [TAG] = LATCH },
+  })
+  at(40, function()
+    local ghost =
+      surface.find_entities_filtered({ ghost_name = OUTFALL, position = shaded })[1]
+    player.opened = ghost
+    local content = player.gui.relative.mac_outfall_latch.content
+    local field = content.conditions.set.threshold
+    equal(field.text, "100", "the panel of a ghost shows its latch")
+
+    local newer = util.table.deepcopy(LATCH)
+    newer.set.constant = 300
+    stack.set_blueprint_entity_tag(1, TAG, newer)
+    paste_over(shaded)
+    equal(ghost.tags[TAG].set.constant, 300, "a blueprint gives a ghost its latch")
+    equal(field.text, "300", "and the open panel of the ghost shows it")
+    player.opened = nil
   end)
 
   local sanitized = latch.sanitize({

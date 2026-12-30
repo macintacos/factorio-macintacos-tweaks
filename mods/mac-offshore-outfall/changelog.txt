@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.9.1
+Date: 2026-12-30
+  Bugfixes:
+    - Fixed that the open SR latch panel of a ghost didn't show a blueprint that was pasted over it, and undid it with the next change.
+---------------------------------------------------------------------------------------------------
 Version: 0.9.0
 Date: 2026-12-29
   Changes:
