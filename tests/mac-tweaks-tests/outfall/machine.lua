@@ -66,7 +66,7 @@ return function(env)
         "recipe " .. fluid .. " " .. direction
       )
       check(outfall.recipe_locked, "recipe locked")
-      running[#running + 1] = { outfall, fluid .. " " .. direction }
+      running[#running + 1] = { outfall, fluid .. " " .. direction, direction, fluid }
     end
     local wrong = fluid == "water" and "sulfuric-acid" or "water"
     refusing[#refusing + 1] = { place(tile, "north", wrong), wrong .. " into " .. fluid }
@@ -151,7 +151,14 @@ return function(env)
       equal(#drawings(case[1]), 0, "never pours " .. case[2])
     end
     for _, case in pairs(running) do
-      check(#drawings(case[1]) >= 2, "pours " .. case[2])
+      local pouring = {}
+      for _, object in pairs(drawings(case[1])) do
+        pouring[object.animation] = true
+      end
+      for _, part in pairs({ "jet", "foam" }) do
+        local animation = ("mac-outfall-%s-%s-%s"):format(part, case[3], case[4])
+        check(pouring[animation], "pours " .. case[2] .. ": " .. part)
+      end
     end
     local count = #rendering.get_all_objects(OUTFALL)
     local gone = #drawings(running[1][1])
@@ -302,7 +309,11 @@ return function(env)
     surface.set_tiles(tiles, true, true, true, true)
     check(buried.valid, "stays when the water is filled in")
     equal(buried.get_recipe(), nil, "stops when the water is filled in")
-    check(buried.custom_status, "says why it stopped")
+    equal(
+      buried.custom_status and buried.custom_status.label[1],
+      "mac-outfall.no-fluid",
+      "says why it stopped"
+    )
   end)
 
   local landlocked, lposition = place(tile_of["water"], "north", "water")

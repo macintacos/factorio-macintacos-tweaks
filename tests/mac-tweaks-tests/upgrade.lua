@@ -66,6 +66,7 @@ return function(env)
     local label = gauge.custom_status and gauge.custom_status.label
     equal(label and label[3], "25", "the gauge shows the same level")
     for _, mod in pairs({ "mac-offshore-outfall", "mac-level-gauge" }) do
+      check(#rendering.get_all_objects(mod) > 0, mod .. " draws something")
       for _, object in pairs(rendering.get_all_objects(mod)) do
         equal(
           object.target.entity and object.target.entity.name,
