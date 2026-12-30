@@ -14,6 +14,7 @@ work=${WORK:-$(mktemp -d)}
 uv sync --group render
 python=(uv run --no-sync --group render)
 
+jobs=()
 script() {
 	local name=$1
 	shift
@@ -24,9 +25,29 @@ blender() {
 	shift
 	nice "${python[@]}" "art/$model.py" "$@" >>"$work/render.log" 2>&1
 }
-finish() {
-	for job in "${jobs[@]}"; do wait "$job"; done
+# Ends processes and all that they started.
+stop() {
+	local pid children
+	for pid in "$@"; do
+		children=$(pgrep -P "$pid" || true)
+		kill "$pid" 2>/dev/null || true
+		# shellcheck disable=SC2086 # one word for each
+		stop $children
+	done
 }
+finish() {
+	for job in "${jobs[@]}"; do
+		if ! wait "$job"; then
+			echo "A job failed. The output of Blender is in $work/render.log" >&2
+			stop "${jobs[@]}"
+			exit 1
+		fi
+	done
+	jobs=()
+}
+
+# Ctrl-C doesn't reach the jobs, because they are in the background.
+trap 'stop ${jobs[@]+"${jobs[@]}"}; exit 130' INT TERM
 
 if [ "$what" != gauge ]; then
 	mkdir -p "$work"/{render/rem,render/icon,fluid}

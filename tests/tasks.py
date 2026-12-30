@@ -4,8 +4,10 @@ import importlib.util
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 import unittest
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
@@ -286,6 +288,78 @@ class Setup(unittest.TestCase):
             self.assertNotEqual(self.setup_types(root, 'mkdir "$1"; exit 1'), 0)
             self.assertEqual([path.name for path in root.glob(".types*/*")], ["old"])
             self.assertEqual([path.name for path in root.glob(".types*")], [".types"])
+
+
+class Render(unittest.TestCase):
+    """How the render looks after its jobs. A script stands in for uv."""
+
+    def start(self, root: Path, uv: str) -> subprocess.Popen[str]:
+        """Render the gauge with a shell script in place of uv."""
+        copy_task("render", root)
+        write_command(root / "bin", "uv", uv)
+        return subprocess.Popen(
+            ["bash", "render"],
+            cwd=root,
+            env={
+                **os.environ,
+                "PATH": f"{root / 'bin'}:{os.environ['PATH']}",
+                "WORK": str(root / "work"),
+                "usage_what": "gauge",
+            },
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        )
+
+    def assert_all_end(self, pids: Path) -> None:
+        """Wait for the processes in a file to end, but not for long."""
+        for pid in map(int, pids.read_text().split()):
+            for _ in range(20):
+                try:
+                    os.kill(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.1)
+            else:
+                os.kill(pid, signal.SIGKILL)
+                self.fail("a job is still running")
+
+    def test_ends_its_jobs_on_ctrl_c(self) -> None:
+        """Bash lets background jobs ignore Ctrl-C."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pids = root / "pids"
+            render = self.start(
+                root, f"case $* in *art/*) echo $$ >>'{pids}'; exec sleep 30 ;; esac"
+            )
+            for _ in range(50):
+                if pids.exists() and len(pids.read_text().split()) == 5:
+                    break
+                time.sleep(0.1)
+            os.killpg(render.pid, signal.SIGINT)
+            render.communicate(timeout=10)
+            self.assertEqual(render.returncode, 130)
+            self.assert_all_end(pids)
+
+    def test_says_where_the_log_is_when_a_job_fails(self) -> None:
+        """The other jobs end too, and nothing is packed."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pids, packed = root / "pids", root / "packed"
+            render = self.start(
+                root,
+                f"""case $* in
+                *north*slider*) sleep 1; exit 3 ;;
+                *art/pack*) touch '{packed}' ;;
+                *art/*) echo $$ >>'{pids}'; exec sleep 30 ;;
+                esac""",
+            )
+            output, _ = render.communicate(timeout=60)
+            self.assertNotEqual(render.returncode, 0)
+            self.assertIn(str(root / "work" / "render.log"), output)
+            self.assertFalse(packed.exists())
+            self.assert_all_end(pids)
 
 
 if __name__ == "__main__":
