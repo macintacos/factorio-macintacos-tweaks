@@ -84,8 +84,8 @@ local function on_destroyed(event)
   end
 end
 
-local function on_changed(event)
-  local entity = event.entity
+-- Takes over settings that changed outside the window.
+local function reread(entity)
   if gauge.is_built(entity) then
     records.refresh(entity)
   end
@@ -94,21 +94,19 @@ local function on_changed(event)
   end
 end
 
+local function on_changed(event)
+  reread(event.entity)
+end
+
 local function on_before_paste(event)
   paste.before(event.source, event.destination, gauge.is_either)
 end
 
 local function on_pasted(event)
-  local destination = event.destination
-  if paste.after(destination) then
+  if paste.after(event.destination) then
     feedback.refuse(game.players[event.player_index], { "mac-gauge.no-paste" })
   end
-  if gauge.is_built(destination) then
-    records.refresh(destination)
-  end
-  if gauge.is_either(destination) then
-    refresh_viewers(destination)
-  end
+  reread(event.destination)
 end
 
 -- Undoing a paste changes the slots without any other event.
@@ -124,7 +122,7 @@ local function on_undo(event)
           or surface.find_entities_filtered({ ghost_name = ENTITY, position = at })[1]
         )
       if entity then
-        on_changed({ entity = entity })
+        reread(entity)
       end
     end
   end

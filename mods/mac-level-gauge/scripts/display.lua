@@ -218,6 +218,16 @@ local function show_rows(shown, from, to)
   end
 end
 
+-- Gives every row the color of a level, or none for nil.
+---@param shown GaugeDisplay
+---@param band? integer
+local function show_all(shown, band)
+  for index, row in ipairs(shown.rows) do
+    row.band = band
+    show_row(shown, index)
+  end
+end
+
 -- Switches lights on or off, up to where the slider is. With a tick, rows that come on sparkle.
 ---@param shown GaugeDisplay
 ---@param tick? uint32
@@ -258,10 +268,7 @@ function display.resume(shown, old)
   shown.band, shown.wave = bands.at(shown.config, shown.position), old.wave
   shown.lights = shown.band and lights_at(shown.position) or 0
   show_lamp(shown)
-  for index, row in ipairs(shown.rows) do
-    row.band = shown.band
-    show_row(shown, index)
-  end
+  show_all(shown, shown.band)
 end
 
 -- Levels -------------------------------------------------------------------------------------------------------------
@@ -312,10 +319,7 @@ function display.jump_to(shown, level)
     show_slider(shown)
   end
   shown.lights = shown.band and lights_at(shown.position) or 0
-  for index, row in ipairs(shown.rows) do
-    row.band = shown.band
-    show_row(shown, index)
-  end
+  show_all(shown, shown.band)
 end
 
 --- Sends a gauge to a level. Unless it is a small step, display.animate then moves it there.
@@ -350,10 +354,7 @@ function display.switch_off(shown)
   show_lamp(shown)
   shown.climb, shown.flash, shown.sparkles, shown.lights = nil, nil, {}, 0
   shown.target, shown.speed, shown.is_moving = shown.position, 0, false
-  for index, row in ipairs(shown.rows) do
-    row.band = nil
-    show_row(shown, index)
-  end
+  show_all(shown, nil)
 end
 
 -- Movement -----------------------------------------------------------------------------------------------------------
