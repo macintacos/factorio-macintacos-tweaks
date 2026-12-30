@@ -14,9 +14,22 @@ render = ["bpy==4.5.*", "numpy", "pillow", "scipy"]
 [tool.uv]
 package = false
 
+# Blender ships no types and is not installed for a commit, so the libraries of the render
+# group count as untyped, whether they are installed or not.
+[tool.ty.analysis]
+replace-imports-with-any = [
+  "bmesh.**",
+  "bpy.**",
+  "mathutils.**",
+  "numpy.**",
+  "PIL.**",
+  "scipy.**",
+]
+
 [tool.ruff]
 line-length    = 90
 target-version = "py311"
+src            = ["art"]
 
 # E/W pycodestyle · F pyflakes · I isort · UP pyupgrade · B bugbear ·
 # SIM flake8-simplify · D pydocstyle (docstrings).
