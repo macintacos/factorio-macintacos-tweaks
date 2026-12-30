@@ -2,7 +2,8 @@
 
 local M = {}
 
-local WILDCARDS = { ["signal-everything"] = true, ["signal-anything"] = true, ["signal-each"] = true }
+local WILDCARDS =
+  { ["signal-everything"] = true, ["signal-anything"] = true, ["signal-each"] = true }
 local LEAST, MOST = -2147483648, 2147483647
 
 -- Which prototypes a type of signal is about.

@@ -65,7 +65,8 @@ local function read_slot(section, index)
   if value.name == MARKER then
     return nil, filter.min
   end
-  return { type = value.type or "item", name = value.name, quality = value.quality }, filter.min
+  return { type = value.type or "item", name = value.name, quality = value.quality },
+    filter.min
 end
 
 -- Returns nil if the combinator holds no settings yet.
@@ -87,11 +88,14 @@ function settings.read(entity)
     local custom = nil
     if packed then
       custom = {
-        r = bit32.extract(packed, 16, 8) / 255, g = bit32.extract(packed, 8, 8) / 255, b = bit32.extract(packed, 0, 8) / 255,
+        r = bit32.extract(packed, 16, 8) / 255,
+        g = bit32.extract(packed, 8, 8) / 255,
+        b = bit32.extract(packed, 0, 8) / 255,
       }
     end
     if color_signal or custom then
-      config.bands[#config.bands + 1] = { signal = color_signal, from = whole(from, 0, 100), custom = custom }
+      config.bands[#config.bands + 1] =
+        { signal = color_signal, from = whole(from, 0, 100), custom = custom }
     end
   end
   return add_colors(config)
@@ -107,7 +111,12 @@ local function fill(section, slots)
   for index, slot in ipairs(slots) do
     local signal = slot.signal or { type = "virtual", name = MARKER }
     section.set_slot(index, {
-      value = { type = signal.type or "item", name = signal.name, quality = signal.quality or "normal", comparator = "=" },
+      value = {
+        type = signal.type or "item",
+        name = signal.name,
+        quality = signal.quality or "normal",
+        comparator = "=",
+      },
       min = slot.count,
     })
   end
@@ -123,16 +132,31 @@ function settings.write(entity, config)
   for index = control.sections_count, count + 1, -1 do
     control.remove_section(index)
   end
-  fill(control.get_section(1), { { signal = config.signal, count = signals.to_amount(config.full) } })
-  fill(control.get_section(2), { { signal = config.signal, count = signals.to_amount(config.empty) } })
+  fill(
+    control.get_section(1),
+    { { signal = config.signal, count = signals.to_amount(config.full) } }
+  )
+  fill(
+    control.get_section(2),
+    { { signal = config.signal, count = signals.to_amount(config.empty) } }
+  )
   for index, band in ipairs(config.bands) do
     -- A section can't hold the marker twice, so a custom color has some other signal in front of it.
-    local slots = { { signal = band.signal or (band.custom and CUSTOM), count = whole(band.from, 0, 100) } }
+    local slots = {
+      {
+        signal = band.signal or (band.custom and CUSTOM),
+        count = whole(band.from, 0, 100),
+      },
+    }
     if band.custom then
       local function byte(value)
         return whole(value * 255, 0, 255)
       end
-      slots[2] = { count = byte(band.custom.r) * 65536 + byte(band.custom.g) * 256 + byte(band.custom.b) }
+      slots[2] = {
+        count = byte(band.custom.r) * 65536 + byte(band.custom.g) * 256 + byte(
+          band.custom.b
+        ),
+      }
     end
     fill(control.get_section(FIRST_BAND + index - 1), slots)
   end
@@ -158,8 +182,11 @@ function settings.band_at(config, level)
   local best = nil
   for index, band in ipairs(config.bands) do
     -- A hair of tolerance, so that a third of 300 counts as having reached a third.
-    if band.color and level * 100 + 1e-6 >= band.from
-      and (not best or band.from >= config.bands[best].from) then
+    if
+      band.color
+      and level * 100 + 1e-6 >= band.from
+      and (not best or band.from >= config.bands[best].from)
+    then
       best = index
     end
   end
@@ -194,7 +221,9 @@ function settings.sort(config)
   for index in ipairs(bands) do
     order[index] = index
   end
-  table.sort(order, function(a, b) return is_below(bands, a, b) end)
+  table.sort(order, function(a, b)
+    return is_below(bands, a, b)
+  end)
   config.bands = {}
   for place, index in ipairs(order) do
     config.bands[place], places[index] = bands[index], place
@@ -206,10 +235,25 @@ end
 -- What to call a level: how full things are in the middle of it. A level that covers a lot gets one of the simpler names.
 local WIDE = 20
 local NAMES = {
-  wide = { { 30, "low" }, { 45, "fairly-low" }, { 55, "half-full" }, { 70, "fairly-high" }, { 100, "high" } },
+  wide = {
+    { 30, "low" },
+    { 45, "fairly-low" },
+    { 55, "half-full" },
+    { 70, "fairly-high" },
+    { 100, "high" },
+  },
   narrow = {
-    { 10, "nearly-empty" }, { 20, "very-low" }, { 30, "low" }, { 42, "fairly-low" }, { 48, "under-half" }, { 53, "half-full" },
-    { 58, "over-half" }, { 70, "fairly-high" }, { 80, "high" }, { 90, "very-high" }, { 100, "nearly-full" },
+    { 10, "nearly-empty" },
+    { 20, "very-low" },
+    { 30, "low" },
+    { 42, "fairly-low" },
+    { 48, "under-half" },
+    { 53, "half-full" },
+    { 58, "over-half" },
+    { 70, "fairly-high" },
+    { 80, "high" },
+    { 90, "very-high" },
+    { 100, "nearly-full" },
   },
 }
 

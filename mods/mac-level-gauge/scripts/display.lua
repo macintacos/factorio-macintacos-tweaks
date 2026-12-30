@@ -65,7 +65,8 @@ for _, facing in pairs({ "north", "east" }) do
     for index = 1, ROWS do
       rows[index] = {}
       for lit = 1, LIGHTS do
-        rows[index][lit] = place({ facing = facing }, part .. lit, (index - constants.drawn_row) * PITCH)
+        rows[index][lit] =
+          place({ facing = facing }, part .. lit, (index - constants.drawn_row) * PITCH)
       end
     end
     ROW_NAMES[facing][arrows] = rows
@@ -73,7 +74,8 @@ for _, facing in pairs({ "north", "east" }) do
 end
 
 -- The same for the slider: SLIDER_NAMES[facing][copy]
-local SLIDER_NAMES = { north = { [0] = PREFIX .. "north-slider" }, east = { [0] = PREFIX .. "east-slider" } }
+local SLIDER_NAMES =
+  { north = { [0] = PREFIX .. "north-slider" }, east = { [0] = PREFIX .. "east-slider" } }
 for copy = 1, math.ceil(constants.scale_length / 2 / constants.copy_shift) do
   SLIDER_NAMES.north[copy] = PREFIX .. "north-slider-" .. copy
 end
@@ -98,8 +100,12 @@ end
 local function tints(of)
   local r, g, b = color.channels(of)
   local least = 0.05 * max(r, g, b)
-  return { r = max(r, least), g = max(g, least), b = max(b, least), a = 1 },
-    { r = min(1, (r + 1.4) / 2), g = min(1, (g + 1.4) / 2), b = min(1, (b + 1.4) / 2), a = 1 }
+  return { r = max(r, least), g = max(g, least), b = max(b, least), a = 1 }, {
+    r = min(1, (r + 1.4) / 2),
+    g = min(1, (g + 1.4) / 2),
+    b = min(1, (b + 1.4) / 2),
+    a = 1,
+  }
 end
 
 function display.clear(record)
@@ -108,7 +114,8 @@ function display.clear(record)
       object.destroy()
     end
   end
-  record.objects, record.rows, record.slider, record.lamp, record.light = {}, {}, nil, nil, nil
+  record.objects, record.rows, record.slider, record.lamp, record.light =
+    {}, {}, nil, nil, nil
 end
 
 local function add(record, object)
@@ -121,21 +128,28 @@ function display.draw(record)
   display.clear(record)
   local entity, config = record.entity, record.config
   local surface = entity.surface
-  local sideways = entity.direction == defines.direction.east or entity.direction == defines.direction.west
+  local sideways = entity.direction == defines.direction.east
+    or entity.direction == defines.direction.west
   record.facing = sideways and "east" or "north"
   local function draw(method, part, along, options)
     local name, at = place(record, part, along)
     options[method == "draw_animation" and "animation" or "sprite"] = name
-    options.surface, options.render_layer, options.target = surface, LAYER, { entity = entity, offset = at }
+    options.surface, options.render_layer, options.target =
+      surface, LAYER, { entity = entity, offset = at }
     return add(record, rendering[method](options)), name
   end
 
   for index = 1, ROWS do
     -- What the row looks like at the moment, so that nothing is written twice.
     record.rows[index] = {
-      lit = 0, name = ROW_NAMES[record.facing][false][index][1], wave = 0,
+      lit = 0,
+      name = ROW_NAMES[record.facing][false][index][1],
+      wave = 0,
       object = draw("draw_animation", "glow1", (index - constants.drawn_row) * PITCH, {
-        light_mode = "glow", visible = false, animation_speed = TWINKLE_SPEED, animation_offset = index * TWINKLE_OFFSET,
+        light_mode = "glow",
+        visible = false,
+        animation_speed = TWINKLE_SPEED,
+        animation_offset = index * TWINKLE_OFFSET,
       }),
     }
   end
@@ -143,23 +157,57 @@ function display.draw(record)
     if band.color then
       band.tint, band.flash = tints(band.color)
       if config.signal then
-        draw("draw_sprite", "tag", (band.from / 100 - 0.5) * constants.scale_length, { tint = band.color })
+        draw(
+          "draw_sprite",
+          "tag",
+          (band.from / 100 - 0.5) * constants.scale_length,
+          { tint = band.color }
+        )
       end
     end
   end
-  record.slider, record.slider_name = draw("draw_sprite", "slider", (record.position - 0.5) * constants.scale_length, {})
+  record.slider, record.slider_name =
+    draw("draw_sprite", "slider", (record.position - 0.5) * constants.scale_length, {})
   record.slider_at = record.position
-  record.lamp = draw("draw_animation", "lamp", 0, { light_mode = "glow", visible = false, animation_speed = TWINKLE_SPEED })
-  record.light = add(record, rendering.draw_light({
-    sprite = "utility/light_medium", surface = surface, scale = 0.35, intensity = 0.45, minimum_darkness = 0.2, visible = false,
-    target = { entity = entity, offset = offset(record, 1.55, sideways and -0.2 or 0) },
-  }))
+  record.lamp = draw(
+    "draw_animation",
+    "lamp",
+    0,
+    { light_mode = "glow", visible = false, animation_speed = TWINKLE_SPEED }
+  )
+  record.light = add(
+    record,
+    rendering.draw_light({
+      sprite = "utility/light_medium",
+      surface = surface,
+      scale = 0.35,
+      intensity = 0.45,
+      minimum_darkness = 0.2,
+      visible = false,
+      target = { entity = entity, offset = offset(record, 1.55, sideways and -0.2 or 0) },
+    })
+  )
   local icon = icon_sprite(config.signal)
   if icon then
-    add(record, rendering.draw_sprite({
-      sprite = icon, surface = surface, render_layer = "entity-info-icon", only_in_alt_mode = true, x_scale = 0.34, y_scale = 0.34,
-      target = { entity = entity, offset = offset(record, sideways and -1.5 or -1.42, sideways and -0.09 or -0.02) },
-    }))
+    add(
+      record,
+      rendering.draw_sprite({
+        sprite = icon,
+        surface = surface,
+        render_layer = "entity-info-icon",
+        only_in_alt_mode = true,
+        x_scale = 0.34,
+        y_scale = 0.34,
+        target = {
+          entity = entity,
+          offset = offset(
+            record,
+            sideways and -1.5 or -1.42,
+            sideways and -0.09 or -0.02
+          ),
+        },
+      })
+    )
   end
   record.lights, record.row_bands, record.sparkles = 0, {}, {}
   record.lamp_band, record.climb, record.flash = nil, nil, nil
@@ -186,7 +234,8 @@ local function show_lamp(record, band)
   record.lamp.visible = lit ~= nil
   record.light.visible = lit ~= nil
   if lit then
-    record.lamp.animation = place(record, band == lowest_band(record.config) and "alarm" or "lamp", 0)
+    record.lamp.animation =
+      place(record, band == lowest_band(record.config) and "alarm" or "lamp", 0)
     record.lamp.color = lit
     record.light.color = lit
   end
@@ -200,8 +249,12 @@ end
 -- Makes a row look the way it should by now.
 local function show_row(record, index)
   local row, band = record.rows[index], record.row_bands[index]
-  local flashing = record.flash and index >= record.flash_low and index <= record.flash_high
-  local lit = not band and 0 or flashing and LIGHTS or clamp(record.lights - (index - 1) * LIGHTS, 0, LIGHTS)
+  local flashing = record.flash
+    and index >= record.flash_low
+    and index <= record.flash_high
+  local lit = not band and 0
+    or flashing and LIGHTS
+    or clamp(record.lights - (index - 1) * LIGHTS, 0, LIGHTS)
   local object = row.object
   if lit == 0 then
     if row.lit ~= 0 then
@@ -220,7 +273,8 @@ local function show_row(record, index)
   if row.wave ~= wave then
     row.wave = wave
     object.animation_speed = wave == 0 and TWINKLE_SPEED or ARROW_SPEED
-    object.animation_offset = wave == 0 and index * TWINKLE_OFFSET or -wave * index * FRAMES_PER_ROW
+    object.animation_offset = wave == 0 and index * TWINKLE_OFFSET
+      or -wave * index * FRAMES_PER_ROW
   end
   local white = flashing or record.sparkles[index] ~= nil
   if row.band ~= band or row.white ~= white then
@@ -247,7 +301,8 @@ local function show_lights(record, position, tick)
     return
   end
   record.lights = new
-  local from, to = floor(min(old, new) / LIGHTS) + 1, floor((max(old, new) - 1) / LIGHTS) + 1
+  local from, to =
+    floor(min(old, new) / LIGHTS) + 1, floor((max(old, new) - 1) / LIGHTS) + 1
   if tick and new > old then
     for index = floor((old + LIGHTS - 1) / LIGHTS) + 1, to do
       record.sparkles[index] = tick + SPARKLE
@@ -258,7 +313,8 @@ end
 
 local function move_slider(record, position)
   -- What place() does, but this runs every tick while the slider moves.
-  local along, facing, copy, at = (position - 0.5) * constants.scale_length, record.facing, 0, nil
+  local along, facing, copy, at =
+    (position - 0.5) * constants.scale_length, record.facing, 0, nil
   if facing == "north" then
     copy = along > 0 and math.ceil(along / constants.copy_shift) or 0
     at = { 0, copy * constants.copy_shift - along + 0.01 }
@@ -285,9 +341,14 @@ end
 local function steam(record)
   local entity = record.entity
   local position = entity.position
-  local valve = offset(record, record.facing == "north" and 1.93 or -1.40, record.facing == "north" and 0.33 or 0.2)
+  local valve = offset(
+    record,
+    record.facing == "north" and 1.93 or -1.40,
+    record.facing == "north" and 0.33 or 0.2
+  )
   entity.surface.create_trivial_smoke({
-    name = constants.steam, position = { position.x + valve[1], position.y + valve[2] },
+    name = constants.steam,
+    position = { position.x + valve[1], position.y + valve[2] },
   })
 end
 
@@ -329,8 +390,12 @@ function display.set_level(record, level, tick, with_show)
   if new_band then
     record.climb, record.climbed = tick, 0
   end
-  if record.is_moving or new_band or abs(target - record.position) > CLOSE
-    or (record.armed and target >= 1) then
+  if
+    record.is_moving
+    or new_band
+    or abs(target - record.position) > CLOSE
+    or (record.armed and target >= 1)
+  then
     return true
   end
   -- Such a small step doesn't need the spring.

@@ -2,12 +2,19 @@
 
 Usage: python3 gauge_icons.py [../graphics/gauge]
 """
+
 import os
 import sys
 
 from PIL import Image, ImageDraw
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "graphics", "gauge")
+OUT = (
+    sys.argv[1]
+    if len(sys.argv) > 1
+    else os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "..", "graphics", "gauge"
+    )
+)
 SIZE, FINE = 32, 8
 
 

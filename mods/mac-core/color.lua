@@ -8,7 +8,8 @@ local M = {}
 ---@return float g
 ---@return float b
 function M.channels(color)
-  local r, g, b = color.r or color[1] or 0, color.g or color[2] or 0, color.b or color[3] or 0
+  local r, g, b =
+    color.r or color[1] or 0, color.g or color[2] or 0, color.b or color[3] or 0
   if r > 1 or g > 1 or b > 1 then
     return r / 255, g / 255, b / 255
   end

@@ -23,7 +23,8 @@ local TILE_PIXELS = 32
 -- The level is compared with what it was this many readings ago to tell whether it rises or falls.
 local TREND_READINGS, TREND_CHANGE = 4, 0.004
 
-local RED, GREEN = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
+local RED, GREEN =
+  defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
 local DIODE = defines.entity_status_diode
 
 -- storage.gauges[unit_number] = record
@@ -92,7 +93,11 @@ local function read_amount(record)
     return nil
   end
   local amount = entity.get_signal(signal, RED, GREEN)
-  if amount == 0 and not entity.get_circuit_network(RED) and not entity.get_circuit_network(GREEN) then
+  if
+    amount == 0
+    and not entity.get_circuit_network(RED)
+    and not entity.get_circuit_network(GREEN)
+  then
     return nil
   end
   return amount
@@ -110,20 +115,26 @@ local function show_status(record, amount, level)
   local band = level and settings.band_at(record.config, level)
   local percentage = level and math.floor(level * 100 + 1e-6) or 0
   -- Without a level there are three things that can be wrong. An amount without a level means a scale without a length.
-  local problem = not record.config.signal and "signal" or not amount and "wire" or "scale"
+  local problem = not record.config.signal and "signal"
+    or not amount and "wire"
+    or "scale"
   local key = level and percentage .. "/" .. (band or 0) or problem
   if record.status == key then
     return
   end
   record.status = key
   if level then
-    local word = percentage >= 100 and "full" or percentage <= 0 and "empty" or band and settings.name(record.config, band) or "none"
+    local word = percentage >= 100 and "full"
+      or percentage <= 0 and "empty"
+      or band and settings.name(record.config, band)
+      or "none"
     record.entity.custom_status = {
       diode = band and nearest_diode(record.config.bands[band].color) or DIODE.red,
       label = { "mac-gauge.status", { "mac-gauge.level-" .. word }, percentage },
     }
   else
-    record.entity.custom_status = { diode = DIODE.red, label = { "mac-gauge.no-" .. key } }
+    record.entity.custom_status =
+      { diode = DIODE.red, label = { "mac-gauge.no-" .. key } }
   end
 end
 
@@ -135,9 +146,11 @@ local function read(record, tick)
   end
   if not power.is_on(record) then
     if record.is_powered or not record.is_shown then
-      record.is_powered, record.amount, record.level, record.is_shown = false, nil, nil, true
+      record.is_powered, record.amount, record.level, record.is_shown =
+        false, nil, nil, true
       record.status = "power"
-      record.entity.custom_status = { diode = DIODE.red, label = { "entity-status.no-power" } }
+      record.entity.custom_status =
+        { diode = DIODE.red, label = { "entity-status.no-power" } }
       display.switch_off(record)
       record.is_moving, storage.moving[record.unit_number] = false, nil
     end
@@ -179,7 +192,8 @@ local function views()
     if player.render_mode ~= defines.render_mode.chart then
       local position, resolution = player.position, player.display_resolution
       local tiles = 1 / (2 * TILE_PIXELS * player.zoom)
-      local across, down = resolution.width * tiles + MARGIN, resolution.height * tiles + MARGIN
+      local across, down =
+        resolution.width * tiles + MARGIN, resolution.height * tiles + MARGIN
       list[count + 1] = math.floor((position.x - across) / AREA)
       list[count + 2] = math.floor((position.y - down) / AREA)
       list[count + 3] = math.floor((position.x + across) / AREA)
@@ -190,11 +204,14 @@ local function views()
   end
   for _, entity in pairs(storage.viewers) do
     -- An open window has a live picture of its gauge, wherever the player looks.
-    local record = entity.valid and entity.unit_number and storage.gauges[entity.unit_number]
+    local record = entity.valid
+      and entity.unit_number
+      and storage.gauges[entity.unit_number]
     if record then
       local position = entity.position
       local x, y = math.floor(position.x / AREA), math.floor(position.y / AREA)
-      list[count + 1], list[count + 2], list[count + 3], list[count + 4], list[count + 5] = x, y, x, y, record.surface_index
+      list[count + 1], list[count + 2], list[count + 3], list[count + 4], list[count + 5] =
+        x, y, x, y, record.surface_index
       count = count + 5
     end
   end
@@ -238,7 +255,8 @@ local function look(tick)
     if not record.is_seen then
       if record.entity.valid then
         -- Straight to the present level, before it comes into the picture.
-        record.is_shown, record.readings, record.trend_level, record.is_calm = false, 0, nil, true
+        record.is_shown, record.readings, record.trend_level, record.is_calm =
+          false, 0, nil, true
         display.set_wave(record, 0)
         read(record, tick)
         record.is_seen = true
@@ -260,7 +278,14 @@ local function refresh(entity)
   local unit_number = entity.unit_number
   local record = storage.gauges[unit_number]
   if not record then
-    record = { entity = entity, unit_number = unit_number, position = 0, speed = 0, target = 0, armed = false }
+    record = {
+      entity = entity,
+      unit_number = unit_number,
+      position = 0,
+      speed = 0,
+      target = 0,
+      armed = false,
+    }
     storage.gauges[unit_number] = record
     script.register_on_object_destroyed(entity)
   end
@@ -268,7 +293,8 @@ local function refresh(entity)
   power.connect(record)
   record.control = entity.get_or_create_control_behavior()
   record.config = config
-  record.readings, record.trend_level, record.is_calm, record.status, record.is_shown = 0, nil, true, nil, false
+  record.readings, record.trend_level, record.is_calm, record.status, record.is_shown =
+    0, nil, true, nil, false
   display.draw(record)
   read(record, game.tick)
   return record
@@ -278,8 +304,14 @@ end
 local function refresh_viewers(entity, typing_in)
   for player_index, open in pairs(storage.viewers) do
     if open == entity then
-      local record = entity.type ~= "entity-ghost" and storage.gauges[entity.unit_number] or nil
-      gui.refresh(game.get_player(player_index), settings.read(entity) or settings.defaults(), record, typing_in)
+      local record = entity.type ~= "entity-ghost" and storage.gauges[entity.unit_number]
+        or nil
+      gui.refresh(
+        game.get_player(player_index),
+        settings.read(entity) or settings.defaults(),
+        record,
+        typing_in
+      )
     end
   end
 end
@@ -361,18 +393,26 @@ end
 -- The game lets players paste between any two constant combinators. A gauge's settings make no sense in a real one and
 -- the other way round, so that is undone.
 local function is_combinator(entity)
-  return entity.type == "constant-combinator" or (entity.type == "entity-ghost" and entity.ghost_type == "constant-combinator")
+  return entity.type == "constant-combinator"
+    or (entity.type == "entity-ghost" and entity.ghost_type == "constant-combinator")
 end
 
 local function on_before_paste(event)
   local source, destination = event.source, event.destination
   storage.undo_paste = nil
-  if is_combinator(source) and is_combinator(destination) and gauge.is_either(source) ~= gauge.is_either(destination) then
+  if
+    is_combinator(source)
+    and is_combinator(destination)
+    and gauge.is_either(source) ~= gauge.is_either(destination)
+  then
     local control = destination.get_or_create_control_behavior()
     local kept = { enabled = control.enabled, sections = {} }
     for index, section in ipairs(control.sections) do
       kept.sections[index] = {
-        group = section.group, active = section.active, multiplier = section.multiplier, filters = section.filters,
+        group = section.group,
+        active = section.active,
+        multiplier = section.multiplier,
+        filters = section.filters,
       }
     end
     storage.undo_paste = kept
@@ -390,7 +430,8 @@ local function on_pasted(event)
     for _, old in ipairs(kept.sections) do
       local section = control.add_section(old.group)
       if section then
-        section.filters, section.active, section.multiplier = old.filters, old.active, old.multiplier
+        section.filters, section.active, section.multiplier =
+          old.filters, old.active, old.multiplier
       end
     end
     control.enabled = kept.enabled
@@ -411,7 +452,9 @@ local function on_gui_opened(event)
   if event.gui_type ~= defines.gui_type.entity or not gauge.is_either(entity) then
     return
   end
-  local record = gauge.is_built(entity) and (storage.gauges[entity.unit_number] or refresh(entity)) or nil
+  local record = gauge.is_built(entity)
+      and (storage.gauges[entity.unit_number] or refresh(entity))
+    or nil
   storage.viewers[event.player_index] = entity
   local config = settings.read(entity) or settings.defaults()
   local _, moved = settings.sort(config)

@@ -53,12 +53,18 @@ data:extend({
     tile_width = 2,
     tile_height = 2,
     tile_buildability_rules = table.deepcopy(pump.tile_buildability_rules),
-    placeable_position_visualization = table.deepcopy(pump.placeable_position_visualization),
+    placeable_position_visualization = table.deepcopy(
+      pump.placeable_position_visualization
+    ),
     damaged_trigger_effect = hit_effects.entity(),
     impact_category = "metal",
     crafting_categories = { constants.category },
     crafting_speed = 1,
-    energy_source = { type = "electric", usage_priority = "secondary-input", drain = "2kW" },
+    energy_source = {
+      type = "electric",
+      usage_priority = "secondary-input",
+      drain = "2kW",
+    },
     energy_usage = "58kW",
     allowed_effects = {},
     module_slots = 0,
@@ -69,8 +75,16 @@ data:extend({
         volume = 800,
         pipe_covers = pipecoverspictures(),
         pipe_connections = {
-          { flow_direction = "input", direction = defines.direction.south, position = { -0.5, 0.5 } },
-          { flow_direction = "input", direction = defines.direction.south, position = { 0.5, 0.5 } },
+          {
+            flow_direction = "input",
+            direction = defines.direction.south,
+            position = { -0.5, 0.5 },
+          },
+          {
+            flow_direction = "input",
+            direction = defines.direction.south,
+            position = { 0.5, 0.5 },
+          },
         },
       },
     },

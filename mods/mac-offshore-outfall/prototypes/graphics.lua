@@ -10,7 +10,12 @@ local graphics = { icon = PATH .. "icon.png" }
 local sheet = sprites.sheets(PATH, sheets, "high")
 
 local function machine(direction)
-  return { layers = { sheet(direction .. "-body"), sheet(direction .. "-shadow", { draw_as_shadow = true }) } }
+  return {
+    layers = {
+      sheet(direction .. "-body"),
+      sheet(direction .. "-shadow", { draw_as_shadow = true }),
+    },
+  }
 end
 
 -- Later entries are drawn over earlier ones.
@@ -32,7 +37,12 @@ local GLOW = { blend_mode = "additive", draw_as_glow = true }
 -- state looks at the machine when it ends, two ticks after it began for each unit of its duration. 32 states are allowed.
 local states = {}
 local function state(name, duration, next_active, next_inactive)
-  states[#states + 1] = { name = name, duration = duration, next_active = next_active, next_inactive = next_inactive }
+  states[#states + 1] = {
+    name = name,
+    duration = duration,
+    next_active = next_active,
+    next_inactive = next_inactive,
+  }
 end
 local WAITS = 26
 state("off", 1, "filling-1", "off")
@@ -56,7 +66,8 @@ local function by_state(suffix, properties, extra, steps)
   for step, filter in pairs(steps) do
     local strength = 1 - (step - 1) / 3
     local own, sprite = table.deepcopy(properties), table.deepcopy(extra or {})
-    own.draw_in_states, own.draw_when_state_filter_matches = filter.states, not filter.except
+    own.draw_in_states, own.draw_when_state_filter_matches =
+      filter.states, not filter.except
     sprite.tint = step > 1 and { strength, strength, strength, strength } or nil
     always(suffix, own, sprite)
   end
@@ -64,7 +75,10 @@ end
 
 local HALF_FULL, NEARLY_DRY = { "filling-2", "draining-1" }, { "filling-1", "draining-2" }
 local WET = {
-  { states = { "off", "filling-1", "filling-2", "draining-1", "draining-2" }, except = true },
+  {
+    states = { "off", "filling-1", "filling-2", "draining-1", "draining-2" },
+    except = true,
+  },
   { states = HALF_FULL },
   { states = NEARLY_DRY },
 }
@@ -77,11 +91,18 @@ always("-pool", { apply_recipe_tint = "quaternary" })
 always("-pool", { apply_recipe_tint = "tertiary" }, SHINE)
 always("-gloss", {}, SHINE)
 by_state("-dry", {}, nil, DRY)
-by_state("-pool", { apply_recipe_tint = "tertiary" }, { draw_as_light = true, frame_count = 1, line_length = 1 }, WET)
+by_state(
+  "-pool",
+  { apply_recipe_tint = "tertiary" },
+  { draw_as_light = true, frame_count = 1, line_length = 1 },
+  WET
+)
 by_state("-lit", { apply_recipe_tint = "tertiary" }, GLOW, WET)
 always("-wheel", {})
 always("-lamps", { draw_in_states = { "off" }, draw_when_state_filter_matches = false }, {
-  blend_mode = "additive", draw_as_glow = true, tint = { 0.25, 1, 0.35, 1 },
+  blend_mode = "additive",
+  draw_as_glow = true,
+  tint = { 0.25, 1, 0.35, 1 },
 })
 always("-lamps", { draw_in_states = { "off" }, apply_tint = "status" }, GLOW)
 
@@ -91,12 +112,23 @@ function graphics.falling_fluid(fluid, tints)
   local animations = {}
   for direction, name in pairs(constants.directions) do
     local function add(part, ...)
-      animations[#animations + 1] = { type = "animation", name = constants.falling(part, fluid, direction), layers = { ... } }
+      animations[#animations + 1] = {
+        type = "animation",
+        name = constants.falling(part, fluid, direction),
+        layers = { ... },
+      }
     end
-    add("jet", sheet(name .. "-jet", { tint = tints.primary }), sheet(name .. "-shine", SHINE))
+    add(
+      "jet",
+      sheet(name .. "-jet", { tint = tints.primary }),
+      sheet(name .. "-shine", SHINE)
+    )
     add("foam", sheet(name .. "-foam", { tint = tints.secondary }))
     if tints.tertiary[4] > 0 then
-      add("glow", sheet(name .. "-jet", { tint = tints.tertiary, blend_mode = "additive" }))
+      add(
+        "glow",
+        sheet(name .. "-jet", { tint = tints.tertiary, blend_mode = "additive" })
+      )
     end
   end
   return animations
@@ -104,7 +136,12 @@ end
 
 local AMBER, NONE = { 1, 0.6, 0.1, 1 }, { 0, 0, 0, 0 }
 graphics.graphics_set = {
-  animation = { north = machine("north"), east = machine("east"), south = machine("south"), west = machine("west") },
+  animation = {
+    north = machine("north"),
+    east = machine("east"),
+    south = machine("south"),
+    west = machine("west"),
+  },
   states = states,
   status_colors = {
     working = NONE,
@@ -119,12 +156,33 @@ graphics.graphics_set = {
 }
 
 -- The model has a mount for the connector in every direction: a cabinet between the domes, or a plate on the deck.
-graphics.circuit_connector = circuit_connector_definitions.create_vector(universal_connector_template, {
-  { variation = 26, main_offset = util.by_pixel(0, 8.5), shadow_offset = util.by_pixel(0, 8.5), show_shadow = false },
-  { variation = 26, main_offset = util.by_pixel(5.5, 12.5), shadow_offset = util.by_pixel(5.5, 12.5), show_shadow = false },
-  { variation = 26, main_offset = util.by_pixel(0, -30), shadow_offset = util.by_pixel(0, -30), show_shadow = false },
-  { variation = 26, main_offset = util.by_pixel(-5.5, 12.5), shadow_offset = util.by_pixel(-5.5, 12.5), show_shadow = false },
-})
+graphics.circuit_connector =
+  circuit_connector_definitions.create_vector(universal_connector_template, {
+    {
+      variation = 26,
+      main_offset = util.by_pixel(0, 8.5),
+      shadow_offset = util.by_pixel(0, 8.5),
+      show_shadow = false,
+    },
+    {
+      variation = 26,
+      main_offset = util.by_pixel(5.5, 12.5),
+      shadow_offset = util.by_pixel(5.5, 12.5),
+      show_shadow = false,
+    },
+    {
+      variation = 26,
+      main_offset = util.by_pixel(0, -30),
+      shadow_offset = util.by_pixel(0, -30),
+      show_shadow = false,
+    },
+    {
+      variation = 26,
+      main_offset = util.by_pixel(-5.5, 12.5),
+      shadow_offset = util.by_pixel(-5.5, 12.5),
+      show_shadow = false,
+    },
+  })
 
 graphics.water_reflection = {
   pictures = {

@@ -8,12 +8,24 @@ local latch = {}
 latch.comparators = { ">", "<", "=", "≥", "≤", "≠" }
 
 local compare = {
-  [">"] = function(a, b) return a > b end,
-  ["<"] = function(a, b) return a < b end,
-  ["="] = function(a, b) return a == b end,
-  ["≥"] = function(a, b) return a >= b end,
-  ["≤"] = function(a, b) return a <= b end,
-  ["≠"] = function(a, b) return a ~= b end,
+  [">"] = function(a, b)
+    return a > b
+  end,
+  ["<"] = function(a, b)
+    return a < b
+  end,
+  ["="] = function(a, b)
+    return a == b
+  end,
+  ["≥"] = function(a, b)
+    return a >= b
+  end,
+  ["≤"] = function(a, b)
+    return a <= b
+  end,
+  ["≠"] = function(a, b)
+    return a ~= b
+  end,
 }
 
 function latch.default_config()
@@ -24,11 +36,16 @@ function latch.default_config()
   }
 end
 
-local RED, GREEN = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
+local RED, GREEN =
+  defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
 
 local function holds(entity, condition)
   local signal = condition.signal
-  return signal ~= nil and compare[condition.comparator](entity.get_signal(signal, RED, GREEN), condition.constant)
+  return signal ~= nil
+    and compare[condition.comparator](
+      entity.get_signal(signal, RED, GREEN),
+      condition.constant
+    )
 end
 
 -- The state the latch moves to, given the signals on the outfall's wires.
@@ -42,13 +59,17 @@ local function valid_condition(condition, default)
   if signal then
     -- A blueprint can outlive the mod that added the signal.
     local ok = type(signal) == "table" and type(signal.name) == "string"
-    if not (ok and signals.prototype(signal)) or (signal.quality and not prototypes.quality[signal.quality]) then
+    if
+      not (ok and signals.prototype(signal))
+      or (signal.quality and not prototypes.quality[signal.quality])
+    then
       signal = nil
     end
   end
   return {
     signal = signal,
-    comparator = compare[condition.comparator] and condition.comparator or default.comparator,
+    comparator = compare[condition.comparator] and condition.comparator
+      or default.comparator,
     constant = tonumber(condition.constant) or default.constant,
   }
 end

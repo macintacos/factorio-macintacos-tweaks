@@ -14,7 +14,7 @@ hk  = "latest"
 pkl = "latest"
 
 # Lua — format (stylua.toml), lint (selene.toml, factorio.yml) and type check (.emmyrc.json).
-stylua                  = "latest"
+stylua                    = "latest"
 "aqua:Kampfkarren/selene" = "latest"
 # No registry entry; the release ships every EmmyLua binary, so `matching` picks this one.
 "github:EmmyLuaLs/emmylua-analyzer-rust" = { version = "latest", matching = "emmylua_check" }
@@ -23,7 +23,8 @@ node                    = "lts"
 "npm:factoriomod-debug" = "latest"
 
 # Python — the sprite renderer in art/. ruff and ty live in pyproject.toml.
-uv = "latest"
+uv     = "latest"
+python = "3.11"   # Blender's module comes for no other version
 
 # Cross-language baseline (Markdown / YAML / TOML / Shell).
 rumdl                 = "latest" # Markdown format + lint (config in .rumdl.toml)

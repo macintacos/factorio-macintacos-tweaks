@@ -9,7 +9,12 @@ local graphics = { icon = PATH .. "icon.png" }
 local sheet = sprites.sheets(PATH, sheets, "extra-high")
 
 local function body(facing)
-  return { layers = { sheet(facing .. "-body"), sheet(facing .. "-shadow", { draw_as_shadow = true }) } }
+  return {
+    layers = {
+      sheet(facing .. "-body"),
+      sheet(facing .. "-shadow", { draw_as_shadow = true }),
+    },
+  }
 end
 
 -- The gauge always reads upwards or to the right, whichever way it was turned.
@@ -37,7 +42,9 @@ local function add_part(facing, part, key, extra)
   local original = sheet(key, extra)
   original.name = name
   table.insert(graphics.parts, original)
-  local copies = facing == "north" and math.ceil(constants.scale_length / 2 / constants.copy_shift) or 0
+  local copies = facing == "north"
+      and math.ceil(constants.scale_length / 2 / constants.copy_shift)
+    or 0
   for index = 1, copies do
     local copy = table.deepcopy(original)
     copy.name = name .. "-" .. index
@@ -50,7 +57,12 @@ for _, facing in pairs({ "north", "east" }) do
     add_part(facing, part, facing .. "-" .. part, { type = "sprite" })
   end
   for _, part in pairs({ "lamp", "alarm" }) do
-    add_part(facing, part, facing .. "-" .. part, { type = "animation", blend_mode = "additive" })
+    add_part(
+      facing,
+      part,
+      facing .. "-" .. part,
+      { type = "animation", blend_mode = "additive" }
+    )
   end
   -- One sheet holds every row of lights: with one to five of them on, first glowing steadily, then with the moving arrow.
   local lights = sheets[facing .. "-pixels"]
@@ -58,7 +70,9 @@ for _, facing in pairs({ "north", "east" }) do
   for index, part in ipairs({ "glow", "arrow" }) do
     for count = 1, constants.lights_per_row do
       add_part(facing, part .. count, facing .. "-pixels", {
-        type = "animation", blend_mode = "additive", frame_count = constants.frames,
+        type = "animation",
+        blend_mode = "additive",
+        frame_count = constants.frames,
         y = ((index - 1) * constants.lights_per_row + count - 1) * height,
       })
     end

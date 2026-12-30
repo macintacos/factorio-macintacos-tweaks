@@ -16,20 +16,34 @@ end
 
 local function add_condition(parent, name)
   parent.add({
-    type = "label", caption = { "mac-outfall." .. name }, tooltip = { "mac-outfall." .. name .. "-tooltip" },
+    type = "label",
+    caption = { "mac-outfall." .. name },
+    tooltip = { "mac-outfall." .. name .. "-tooltip" },
   })
   local row = parent.add({ type = "flow", name = name, direction = "horizontal" })
   row.style.vertical_align = "center"
   local tags = { mac_outfall = true }
   row.add({
-    type = "choose-elem-button", name = "watched_signal", elem_type = "signal", style = "slot_button_in_shallow_frame", tags = tags,
+    type = "choose-elem-button",
+    name = "watched_signal",
+    elem_type = "signal",
+    style = "slot_button_in_shallow_frame",
+    tags = tags,
   })
   row.add({
-    type = "drop-down", name = "comparison", items = latch.comparators, style = "circuit_condition_comparator_dropdown",
+    type = "drop-down",
+    name = "comparison",
+    items = latch.comparators,
+    style = "circuit_condition_comparator_dropdown",
     tags = tags,
   })
   local constant = row.add({
-    type = "textfield", name = "threshold", numeric = true, allow_negative = true, lose_focus_on_confirm = true, tags = tags,
+    type = "textfield",
+    name = "threshold",
+    numeric = true,
+    allow_negative = true,
+    lose_focus_on_confirm = true,
+    tags = tags,
   })
   constant.style.width = 100
   constant.style.horizontal_align = "center"
@@ -54,8 +68,10 @@ local function show(content, config, on, keep_text)
     end
   end
   content.latch_state.visible = config.enabled
-  content.latch_state.diode.sprite = on and "utility/status_working" or "utility/status_not_working"
-  content.latch_state.status_text.caption = { on and "mac-outfall.state-on" or "mac-outfall.state-off" }
+  content.latch_state.diode.sprite = on and "utility/status_working"
+    or "utility/status_not_working"
+  content.latch_state.status_text.caption =
+    { on and "mac-outfall.state-on" or "mac-outfall.state-off" }
 end
 
 function gui.open(player, entity, config, on)
@@ -73,18 +89,29 @@ function gui.open(player, entity, config, on)
     },
   })
   local content = frame.add({
-    type = "frame", name = "content", direction = "vertical", style = "inside_shallow_frame_with_padding_and_vertical_spacing",
+    type = "frame",
+    name = "content",
+    direction = "vertical",
+    style = "inside_shallow_frame_with_padding_and_vertical_spacing",
   })
   content.add({
-    type = "checkbox", name = "use_latch", state = false, caption = { "mac-outfall.use-latch" },
-    tooltip = { "mac-outfall.use-latch-tooltip" }, style = "caption_checkbox", tags = { mac_outfall = true },
+    type = "checkbox",
+    name = "use_latch",
+    state = false,
+    caption = { "mac-outfall.use-latch" },
+    tooltip = { "mac-outfall.use-latch-tooltip" },
+    style = "caption_checkbox",
+    tags = { mac_outfall = true },
   })
-  local conditions = content.add({ type = "flow", name = "conditions", direction = "vertical" })
+  local conditions =
+    content.add({ type = "flow", name = "conditions", direction = "vertical" })
   add_condition(conditions, "set")
   add_condition(conditions, "reset")
-  local state = content.add({ type = "flow", name = "latch_state", direction = "horizontal" })
+  local state =
+    content.add({ type = "flow", name = "latch_state", direction = "horizontal" })
   state.style.vertical_align = "center"
-  state.add({ type = "sprite", name = "diode", style = "status_image" }).style.stretch_image_to_widget_size = true
+  state.add({ type = "sprite", name = "diode", style = "status_image" }).style.stretch_image_to_widget_size =
+    true
   state.add({ type = "label", name = "status_text" })
   show(content, config, on)
 end
@@ -117,8 +144,10 @@ end
 
 function gui.show_state(entity, on)
   for_each_viewer(entity, function(content)
-    content.latch_state.diode.sprite = on and "utility/status_working" or "utility/status_not_working"
-    content.latch_state.status_text.caption = { on and "mac-outfall.state-on" or "mac-outfall.state-off" }
+    content.latch_state.diode.sprite = on and "utility/status_working"
+      or "utility/status_not_working"
+    content.latch_state.status_text.caption =
+      { on and "mac-outfall.state-on" or "mac-outfall.state-off" }
   end)
 end
 
@@ -148,11 +177,12 @@ function gui.edited_config(event)
       feedback.refuse(player, { "mac-outfall.no-wildcards" })
     end
   end
-  return entity, {
-    enabled = content.use_latch.state,
-    set = read_condition(content.conditions.set),
-    reset = read_condition(content.conditions.reset),
-  }
+  return entity,
+    {
+      enabled = content.use_latch.state,
+      set = read_condition(content.conditions.set),
+      reset = read_condition(content.conditions.reset),
+    }
 end
 
 return gui

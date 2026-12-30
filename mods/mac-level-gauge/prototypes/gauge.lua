@@ -10,7 +10,8 @@ data:extend(graphics.parts)
 
 -- See power.lua.
 for name, box in pairs({
-  [constants.power.upright] = { { -0.35, -1.85 }, { 0.35, 1.85 } }, [constants.power.lying] = { { -1.85, -0.35 }, { 1.85, 0.35 } },
+  [constants.power.upright] = { { -0.35, -1.85 }, { 0.35, 1.85 } },
+  [constants.power.lying] = { { -1.85, -0.35 }, { 1.85, 0.35 } },
 }) do
   data:extend({
     {
@@ -19,8 +20,16 @@ for name, box in pairs({
       localised_name = { "entity-name." .. constants.entity },
       icon = graphics.icon,
       flags = {
-        "placeable-neutral", "placeable-off-grid", "not-on-map", "not-blueprintable", "not-deconstructable", "not-upgradable",
-        "not-selectable-in-game", "not-in-kill-statistics", "hide-alt-info", "no-copy-paste",
+        "placeable-neutral",
+        "placeable-off-grid",
+        "not-on-map",
+        "not-blueprintable",
+        "not-deconstructable",
+        "not-upgradable",
+        "not-selectable-in-game",
+        "not-in-kill-statistics",
+        "hide-alt-info",
+        "no-copy-paste",
       },
       hidden = true,
       hidden_in_factoriopedia = true,
@@ -82,7 +91,13 @@ data:extend({
     custom_tooltip_fields = {
       {
         name = { "description.energy-consumption" },
-        value = { "", tostring(constants.power_kilowatts), " ", { "si-prefix-symbol-kilo" }, { "si-unit-symbol-watt" } },
+        value = {
+          "",
+          tostring(constants.power_kilowatts),
+          " ",
+          { "si-prefix-symbol-kilo" },
+          { "si-unit-symbol-watt" },
+        },
       },
     },
     corpse = graphics.remnants.name,

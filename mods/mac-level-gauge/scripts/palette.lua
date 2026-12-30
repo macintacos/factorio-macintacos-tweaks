@@ -54,7 +54,8 @@ end
 -- An entry that no level uses yet. Between two levels it comes from between their colors, like orange between red and
 -- yellow. At either end it carries on round the color wheel.
 function palette.pick(config, below, above)
-  below, above = below and below.color and hue(below.color), above and above.color and hue(above.color)
+  below, above =
+    below and below.color and hue(below.color), above and above.color and hue(above.color)
   local wanted = 0
   if below and above then
     wanted = below + turn(below, above) / 2

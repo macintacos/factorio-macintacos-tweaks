@@ -12,7 +12,8 @@ local NO_POWER = defines.entity_status.no_power
 -- Makes sure that the gauge has its lamp, in the right place.
 function power.connect(record)
   local entity, lamp = record.entity, record.power
-  local sideways = entity.direction == defines.direction.east or entity.direction == defines.direction.west
+  local sideways = entity.direction == defines.direction.east
+    or entity.direction == defines.direction.west
   local name = sideways and NAMES.lying or NAMES.upright
   if lamp and lamp.valid then
     if lamp.name == name and lamp.surface_index == entity.surface_index then
@@ -21,7 +22,11 @@ function power.connect(record)
     end
     lamp.destroy()
   end
-  lamp = entity.surface.create_entity({ name = name, position = entity.position, force = entity.force })
+  lamp = entity.surface.create_entity({
+    name = name,
+    position = entity.position,
+    force = entity.force,
+  })
   lamp.destructible = false
   record.power = lamp
 end
@@ -46,7 +51,9 @@ end
 -- Removes the lamps of all gauges.
 function power.clear()
   for _, surface in pairs(game.surfaces) do
-    for _, lamp in pairs(surface.find_entities_filtered({ name = { NAMES.upright, NAMES.lying } })) do
+    for _, lamp in
+      pairs(surface.find_entities_filtered({ name = { NAMES.upright, NAMES.lying } }))
+    do
       lamp.destroy()
     end
   end

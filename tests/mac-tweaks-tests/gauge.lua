@@ -5,11 +5,13 @@ local palette = require("__mac-level-gauge__.scripts.palette")
 local settings = require("__mac-level-gauge__.scripts.settings")
 
 local GAUGE = "mac-level-gauge"
-local RED, GREEN = defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
+local RED, GREEN =
+  defines.wire_connector_id.circuit_red, defines.wire_connector_id.circuit_green
 local IRON = { type = "item", name = "iron-plate" }
 
 return function(env)
-  local check, equal, at, surface, player = env.check, env.equal, env.at, env.surface, env.player
+  local check, equal, at, surface, player =
+    env.check, env.equal, env.at, env.surface, env.player
   local next_site = 0
   -- Without a body, the game ignores what is done in the player's name.
   player.set_controller({ type = defines.controllers.god })
@@ -26,27 +28,49 @@ return function(env)
   local SETTLED = 260
 
   local function power_at(x, y)
-    surface.create_entity({ name = "electric-energy-interface", position = { x, y }, force = "player" })
-    return surface.create_entity({ name = "substation", position = { x + 4, y }, force = "player" })
+    surface.create_entity({
+      name = "electric-energy-interface",
+      position = { x, y },
+      force = "player",
+    })
+    return surface.create_entity({
+      name = "substation",
+      position = { x + 4, y },
+      force = "player",
+    })
   end
   power_at(274, 5)
   for x = 278, 454, 16 do
     for y = 5, 53, 16 do
       if x > 278 or y > 5 then
-        surface.create_entity({ name = "substation", position = { x, y }, force = "player" })
+        surface.create_entity({
+          name = "substation",
+          position = { x, y },
+          force = "player",
+        })
       end
     end
   end
 
   local function gauge_at(position, direction)
     return surface.create_entity({
-      name = GAUGE, position = position, direction = direction or defines.direction.north, force = "player", raise_built = true,
+      name = GAUGE,
+      position = position,
+      direction = direction or defines.direction.north,
+      force = "player",
+      raise_built = true,
     })
   end
 
   local function fill(entity, section, slot, signal, count)
     entity.get_or_create_control_behavior().get_section(section).set_slot(slot, {
-      value = { type = signal.type, name = signal.name, quality = "normal", comparator = "=" }, min = count,
+      value = {
+        type = signal.type,
+        name = signal.name,
+        quality = "normal",
+        comparator = "=",
+      },
+      min = count,
     })
   end
 
@@ -56,7 +80,11 @@ return function(env)
   end
 
   local function source(position, amount)
-    local entity = surface.create_entity({ name = "constant-combinator", position = position, force = "player" })
+    local entity = surface.create_entity({
+      name = "constant-combinator",
+      position = position,
+      force = "player",
+    })
     if amount then
       fill(entity, 1, 1, IRON, amount)
     end
@@ -64,7 +92,9 @@ return function(env)
   end
 
   local function connect(from, to, wire)
-    from.get_wire_connector(wire or RED, true).connect_to(to.get_wire_connector(wire or RED, true))
+    from
+      .get_wire_connector(wire or RED, true)
+      .connect_to(to.get_wire_connector(wire or RED, true))
   end
 
   -- A gauge for iron plates with a combinator on its red wire that sends `amount`.
@@ -88,7 +118,9 @@ return function(env)
     for _, object in pairs(rendering.get_all_objects(GAUGE)) do
       if object.target and object.target.entity == entity then
         result.objects = result.objects + 1
-        local name = object.type == "animation" and object.animation or object.type == "sprite" and object.sprite or ""
+        local name = object.type == "animation" and object.animation
+          or object.type == "sprite" and object.sprite
+          or ""
         local lights = name:match("%-glow(%d)") or name:match("%-arrow(%d)")
         if lights then
           result.facing = name:find("-east-", 1, true) and "east" or "north"
@@ -96,16 +128,26 @@ return function(env)
             result.lights = result.lights + tonumber(lights)
             result.arrows = name:find("-arrow", 1, true) ~= nil
             local c = object.color
-            result.color = c.r > 0.5 and c.g > 0.5 and "yellow" or c.r > c.g and c.r > c.b and "red" or c.g > c.b and "green" or "blue"
+            result.color = c.r > 0.5 and c.g > 0.5 and "yellow"
+              or c.r > c.g and c.r > c.b and "red"
+              or c.g > c.b and "green"
+              or "blue"
           end
         elseif name:find("-slider", 1, true) then
           -- Sprites with a number at the end are drawn that many steps further up.
           local offset, copy = object.target.offset, tonumber(name:match("%-(%d+)$")) or 0
-          result.slider = (name:find("-east-", 1, true) and (offset.x or offset[1]) or copy * 0.32 + 0.01 - (offset.y or offset[2])) / 2.5 + 0.5
+          result.slider = (
+            name:find("-east-", 1, true) and (offset.x or offset[1])
+            or copy * 0.32 + 0.01 - (offset.y or offset[2])
+          )
+              / 2.5
+            + 0.5
         elseif name:find("-tag", 1, true) then
           result.tags = result.tags + 1
         elseif name:find("-lamp", 1, true) or name:find("-alarm", 1, true) then
-          result.lamp = object.visible and (name:find("-alarm", 1, true) and "alarm" or "lamp") or "off"
+          result.lamp = object.visible
+              and (name:find("-alarm", 1, true) and "alarm" or "lamp")
+            or "off"
         end
       end
     end
@@ -122,7 +164,9 @@ return function(env)
   local control = new.get_or_create_control_behavior()
   equal(control.enabled, false, "a new gauge sends nothing")
   equal(control.sections_count, 5, "a new gauge gets its settings")
-  at(15, function() equal(status(new), "mac-gauge.no-signal", "a new gauge asks for a signal") end)
+  at(15, function()
+    equal(status(new), "mac-gauge.no-signal", "a new gauge asks for a signal")
+  end)
   equal(shown(new).lights, 0, "a new gauge is dark")
 
   -- Levels and thresholds --------------------------------------------------------------------------------------------
@@ -142,7 +186,15 @@ return function(env)
     -- Counting backwards.
     { 100, 1000, 0, 90, "green", "lamp", "mac-gauge.level-high 90" },
     -- The largest numbers a wire can carry.
-    { 2147483647, -2147483648, 2147483647, 100, "green", "lamp", "mac-gauge.level-full 100" },
+    {
+      2147483647,
+      -2147483648,
+      2147483647,
+      100,
+      "green",
+      "lamp",
+      "mac-gauge.level-full 100",
+    },
     { 1, 0, 3, 33, "yellow", "lamp", "mac-gauge.level-half-full 33" },
   }
   for _, case in pairs(cases) do
@@ -167,8 +219,16 @@ return function(env)
     its_source.destroy()
     unconnected.get_wire_connector(RED, true).disconnect_all()
     at(SETTLED, function()
-      equal(status(connected), "mac-gauge.no-scale", "connected, but both ends at " .. ends[1])
-      equal(status(unconnected), "mac-gauge.no-wire", "not connected, and both ends at " .. ends[1])
+      equal(
+        status(connected),
+        "mac-gauge.no-scale",
+        "connected, but both ends at " .. ends[1]
+      )
+      equal(
+        status(unconnected),
+        "mac-gauge.no-wire",
+        "not connected, and both ends at " .. ends[1]
+      )
     end)
   end
 
@@ -178,8 +238,16 @@ return function(env)
   local more = source({ both.position.x + 5, both.position.y }, 300)
   connect(both, more, GREEN)
   at(SETTLED, function()
-    equal(status(loose), "mac-gauge.level-full 100", "a connected wire without the signal counts as 0")
-    equal(status(both), "mac-gauge.level-half-full 50", "red and green wires are added together")
+    equal(
+      status(loose),
+      "mac-gauge.level-full 100",
+      "a connected wire without the signal counts as 0"
+    )
+    equal(
+      status(both),
+      "mac-gauge.level-half-full 50",
+      "red and green wires are added together"
+    )
     loose_source.destroy()
     loose.get_wire_connector(RED, true).disconnect_all()
   end)
@@ -192,7 +260,9 @@ return function(env)
 
   -- Changes: up, down and back ----------------------------------------------------------------------------------------
   local changing, changing_source = rig(100)
-  at(SETTLED, function() fill(changing_source, 1, 1, IRON, 1000) end)
+  at(SETTLED, function()
+    fill(changing_source, 1, 1, IRON, 1000)
+  end)
   at(SETTLED + 14, function()
     check(shown(changing).slider < 0.95, "the slider takes its time")
     equal(shown(changing).lamp, "lamp", "the lamp changes at once")
@@ -210,18 +280,35 @@ return function(env)
     fill(changing_source, 1, 1, IRON, 405)
   end)
   at(3 * SETTLED + 12, function()
-    check(math.abs(shown(changing).slider - 0.405) < 0.001, "a small step is shown at once")
+    check(
+      math.abs(shown(changing).slider - 0.405) < 0.001,
+      "a small step is shown at once"
+    )
     fill(changing_source, 1, 1, IRON, 411)
   end)
-  at(3 * SETTLED + 24, function() equal(shown(changing).lights, 41, "a small step switches a light on") end)
+  at(3 * SETTLED + 24, function()
+    equal(shown(changing).lights, 41, "a small step switches a light on")
+  end)
 
   -- The status dot has the color the user chose, as far as the game has one ----------------------------------------------
-  local dots = { ["signal-red"] = "red", ["signal-yellow"] = "yellow", ["signal-green"] = "green", ["signal-cyan"] = "green", ["signal-pink"] = "red" }
+  local dots = {
+    ["signal-red"] = "red",
+    ["signal-yellow"] = "yellow",
+    ["signal-green"] = "green",
+    ["signal-cyan"] = "green",
+    ["signal-pink"] = "red",
+  }
   for name, dot in pairs(dots) do
     local gauge = rig(500)
     fill(gauge, 4, 1, { type = "virtual", name = name }, 30)
     reload(gauge)
-    at(SETTLED, function() equal(gauge.custom_status.diode, defines.entity_status_diode[dot], "status dot for " .. name) end)
+    at(SETTLED, function()
+      equal(
+        gauge.custom_status.diode,
+        defines.entity_status_diode[dot],
+        "status dot for " .. name
+      )
+    end)
   end
 
   -- Out of sight, out of mind ------------------------------------------------------------------------------------------
@@ -234,7 +321,12 @@ return function(env)
   end)
   at(4 * SETTLED, function()
     local now = shown(unseen)
-    check(now.lights == before.lights and now.slider == before.slider and now.lamp == before.lamp, "a gauge that nobody sees is left alone")
+    check(
+      now.lights == before.lights
+        and now.slider == before.slider
+        and now.lamp == before.lamp,
+      "a gauge that nobody sees is left alone"
+    )
     fill(changing_source, 1, 1, IRON, 900)
     player.teleport(FAR_AWAY)
   end)
@@ -244,29 +336,54 @@ return function(env)
     equal(now.color, "green", "right color as soon as somebody looks")
     equal(now.lamp, "lamp", "right lamp as soon as somebody looks")
     check(math.abs(now.slider - 1) < 0.001, "right slider as soon as somebody looks")
-    equal(status(unseen), "mac-gauge.level-full 100", "right status as soon as somebody looks")
+    equal(
+      status(unseen),
+      "mac-gauge.level-full 100",
+      "right status as soon as somebody looks"
+    )
     check(shown(changing).lights < 60, "the gauges that went out of sight stop")
     -- The remote view counts as looking.
-    player.set_controller({ type = defines.controllers.remote, position = FIELD, surface = surface })
+    player.set_controller({
+      type = defines.controllers.remote,
+      position = FIELD,
+      surface = surface,
+    })
     player.zoom = 0.3
   end)
   at(4 * SETTLED + 22, function()
     equal(shown(changing).lights, 90, "catches up when seen in the remote view")
     changing.teleport({ FAR_AWAY[1] + 10, FAR_AWAY[2] })
-    script.raise_script_teleported({ entity = changing, old_position = { 0, 0 }, old_surface_index = surface.index })
+    script.raise_script_teleported({
+      entity = changing,
+      old_position = { 0, 0 },
+      old_surface_index = surface.index,
+    })
   end)
   -- Which gauges are in view is worked out every 10 ticks, so up to then it still counts as seen.
-  at(4 * SETTLED + 33, function() fill(changing_source, 1, 1, IRON, 200) end)
-  at(4 * SETTLED + 44, function() equal(shown(changing).lights, 90, "a gauge that was moved out of sight is left alone") end)
+  at(4 * SETTLED + 33, function()
+    fill(changing_source, 1, 1, IRON, 200)
+  end)
+  at(4 * SETTLED + 44, function()
+    equal(shown(changing).lights, 90, "a gauge that was moved out of sight is left alone")
+  end)
   at(4 * SETTLED + 45, function()
     local lamps, gauges = {}, surface.find_entities_filtered({ name = GAUGE })
-    for _, lamp in pairs(surface.find_entities_filtered({ name = { GAUGE .. "-power-upright", GAUGE .. "-power-lying" } })) do
+    for _, lamp in
+      pairs(surface.find_entities_filtered({
+        name = { GAUGE .. "-power-upright", GAUGE .. "-power-lying" },
+      }))
+    do
       lamps[lamp.position.x .. " " .. lamp.position.y] = lamp.name
     end
     equal(table_size(lamps), #gauges, "one hidden lamp for every gauge")
     for _, gauge in pairs(gauges) do
-      local lying = gauge.direction == defines.direction.east or gauge.direction == defines.direction.west
-      equal(lamps[gauge.position.x .. " " .. gauge.position.y], GAUGE .. (lying and "-power-lying" or "-power-upright"), "the lamp is under its gauge")
+      local lying = gauge.direction == defines.direction.east
+        or gauge.direction == defines.direction.west
+      equal(
+        lamps[gauge.position.x .. " " .. gauge.position.y],
+        GAUGE .. (lying and "-power-lying" or "-power-upright"),
+        "the lamp is under its gauge"
+      )
     end
     player.exit_remote_view()
     player.teleport(home)
@@ -275,10 +392,16 @@ return function(env)
   -- Arrows run through the lights only while the level keeps changing.
   local filling, filling_source = rig(400)
   for step = 1, 40 do
-    at(SETTLED + step * 5, function() fill(filling_source, 1, 1, IRON, 400 + step * 5) end)
+    at(SETTLED + step * 5, function()
+      fill(filling_source, 1, 1, IRON, 400 + step * 5)
+    end)
   end
-  at(SETTLED - 5, function() equal(shown(filling).arrows, false, "steady lights at a steady level") end)
-  at(SETTLED + 190, function() equal(shown(filling).arrows, true, "arrows while the level rises") end)
+  at(SETTLED - 5, function()
+    equal(shown(filling).arrows, false, "steady lights at a steady level")
+  end)
+  at(SETTLED + 190, function()
+    equal(shown(filling).arrows, true, "arrows while the level rises")
+  end)
   at(2 * SETTLED + 200, function()
     equal(shown(filling).arrows, false, "steady lights again afterwards")
     equal(shown(filling).lights, 60, "all lights are back after the arrows")
@@ -295,7 +418,13 @@ return function(env)
   at(2 * SETTLED, function()
     equal(shown(powered).lights, 80, "comes on with power")
     equal(status(powered), "mac-gauge.level-high 80", "status with power")
-    for _, pole in pairs(surface.find_entities_filtered({ name = "substation", position = { ALONE[1] + 4, ALONE[2] + 6 }, radius = 2 })) do
+    for _, pole in
+      pairs(surface.find_entities_filtered({
+        name = "substation",
+        position = { ALONE[1] + 4, ALONE[2] + 6 },
+        radius = 2,
+      }))
+    do
       pole.destroy()
     end
   end)
@@ -307,11 +436,25 @@ return function(env)
 
   -- Settings never reach the wires -----------------------------------------------------------------------------------
   local quiet, quiet_source = rig(500)
-  at(20, function() quiet.get_or_create_control_behavior().enabled = true end)
+  at(20, function()
+    quiet.get_or_create_control_behavior().enabled = true
+  end)
   at(SETTLED, function()
-    equal(quiet.get_or_create_control_behavior().enabled, false, "switches itself off again")
-    equal(quiet_source.get_signal(IRON, RED), 500, "the wire only carries the source's signal")
-    equal(quiet_source.get_signal({ type = "virtual", name = "signal-yellow" }, RED), 0, "colors stay off the wire")
+    equal(
+      quiet.get_or_create_control_behavior().enabled,
+      false,
+      "switches itself off again"
+    )
+    equal(
+      quiet_source.get_signal(IRON, RED),
+      500,
+      "the wire only carries the source's signal"
+    )
+    equal(
+      quiet_source.get_signal({ type = "virtual", name = "signal-yellow" }, RED),
+      0,
+      "colors stay off the wire"
+    )
   end)
 
   -- Turning, cloning, mining --------------------------------------------------------------------------------------------
@@ -332,7 +475,11 @@ return function(env)
     local before = #rendering.get_all_objects(GAUGE)
     local own = shown(mined).objects
     mined.destroy({ raise_destroy = false })
-    equal(#rendering.get_all_objects(GAUGE), before - own, "nothing is left of a mined gauge")
+    equal(
+      #rendering.get_all_objects(GAUGE),
+      before - own,
+      "nothing is left of a mined gauge"
+    )
   end)
 
   -- Blueprints ----------------------------------------------------------------------------------------------------------
@@ -346,12 +493,21 @@ return function(env)
   reload(original)
   stack.set_stack("blueprint")
   local corner = original.position
-  stack.create_blueprint({ surface = surface, force = "player", area = { { corner.x - 0.4, corner.y - 1.9 }, { corner.x + 0.4, corner.y + 1.9 } } })
+  stack.create_blueprint({
+    surface = surface,
+    force = "player",
+    area = { { corner.x - 0.4, corner.y - 1.9 }, { corner.x + 0.4, corner.y + 1.9 } },
+  })
   equal(stack.get_blueprint_entity_count(), 1, "goes into a blueprint")
   local text = stack.export_stack()
   stack.set_stack("blueprint")
   stack.import_stack(text)
-  local ghosts = stack.build_blueprint({ surface = surface, force = "player", position = { 280.5, 40 }, direction = defines.direction.east })
+  local ghosts = stack.build_blueprint({
+    surface = surface,
+    force = "player",
+    position = { 280.5, 40 },
+    direction = defines.direction.east,
+  })
   equal(#ghosts, 1, "builds a ghost")
   local _, revived = ghosts[1].revive({ raise_revive = true })
   local function slots(entity)
@@ -365,8 +521,18 @@ return function(env)
     return table.concat(list, " ")
   end
   equal(slots(revived), slots(original), "a blueprint keeps all settings")
-  equal(slots(revived), "iron-plate=80 - iron-plate=-20 - signal-cyan=11 signal-info=" .. custom .. " signal-info=40 - signal-green=70 -", "the slots hold what they should")
-  equal(revived.get_or_create_control_behavior().enabled, false, "still sends nothing after a blueprint")
+  equal(
+    slots(revived),
+    "iron-plate=80 - iron-plate=-20 - signal-cyan=11 signal-info="
+      .. custom
+      .. " signal-info=40 - signal-green=70 -",
+    "the slots hold what they should"
+  )
+  equal(
+    revived.get_or_create_control_behavior().enabled,
+    false,
+    "still sends nothing after a blueprint"
+  )
   at(5, function()
     equal(shown(revived).facing, "east", "a turned blueprint gives a lying gauge")
     equal(shown(revived).tags, 2, "a threshold without a color is left out")
@@ -382,11 +548,31 @@ return function(env)
   at(5, function()
     equal(slots(target), slots(original), "settings can be pasted from gauge to gauge")
     equal(shown(target).tags, 2, "shows pasted settings")
-    equal(plain.get_or_create_control_behavior().enabled, true, "a combinator stays on after pasting a gauge")
-    equal(plain.get_or_create_control_behavior().get_section(1).get_slot(1).min, 77, "a combinator keeps its signals")
-    equal(plain.get_or_create_control_behavior().sections_count, 1, "a combinator keeps its sections")
-    equal(kept.get_or_create_control_behavior().sections_count, 5, "a gauge keeps its settings")
-    equal(kept.get_or_create_control_behavior().enabled, false, "a gauge stays quiet after pasting a combinator")
+    equal(
+      plain.get_or_create_control_behavior().enabled,
+      true,
+      "a combinator stays on after pasting a gauge"
+    )
+    equal(
+      plain.get_or_create_control_behavior().get_section(1).get_slot(1).min,
+      77,
+      "a combinator keeps its signals"
+    )
+    equal(
+      plain.get_or_create_control_behavior().sections_count,
+      1,
+      "a combinator keeps its sections"
+    )
+    equal(
+      kept.get_or_create_control_behavior().sections_count,
+      5,
+      "a gauge keeps its settings"
+    )
+    equal(
+      kept.get_or_create_control_behavior().enabled,
+      false,
+      "a gauge stays quiet after pasting a combinator"
+    )
   end)
 
   -- Window ------------------------------------------------------------------------------------------------------------
@@ -401,13 +587,29 @@ return function(env)
     at(20 + index * 30, function()
       local panel = window_of(opened)
       local content = panel.scroll.content
-      equal(content.reading.measured.elem_value and content.reading.measured.elem_value.name, "iron-plate", "window: signal")
+      equal(
+        content.reading.measured.elem_value and content.reading.measured.elem_value.name,
+        "iron-plate",
+        "window: signal"
+      )
       equal(content.reading.ends.full.text, "12000", "window: full")
       equal(content.levels.slider2.slider_value, 30, "window: start of a level")
-      equal(content.levels.amount2.caption[2], "3,600", "window: start of a level as an amount")
-      equal(content.levels.name2.caption[1], "mac-gauge.level-half-full", "window: name of a level")
+      equal(
+        content.levels.amount2.caption[2],
+        "3,600",
+        "window: start of a level as an amount"
+      )
+      equal(
+        content.levels.name2.caption[1],
+        "mac-gauge.level-half-full",
+        "window: name of a level"
+      )
       equal(content.levels.swatch3.color.style.color.g, 1, "window: color")
-      equal(content.chooser.visible, false, "window: the colors to choose from open on a click")
+      equal(
+        content.chooser.visible,
+        false,
+        "window: the colors to choose from open on a click"
+      )
       equal(panel.header.lines.amount.caption[3], "250", "window: measured amount")
       equal(player.opened, player.gui.screen.mac_gauge, "the window can be closed with E")
     end)
@@ -423,10 +625,17 @@ return function(env)
   at(115, function()
     equal(player.gui.screen.mac_gauge, nil, "closes when the gauge is gone")
     local ghost = surface.create_entity({
-      name = "entity-ghost", ghost_name = GAUGE, position = { 280.5, 50 }, force = "player",
+      name = "entity-ghost",
+      ghost_name = GAUGE,
+      position = { 280.5, 50 },
+      force = "player",
     })
     local panel = window_of(ghost)
-    equal(panel.header.lines.status.caption[1], "mac-gauge.ghost", "a ghost can be set up too")
+    equal(
+      panel.header.lines.status.caption[1],
+      "mac-gauge.ghost",
+      "a ghost can be set up too"
+    )
     ghost.destroy()
   end)
 
@@ -443,10 +652,15 @@ return function(env)
         element.slider_value = value
       end
       local events = {
-        click = defines.events.on_gui_click, text = defines.events.on_gui_text_changed,
-        slide = defines.events.on_gui_value_changed, enter = defines.events.on_gui_confirmed,
+        click = defines.events.on_gui_click,
+        text = defines.events.on_gui_text_changed,
+        slide = defines.events.on_gui_value_changed,
+        enter = defines.events.on_gui_confirmed,
       }
-      local config, typing_in = gui.edit({ name = events[name], element = element, player_index = player.index }, settings.read(edited))
+      local config, typing_in = gui.edit(
+        { name = events[name], element = element, player_index = player.index },
+        settings.read(edited)
+      )
       if config then
         settings.write(edited, config)
         gui.refresh(player, settings.read(edited), nil, typing_in)
@@ -455,7 +669,8 @@ return function(env)
     local function levels()
       local list = {}
       for index, band in ipairs(settings.read(edited).bands) do
-        list[index] = band.from .. (band.custom and " custom" or " " .. band.signal.name:gsub("signal%-", ""))
+        list[index] = band.from
+          .. (band.custom and " custom" or " " .. band.signal.name:gsub("signal%-", ""))
       end
       return table.concat(list, ", ")
     end
@@ -463,21 +678,45 @@ return function(env)
     equal(levels(), "0 red, 30 yellow, 70 green", "three levels to start with")
 
     send("click", content.add_level)
-    equal(levels(), "0 red, 30 yellow, 50 custom, 70 green", "a new level goes where there is the most room")
+    equal(
+      levels(),
+      "0 red, 30 yellow, 50 custom, 70 green",
+      "a new level goes where there is the most room"
+    )
     equal(content.chooser.visible, true, "the colors of a new level are open")
     equal(content.chooser.tags.band, 3, "the new level is the chosen one")
-    equal(content.chooser.palette.preset4.style.name, "mac_gauge_small_swatch_chosen", "lime comes between yellow and green")
+    equal(
+      content.chooser.palette.preset4.style.name,
+      "mac_gauge_small_swatch_chosen",
+      "lime comes between yellow and green"
+    )
     send("click", rows.insert1)
-    equal(levels(), "0 red, 15 custom, 30 yellow, 50 custom, 70 green", "a level can go in between two others")
-    equal(content.chooser.palette.preset2.style.name, "mac_gauge_small_swatch_chosen", "orange comes between red and yellow")
+    equal(
+      levels(),
+      "0 red, 15 custom, 30 yellow, 50 custom, 70 green",
+      "a level can go in between two others"
+    )
+    equal(
+      content.chooser.palette.preset2.style.name,
+      "mac_gauge_small_swatch_chosen",
+      "orange comes between red and yellow"
+    )
     send("click", rows.insert5)
-    equal(levels(), "0 red, 15 custom, 30 yellow, 50 custom, 70 green, 85 cyan", "a level can go on top")
+    equal(
+      levels(),
+      "0 red, 15 custom, 30 yellow, 50 custom, 70 green, 85 cyan",
+      "a level can go on top"
+    )
     send("click", rows.remove2)
     send("click", rows.remove3)
     equal(levels(), "0 red, 30 yellow, 70 green, 85 cyan", "levels can be removed")
     equal(content.chooser.tags.band, 4, "the chosen level stays chosen when others go")
     send("click", rows.move4.down)
-    equal(levels(), "0 red, 30 yellow, 70 cyan, 85 green", "moving a level swaps the colors")
+    equal(
+      levels(),
+      "0 red, 30 yellow, 70 cyan, 85 green",
+      "moving a level swaps the colors"
+    )
     equal(content.chooser.tags.band, 3, "the chosen level stays chosen when it moves")
     send("click", rows.move3.up)
     send("click", rows.remove4)
@@ -492,10 +731,17 @@ return function(env)
     equal(rows.insert1.enabled, false, "no more than ten levels in between")
     for index, band in ipairs(config.bands) do
       for other = index + 1, 10 do
-        check(not palette.same(band.color, config.bands[other].color), "new levels get colors of their own: " .. index .. " and " .. other)
+        check(
+          not palette.same(band.color, config.bands[other].color),
+          "new levels get colors of their own: " .. index .. " and " .. other
+        )
       end
     end
-    equal(edited.get_or_create_control_behavior().sections_count, 12, "one section for every level")
+    equal(
+      edited.get_or_create_control_behavior().sections_count,
+      12,
+      "one section for every level"
+    )
     for _ = 1, 9 do
       send("click", rows.remove1)
     end
@@ -503,7 +749,11 @@ return function(env)
     equal(rows.remove1.enabled, false, "the last level stays")
     send("click", rows.remove1)
     equal(#settings.read(edited).bands, 1, "the last level can't be removed")
-    equal(edited.get_or_create_control_behavior().sections_count, 3, "removed levels leave nothing behind")
+    equal(
+      edited.get_or_create_control_behavior().sections_count,
+      3,
+      "removed levels leave nothing behind"
+    )
 
     -- Numbers
     settings.write(edited, settings.defaults())
@@ -517,12 +767,23 @@ return function(env)
     send("text", rows.from2, "80")
     equal(rows.from2.text, "80", "a field is left alone while somebody types in it")
     equal(levels(), "0 red, 80 yellow, 70 green", "typed numbers count at once")
-    equal(settings.band_at(settings.read(edited), 0.9), 2, "the highest level wins, whatever order they are in")
+    equal(
+      settings.band_at(settings.read(edited), 0.9),
+      2,
+      "the highest level wins, whatever order they are in"
+    )
     send("enter", rows.from2)
     equal(levels(), "0 red, 70 green, 80 yellow", "the rows are put in order after that")
     equal(rows.from2.text .. " " .. rows.from3.text, "70 80", "and show that")
     local ends = content.reading.ends
-    for text, amount in pairs({ ["12k"] = 12000, ["12*480"] = 5760, ["(1+2)*1.5K"] = 4500, ["-3"] = -3, ["2M"] = 2000000, ["10G"] = 2147483647 }) do
+    for text, amount in pairs({
+      ["12k"] = 12000,
+      ["12*480"] = 5760,
+      ["(1+2)*1.5K"] = 4500,
+      ["-3"] = -3,
+      ["2M"] = 2000000,
+      ["10G"] = 2147483647,
+    }) do
       send("text", ends.full, text)
       equal(settings.read(edited).full, amount, "formula " .. text)
       equal(ends.full.text, text, "a formula stays while it is being typed: " .. text)
@@ -532,8 +793,16 @@ return function(env)
     send("text", ends.full, "750")
     for _, text in pairs({ "", " ", "12*", "abc", "1/0", "0/0", "1e999" }) do
       send("text", ends.full, text)
-      equal(settings.read(edited).full, 750, "no number, so nothing changes: '" .. text .. "'")
-      equal(ends.full.style.name, "invalid_value_textfield", "no number, so the field is red: '" .. text .. "'")
+      equal(
+        settings.read(edited).full,
+        750,
+        "no number, so nothing changes: '" .. text .. "'"
+      )
+      equal(
+        ends.full.style.name,
+        "invalid_value_textfield",
+        "no number, so the field is red: '" .. text .. "'"
+      )
     end
     send("enter", ends.full)
     equal(ends.full.text, "750", "goes back to the last number")
@@ -551,8 +820,14 @@ return function(env)
 
   -- Names of levels -----------------------------------------------------------------------------------------------------
   for starts, names in pairs({
-    ["0 30 70"] = "low half-full high", ["0 14 50"] = "nearly-empty fairly-low high", ["0 50 80"] = "low fairly-high nearly-full",
-    ["0 25 50 75"] = "low fairly-low fairly-high high", ["0"] = "any", ["0 20 40 60 80"] = "very-low fairly-low half-full high nearly-full", ["0 30 50 70"] = "low fairly-low fairly-high high", ["0 40 40 100"] = "low never high full",
+    ["0 30 70"] = "low half-full high",
+    ["0 14 50"] = "nearly-empty fairly-low high",
+    ["0 50 80"] = "low fairly-high nearly-full",
+    ["0 25 50 75"] = "low fairly-low fairly-high high",
+    ["0"] = "any",
+    ["0 20 40 60 80"] = "very-low fairly-low half-full high nearly-full",
+    ["0 30 50 70"] = "low fairly-low fairly-high high",
+    ["0 40 40 100"] = "low never high full",
     ["0 10 20 30 40 50 60 70 80 90"] = "nearly-empty very-low low fairly-low under-half over-half fairly-high high very-high nearly-full",
   }) do
     local config, found = { bands = {} }, {}
@@ -569,19 +844,40 @@ return function(env)
   for index, facing in ipairs({ "north", "east" }) do
     local area = { { 290 + index * 10, 45 }, { 299 + index * 10, 55 } }
     local position = { 295 + index * 10, 50 }
-    surface.create_entity({ name = GAUGE, position = position, direction = defines.direction[facing], force = "player" }).die()
-    local wreck = surface.find_entities_filtered({ type = "corpse", name = GAUGE .. "-remnants", area = area })[1]
-    equal(wreck and wreck.direction, defines.direction[facing], "a gauge facing " .. facing .. " leaves a wreck that faces the same way")
+    surface
+      .create_entity({
+        name = GAUGE,
+        position = position,
+        direction = defines.direction[facing],
+        force = "player",
+      })
+      .die()
+    local wreck = surface.find_entities_filtered({
+      type = "corpse",
+      name = GAUGE .. "-remnants",
+      area = area,
+    })[1]
+    equal(
+      wreck and wreck.direction,
+      defines.direction[facing],
+      "a gauge facing " .. facing .. " leaves a wreck that faces the same way"
+    )
   end
 
   -- Unlock --------------------------------------------------------------------------------------------------------------
   local recipes = player.force.recipes
-  equal(recipes[GAUGE].enabled, recipes["display-panel"].enabled, "gauges are available exactly when display panels are")
+  equal(
+    recipes[GAUGE].enabled,
+    recipes["display-panel"].enabled,
+    "gauges are available exactly when display panels are"
+  )
   local fresh = game.create_force("mac-gauge-fresh")
   equal(fresh.recipes[GAUGE].enabled, false, "gauge locked at the start")
   for name, technology in pairs(prototypes.technology) do
     for _, effect in pairs(technology.effects) do
-      if effect.type == "unlock-recipe" and effect.recipe == "display-panel" then fresh.technologies[name].researched = true end
+      if effect.type == "unlock-recipe" and effect.recipe == "display-panel" then
+        fresh.technologies[name].researched = true
+      end
     end
   end
   equal(fresh.recipes[GAUGE].enabled, true, "gauge unlocked by research")

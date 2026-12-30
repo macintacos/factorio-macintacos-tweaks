@@ -53,10 +53,19 @@ function falling.watch(entity)
     hide(old)
   end
   local batches = entity.products_finished
-  storage.falling[entity.unit_number] = fluid and {
-    entity = entity, fluid = fluid, direction = entity.direction,
-    batches = batches, tick = game.tick, seen = batches, seen_tick = game.tick - PATIENCE, flow = 0, strength = 0,
-  } or nil
+  storage.falling[entity.unit_number] = fluid
+      and {
+        entity = entity,
+        fluid = fluid,
+        direction = entity.direction,
+        batches = batches,
+        tick = game.tick,
+        seen = batches,
+        seen_tick = game.tick - PATIENCE,
+        flow = 0,
+        strength = 0,
+      }
+    or nil
 end
 
 -- The mod's animations may have changed, so draw everything anew.
@@ -92,7 +101,8 @@ end
 local function draw(record, tick)
   local flow, idle = math.min(record.flow, 1), tick - record.seen_tick
   -- Thin out while nothing more comes, unless waits this long are normal for the flow.
-  local normal = math.min(10 + 2 * constants.batch_ticks / math.max(record.flow, 0.01), PATIENCE - 10)
+  local normal =
+    math.min(10 + 2 * constants.batch_ticks / math.max(record.flow, 0.01), PATIENCE - 10)
   local left = math.max(0, math.min(1, (PATIENCE + 5 - idle) / (PATIENCE + 5 - normal)))
   local strength = flow > 0 and math.floor((0.4 + 0.6 * flow) * left * 10 + 0.5) / 10 or 0
   if strength == 0 then
@@ -110,8 +120,13 @@ local function draw(record, tick)
       local animation = constants.falling(name, record.fluid, record.direction)
       if helpers.is_valid_animation_path(animation) then
         record.parts[name] = rendering.draw_animation({
-          animation = animation, target = record.entity, surface = record.entity.surface, animation_speed = SPEED,
-          render_layer = how.render_layer, light_mode = how.light_mode, visible = false,
+          animation = animation,
+          target = record.entity,
+          surface = record.entity.surface,
+          animation_speed = SPEED,
+          render_layer = how.render_layer,
+          light_mode = how.light_mode,
+          visible = false,
         })
       end
     end

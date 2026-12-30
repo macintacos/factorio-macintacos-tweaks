@@ -15,7 +15,10 @@ function M.kind(name)
     return entity ~= nil and entity.valid and entity.name == name
   end
   local function is_ghost(entity)
-    return entity ~= nil and entity.valid and entity.type == "entity-ghost" and entity.ghost_name == name
+    return entity ~= nil
+      and entity.valid
+      and entity.type == "entity-ghost"
+      and entity.ghost_name == name
   end
   return {
     is_built = is_built,

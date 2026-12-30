@@ -15,7 +15,10 @@ return {
   colors = "mac-level-gauge-colors",
   steam = "mac-level-gauge-steam",
   -- What draws the power, see power.lua.
-  power = { upright = "mac-level-gauge-power-upright", lying = "mac-level-gauge-power-lying" },
+  power = {
+    upright = "mac-level-gauge-power-upright",
+    lying = "mac-level-gauge-power-lying",
+  },
   power_kilowatts = 5,
   max_levels = 10,
   -- Sprites on the buttons in the window.

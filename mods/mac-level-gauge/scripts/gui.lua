@@ -34,7 +34,8 @@ local function content_of(frame)
 end
 
 local function is_sideways(entity)
-  return entity.direction == defines.direction.east or entity.direction == defines.direction.west
+  return entity.direction == defines.direction.east
+    or entity.direction == defines.direction.west
 end
 
 -- Numbers ------------------------------------------------------------------------------------------------------------
@@ -63,14 +64,24 @@ local function add_title_bar(frame)
   bar.drag_target = frame
   bar.style.horizontal_spacing = 8
   bar.add({
-    type = "label", caption = { "entity-name." .. constants.entity }, style = "frame_title", ignored_by_interaction = true,
+    type = "label",
+    caption = { "entity-name." .. constants.entity },
+    style = "frame_title",
+    ignored_by_interaction = true,
   })
-  local handle = bar.add({ type = "empty-widget", style = "draggable_space_header", ignored_by_interaction = true })
+  local handle = bar.add({
+    type = "empty-widget",
+    style = "draggable_space_header",
+    ignored_by_interaction = true,
+  })
   handle.style.height = 24
   handle.style.horizontally_stretchable = true
   handle.style.right_margin = 4
   bar.add({
-    type = "sprite-button", style = "frame_action_button", sprite = "utility/close", tooltip = { "gui.close-instruction" },
+    type = "sprite-button",
+    style = "frame_action_button",
+    sprite = "utility/close",
+    tooltip = { "gui.close-instruction" },
     tags = tags("close"),
   })
 end
@@ -80,7 +91,9 @@ local function add_view(parent, player, entity)
   local holder = parent.add({ type = "frame", style = "inside_deep_frame" })
   local position = entity.position
   local camera = holder.add({
-    type = "camera", position = { position.x, position.y - 0.05 }, surface_index = entity.surface_index,
+    type = "camera",
+    position = { position.x, position.y - 0.05 },
+    surface_index = entity.surface_index,
     -- Widgets follow the interface scale, but what a camera shows doesn't.
     zoom = 2.2 * player.display_scale,
   })
@@ -94,7 +107,12 @@ end
 
 -- What the gauge shows at the moment, and what it makes that from.
 local function add_header(parent)
-  local header = parent.add({ type = "frame", name = "header", style = "subheader_frame", direction = "horizontal" })
+  local header = parent.add({
+    type = "frame",
+    name = "header",
+    style = "subheader_frame",
+    direction = "horizontal",
+  })
   header.style.horizontally_stretchable = true
   header.style.padding = { 6, 12, 6, 12 }
   local lines = header.add({ type = "table", name = "lines", column_count = 2 })
@@ -104,7 +122,8 @@ local function add_header(parent)
   local dot = lines.add({ type = "flow", name = "dot" })
   dot.style.width = 16
   dot.style.horizontal_align = "center"
-  dot.add({ type = "sprite", name = "diode", style = "status_image" }).style.stretch_image_to_widget_size = true
+  dot.add({ type = "sprite", name = "diode", style = "status_image" }).style.stretch_image_to_widget_size =
+    true
   dot.add({ type = "progressbar", name = "lit", value = 1, style = "mac_gauge_dot" })
   lines.add({ type = "label", name = "status" })
   lines.add({ type = "empty-widget" })
@@ -113,7 +132,13 @@ end
 
 local function add_field(parent, name, field_tags, width, tooltip)
   field_tags.width = width
-  parent.add({ type = "textfield", name = name, lose_focus_on_confirm = true, tooltip = tooltip, tags = field_tags })
+  parent.add({
+    type = "textfield",
+    name = name,
+    lose_focus_on_confirm = true,
+    tooltip = tooltip,
+    tags = field_tags,
+  })
 end
 
 -- Red while it holds something that isn't a number. A new style resets the rest.
@@ -124,19 +149,32 @@ local function mark_field(field, is_valid)
 end
 
 local function add_reading(parent)
-  parent.add({ type = "label", caption = { "mac-gauge.reading" }, style = "semibold_label" })
+  parent.add({
+    type = "label",
+    caption = { "mac-gauge.reading" },
+    style = "semibold_label",
+  })
   local row = parent.add({ type = "flow", name = "reading", direction = "horizontal" })
   row.style.vertical_align = "center"
   row.style.horizontal_spacing = 12
   row.add({
-    type = "choose-elem-button", name = "measured", elem_type = "signal", style = "slot_button_in_shallow_frame",
-    tooltip = { "mac-gauge.measured-tooltip" }, tags = tags("measured"),
+    type = "choose-elem-button",
+    name = "measured",
+    elem_type = "signal",
+    style = "slot_button_in_shallow_frame",
+    tooltip = { "mac-gauge.measured-tooltip" },
+    tags = tags("measured"),
   })
   local ends = row.add({ type = "table", name = "ends", column_count = 3 })
   ends.style.vertical_align = "center"
   ends.style.horizontal_spacing = 8
   for _, name in ipairs(ENDS) do
-    local tooltip = { "", { "mac-gauge." .. name .. "-tooltip" }, "\n\n", { "mac-gauge.number-tooltip" } }
+    local tooltip = {
+      "",
+      { "mac-gauge." .. name .. "-tooltip" },
+      "\n\n",
+      { "mac-gauge.number-tooltip" },
+    }
     ends.add({ type = "label", caption = { "mac-gauge." .. name }, tooltip = tooltip })
     add_field(ends, name, tags(name), 130, tooltip)
     -- What a formula comes to while it is being typed.
@@ -145,8 +183,20 @@ local function add_reading(parent)
 end
 
 local function add_swatch(parent, name, style, element_tags, tooltip)
-  local button = parent.add({ type = "button", name = name, style = style, tooltip = tooltip, tags = element_tags })
-  button.add({ type = "progressbar", name = "color", value = 1, style = style .. "_color", ignored_by_interaction = true })
+  local button = parent.add({
+    type = "button",
+    name = name,
+    style = style,
+    tooltip = tooltip,
+    tags = element_tags,
+  })
+  button.add({
+    type = "progressbar",
+    name = "color",
+    value = 1,
+    style = style .. "_color",
+    ignored_by_interaction = true,
+  })
 end
 
 -- Colors the swatch, and puts a yellow frame around it if it is the chosen one.
@@ -160,14 +210,22 @@ end
 
 local function add_levels(parent)
   parent.add({
-    type = "label", caption = { "mac-gauge.levels" }, tooltip = { "mac-gauge.levels-tooltip" }, style = "semibold_label",
+    type = "label",
+    caption = { "mac-gauge.levels" },
+    tooltip = { "mac-gauge.levels-tooltip" },
+    style = "semibold_label",
   })
   local rows = parent.add({ type = "table", name = "levels", column_count = 9 })
   rows.style.vertical_align = "center"
   rows.style.horizontal_spacing = 8
   rows.style.vertical_spacing = 6
   rows.style.column_alignments[7] = "right"
-  parent.add({ type = "button", name = "add_level", tags = tags("add"), caption = { "", "[img=" .. constants.icons .. "add]", { "mac-gauge.add" } } })
+  parent.add({
+    type = "button",
+    name = "add_level",
+    tags = tags("add"),
+    caption = { "", "[img=" .. constants.icons .. "add]", { "mac-gauge.add" } },
+  })
 end
 
 -- From the top down, like the gauge itself. One color to a row, and that is the one the gauge shows.
@@ -175,44 +233,81 @@ local function build_rows(rows, count)
   rows.clear()
   rows.tags = { count = count }
   for band = count, 1, -1 do
-    local move = rows.add({ type = "flow", name = "move" .. band, direction = "vertical" })
+    local move =
+      rows.add({ type = "flow", name = "move" .. band, direction = "vertical" })
     move.style.vertical_spacing = 0
     for _, way in ipairs({ "up", "down" }) do
       move.add({
-        type = "sprite-button", name = way, style = "mac_gauge_move_button", sprite = constants.icons .. way,
-        tooltip = { "mac-gauge." .. way .. "-tooltip" }, tags = tags(way, band),
+        type = "sprite-button",
+        name = way,
+        style = "mac_gauge_move_button",
+        sprite = constants.icons .. way,
+        tooltip = { "mac-gauge." .. way .. "-tooltip" },
+        tags = tags(way, band),
         enabled = way == "up" and band < count or way == "down" and band > 1,
       })
     end
-    add_swatch(rows, "swatch" .. band, SWATCH, tags("swatch", band), { "mac-gauge.swatch-tooltip" })
+    add_swatch(
+      rows,
+      "swatch" .. band,
+      SWATCH,
+      tags("swatch", band),
+      { "mac-gauge.swatch-tooltip" }
+    )
     rows.add({ type = "label", name = "name" .. band }).style.minimal_width = 100
     rows.add({
-      type = "slider", name = "slider" .. band, minimum_value = 0, maximum_value = 100, value_step = 1, tags = tags("from", band),
+      type = "slider",
+      name = "slider" .. band,
+      minimum_value = 0,
+      maximum_value = 100,
+      value_step = 1,
+      tags = tags("from", band),
       tooltip = { "mac-gauge.from-tooltip" },
-    }).style.width = 120
-    add_field(rows, "from" .. band, tags("from", band), 56, { "", { "mac-gauge.from-tooltip" }, "\n\n", { "mac-gauge.number-tooltip" } })
+    }).style.width =
+      120
+    add_field(
+      rows,
+      "from" .. band,
+      tags("from", band),
+      56,
+      { "", { "mac-gauge.from-tooltip" }, "\n\n", { "mac-gauge.number-tooltip" } }
+    )
     rows.add({ type = "label", caption = "%" })
     local amount = rows.add({ type = "label", name = "amount" .. band })
     amount.style.minimal_width = 80
     amount.style.horizontal_align = "right"
     rows.add({
-      type = "sprite-button", name = "insert" .. band, style = "mac_gauge_row_button", sprite = "utility/add",
+      type = "sprite-button",
+      name = "insert" .. band,
+      style = "mac_gauge_row_button",
+      sprite = "utility/add",
       tags = tags("insert", band),
     })
     rows.add({
-      type = "sprite-button", name = "remove" .. band, style = "mac_gauge_row_button", sprite = "utility/trash",
-      tooltip = { "mac-gauge.remove-tooltip" }, tags = tags("remove", band), enabled = count > 1,
+      type = "sprite-button",
+      name = "remove" .. band,
+      style = "mac_gauge_row_button",
+      sprite = "utility/trash",
+      tooltip = { "mac-gauge.remove-tooltip" },
+      tags = tags("remove", band),
+      enabled = count > 1,
     })
   end
 end
 
 -- Opens below the rows when a swatch is clicked. All three ways to choose show the same color at any time.
 local function add_chooser(parent)
-  local chooser = parent.add({ type = "flow", name = "chooser", direction = "vertical", visible = false })
+  local chooser = parent.add({
+    type = "flow",
+    name = "chooser",
+    direction = "vertical",
+    visible = false,
+  })
   chooser.style.vertical_spacing = 8
   chooser.add({ type = "line" })
   chooser.add({ type = "label", name = "heading", style = "semibold_label" })
-  local presets = chooser.add({ type = "table", name = "palette", column_count = #palette.entries })
+  local presets =
+    chooser.add({ type = "table", name = "palette", column_count = #palette.entries })
   presets.style.horizontal_spacing = 4
   for index in ipairs(palette.entries) do
     add_swatch(presets, "preset" .. index, SMALL_SWATCH, tags("preset", index))
@@ -223,37 +318,74 @@ local function add_chooser(parent)
   for _, channel in ipairs(CHANNELS) do
     rows.add({ type = "label", caption = { "mac-gauge.channel-" .. channel } })
     rows.add({
-      type = "slider", name = "slider_" .. channel, minimum_value = 0, maximum_value = 255, value_step = 1,
-      style = CHANNEL_SLIDERS[channel], tags = tags("mix", nil, channel),
-    }).style.horizontally_stretchable = true
-    add_field(rows, "field_" .. channel, tags("mix", nil, channel), 56, { "mac-gauge.number-tooltip" })
+      type = "slider",
+      name = "slider_" .. channel,
+      minimum_value = 0,
+      maximum_value = 255,
+      value_step = 1,
+      style = CHANNEL_SLIDERS[channel],
+      tags = tags("mix", nil, channel),
+    }).style.horizontally_stretchable =
+      true
+    add_field(
+      rows,
+      "field_" .. channel,
+      tags("mix", nil, channel),
+      56,
+      { "mac-gauge.number-tooltip" }
+    )
   end
   local same = chooser.add({ type = "flow", name = "same", direction = "horizontal" })
   same.style.vertical_align = "center"
   same.style.horizontal_spacing = 8
   same.add({ type = "label", caption = { "mac-gauge.same" } })
   same.add({
-    type = "choose-elem-button", name = "signal", elem_type = "signal", style = "slot_button_in_shallow_frame",
-    tooltip = { "mac-gauge.same-tooltip" }, tags = tags("color"),
+    type = "choose-elem-button",
+    name = "signal",
+    elem_type = "signal",
+    style = "slot_button_in_shallow_frame",
+    tooltip = { "mac-gauge.same-tooltip" },
+    tags = tags("color"),
   })
 end
 
 function gui.open(player, entity, config, record)
   gui.close(player)
   local sideways = is_sideways(entity)
-  local frame = player.gui.screen.add({ type = "frame", name = FRAME, direction = "vertical", tags = tags("window") })
+  local frame = player.gui.screen.add({
+    type = "frame",
+    name = FRAME,
+    direction = "vertical",
+    tags = tags("window"),
+  })
   frame.auto_center = true
   add_title_bar(frame)
-  local body = frame.add({ type = "flow", name = "body", direction = sideways and "vertical" or "horizontal" })
+  local body = frame.add({
+    type = "flow",
+    name = "body",
+    direction = sideways and "vertical" or "horizontal",
+  })
   body.style[sideways and "vertical_spacing" or "horizontal_spacing"] = 12
   body.tags = { extra_height = sideways and VIEW_HEIGHT or 0 }
   add_view(body, player, entity)
 
-  local panel = body.add({ type = "frame", name = "panel", style = "inside_shallow_frame", direction = "vertical" })
+  local panel = body.add({
+    type = "frame",
+    name = "panel",
+    style = "inside_shallow_frame",
+    direction = "vertical",
+  })
   add_header(panel)
   -- Ten levels and the colors need more height than a small screen has.
-  local scroll = panel.add({ type = "scroll-pane", name = "scroll", style = "naked_scroll_pane", horizontal_scroll_policy = "never" })
-  scroll.style.maximal_height = player.display_resolution.height / player.display_scale - 140 - body.tags.extra_height
+  local scroll = panel.add({
+    type = "scroll-pane",
+    name = "scroll",
+    style = "naked_scroll_pane",
+    horizontal_scroll_policy = "never",
+  })
+  scroll.style.maximal_height = player.display_resolution.height / player.display_scale
+    - 140
+    - body.tags.extra_height
   local content = scroll.add({ type = "flow", name = "content", direction = "vertical" })
   content.style.padding = 12
   content.style.vertical_spacing = 8
@@ -302,15 +434,18 @@ function gui.show_level(player, record)
   if band then
     lines.dot.lit.style.color = record.config.bands[band].color
   end
-  lines.dot.diode.sprite = status and not record.level and "utility/status_not_working" or "utility/status_inactive"
+  lines.dot.diode.sprite = status and not record.level and "utility/status_not_working"
+    or "utility/status_inactive"
   if not status then
     lines.status.caption = { "mac-gauge.ghost" }
   else
-    lines.status.caption = record.level and { "mac-gauge.level-now", status.label } or status.label
+    lines.status.caption = record.level and { "mac-gauge.level-now", status.label }
+      or status.label
   end
   lines.amount.visible = amount ~= nil
   if amount then
-    lines.amount.caption = { "mac-gauge.amount-now", name_of(record.config.signal), with_commas(amount) }
+    lines.amount.caption =
+      { "mac-gauge.amount-now", name_of(record.config.signal), with_commas(amount) }
   end
   header.style.height = amount and 60 or 36
 end
@@ -335,14 +470,17 @@ local function show_levels(content, config, chosen, typing_in)
     rows["name" .. band].caption = { "mac-gauge.level-" .. settings.name(config, band) }
     rows["slider" .. band].slider_value = light.from
     show_number(rows["from" .. band], light.from, typing_in)
-    rows["amount" .. band].caption = { "mac-gauge.amount", with_commas(settings.amount(config, light.from)) }
+    rows["amount" .. band].caption =
+      { "mac-gauge.amount", with_commas(settings.amount(config, light.from)) }
     local insert, has_room = rows["insert" .. band], settings.gap(config, band) ~= nil
     insert.enabled = has_room
-    insert.tooltip = has_room and { "mac-gauge.insert-tooltip" } or { "mac-gauge.insert-full-tooltip" }
+    insert.tooltip = has_room and { "mac-gauge.insert-tooltip" }
+      or { "mac-gauge.insert-full-tooltip" }
   end
   local has_room = count < constants.max_levels
   content.add_level.enabled = has_room
-  content.add_level.tooltip = has_room and { "mac-gauge.add-tooltip" } or { "mac-gauge.add-full-tooltip", tostring(constants.max_levels) }
+  content.add_level.tooltip = has_room and { "mac-gauge.add-tooltip" }
+    or { "mac-gauge.add-full-tooltip", tostring(constants.max_levels) }
 end
 
 local function show_chooser(chooser, config, chosen, typing_in)
@@ -352,7 +490,11 @@ local function show_chooser(chooser, config, chosen, typing_in)
   end
   local light = config.bands[chosen]
   local color = light.color or { r = 0, g = 0, b = 0 }
-  chooser.heading.caption = { "mac-gauge.chooser", { "mac-gauge.level-" .. settings.name(config, chosen) }, tostring(light.from) }
+  chooser.heading.caption = {
+    "mac-gauge.chooser",
+    { "mac-gauge.level-" .. settings.name(config, chosen) },
+    tostring(light.from),
+  }
   local is_preset = false
   for index, entry in ipairs(palette.entries) do
     local preset = palette.color(entry)
@@ -365,13 +507,18 @@ local function show_chooser(chooser, config, chosen, typing_in)
     chooser.rows["slider_" .. channel].slider_value = value
     show_number(chooser.rows["field_" .. channel], value, typing_in)
   end
-  chooser.same.signal.elem_value = not is_preset and not light.custom and light.signal or nil
+  chooser.same.signal.elem_value = not is_preset and not light.custom and light.signal
+    or nil
 end
 
 -- A window that grew moves up as far as it has to.
 local function keep_on_screen(player, frame, count, has_chooser)
-  local location, scale, screen = frame.location, player.display_scale, player.display_resolution
-  local height = SPARE_HEIGHT + frame.body.tags.extra_height + count * ROW_HEIGHT + (has_chooser and CHOOSER_HEIGHT or 0)
+  local location, scale, screen =
+    frame.location, player.display_scale, player.display_resolution
+  local height = SPARE_HEIGHT
+    + frame.body.tags.extra_height
+    + count * ROW_HEIGHT
+    + (has_chooser and CHOOSER_HEIGHT or 0)
   local lowest = math.max(0, math.floor(screen.height - height * scale))
   if location and location.y > lowest then
     frame.location = { x = location.x, y = lowest }
@@ -388,15 +535,20 @@ function gui.refresh(player, config, record, typing_in)
   local chooser, count = content.chooser, #config.bands
   content.reading.measured.elem_value = config.signal
   for _, name in ipairs(ENDS) do
-    local field, result = content.reading.ends[name], content.reading.ends[name .. "_result"]
+    local field, result =
+      content.reading.ends[name], content.reading.ends[name .. "_result"]
     show_number(field, config[name], typing_in)
-    result.caption = tonumber(field.text) == config[name] and "" or { "mac-gauge.in-effect", with_commas(config[name]) }
+    result.caption = tonumber(field.text) == config[name] and ""
+      or { "mac-gauge.in-effect", with_commas(config[name]) }
   end
   if content.levels.tags.count ~= count then
     build_rows(content.levels, count)
   end
   -- The number of levels the choice was made for. If another player added or removed some, it means a different one now.
-  local chosen = chooser.tags.count == count and config.bands[chooser.tags.band or 0] and chooser.tags.band or nil
+  local chosen = chooser.tags.count == count
+      and config.bands[chooser.tags.band or 0]
+      and chooser.tags.band
+    or nil
   local has_grown = frame.tags.count ~= count or (chosen ~= nil and not chooser.visible)
   show_levels(content, config, chosen, typing_in)
   show_chooser(chooser, config, chosen, typing_in)
@@ -416,13 +568,19 @@ local function add_level(config, index)
     return nil
   end
   local entry = palette.pick(config, config.bands[index], config.bands[index + 1])
-  table.insert(config.bands, index + 1, { signal = entry.signal, custom = entry.custom, color = palette.color(entry), from = from })
+  table.insert(config.bands, index + 1, {
+    signal = entry.signal,
+    custom = entry.custom,
+    color = palette.color(entry),
+    from = from,
+  })
   return index + 1
 end
 
 local function swap_colors(config, a, b)
   for _, key in ipairs({ "signal", "custom", "color" }) do
-    config.bands[a][key], config.bands[b][key] = config.bands[b][key], config.bands[a][key]
+    config.bands[a][key], config.bands[b][key] =
+      config.bands[b][key], config.bands[a][key]
   end
 end
 
@@ -470,7 +628,9 @@ end
 -- A slider stops at the levels above and below, so that rows don't change places while somebody drags.
 local function slide(config, band, value)
   local below, above = settings.neighbours(config, band)
-  local low, high = below and config.bands[below].from + 1 or 0, above and config.bands[above].from - 1 or 100
+  local low, high =
+    below and config.bands[below].from + 1 or 0,
+    above and config.bands[above].from - 1 or 100
   if low <= high then
     config.bands[band].from = math.max(low, math.min(high, value))
   end
@@ -481,14 +641,17 @@ end
 -- The second result is the text field the player is typing in, if any.
 function gui.edit(event, config)
   local element, player = event.element, game.get_player(event.player_index)
-  local action, band, channel = element.tags.mac_gauge, element.tags.band, element.tags.channel
+  local action, band, channel =
+    element.tags.mac_gauge, element.tags.band, element.tags.channel
   local frame = window(player)
   if not frame then
     return nil
   end
   local chooser = content_of(frame).chooser
   local chosen = chooser.tags.band
-  local is_typing, is_sliding = event.name == defines.events.on_gui_text_changed, event.name == defines.events.on_gui_value_changed
+  local is_typing, is_sliding =
+    event.name == defines.events.on_gui_text_changed,
+    event.name == defines.events.on_gui_value_changed
 
   local number = nil
   if is_typing then

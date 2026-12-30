@@ -14,7 +14,10 @@ return function(env)
   local surface = game.surfaces["fixture"]
 
   local function outfall_at(x)
-    return surface.find_entities_filtered({ name = "mac-offshore-outfall", position = { x, 1 } })[1]
+    return surface.find_entities_filtered({
+      name = "mac-offshore-outfall",
+      position = { x, 1 },
+    })[1]
   end
   local on, off, plain = outfall_at(-6), outfall_at(-2), outfall_at(2)
   local gauge = surface.find_entities_filtered({ name = "mac-level-gauge" })[1]
@@ -32,16 +35,24 @@ return function(env)
     end
     equal(on.disabled_by_script, false, "the latch remembers that it was on")
     equal(off.disabled_by_script, true, "the latch remembers that it was off")
-    equal(off.custom_status and off.custom_status.label[1], "mac-outfall.latched-off", "says that the latch keeps it off")
+    equal(
+      off.custom_status and off.custom_status.label[1],
+      "mac-outfall.latched-off",
+      "says that the latch keeps it off"
+    )
     check(pumped(on), "a latched outfall goes on pumping")
     check(not pumped(off), "an outfall that was latched off stays off")
     check(pumped(plain), "an outfall without a latch goes on pumping")
     -- 10 is below Reset and 150 is above Set, so this only works if both conditions came along.
     for outfall, amount in pairs({ [on] = 10, [off] = 150 }) do
       for _, connection in pairs(outfall.get_wire_connector(RED, false).real_connections) do
-        connection.target.owner.get_or_create_control_behavior().get_section(1).set_slot(1, {
-          value = { type = A.type, name = A.name, quality = "normal" }, min = amount,
-        })
+        connection.target.owner
+          .get_or_create_control_behavior()
+          .get_section(1)
+          .set_slot(1, {
+            value = { type = A.type, name = A.name, quality = "normal" },
+            min = amount,
+          })
       end
     end
   end)
@@ -56,9 +67,17 @@ return function(env)
     equal(label and label[3], "25", "the gauge shows the same level")
     for _, mod in pairs({ "mac-offshore-outfall", "mac-level-gauge" }) do
       for _, object in pairs(rendering.get_all_objects(mod)) do
-        equal(object.target.entity and object.target.entity.name, mod, "every drawing of " .. mod .. " is on its own building")
+        equal(
+          object.target.entity and object.target.entity.name,
+          mod,
+          "every drawing of " .. mod .. " is on its own building"
+        )
       end
     end
-    equal(#surface.find_entities_filtered({ name = "mac-level-gauge-power-upright" }), 1, "the gauge has one hidden lamp")
+    equal(
+      #surface.find_entities_filtered({ name = "mac-level-gauge-power-upright" }),
+      1,
+      "the gauge has one hidden lamp"
+    )
   end)
 end
