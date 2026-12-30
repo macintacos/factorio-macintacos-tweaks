@@ -11,8 +11,14 @@ in the gauge and the outfall, and `thumbnail.png` in `mods/mac-tweaks/`.
 | `mise run render gauge` | Only one building: `gauge` or `outfall` |
 | `WORK=<folder> mise run render` | Keeps the rendered frames, so that you can pack them again without rendering |
 
-`.mise/tasks/render` shows how to run a single script for a quick look. Small numbers for
-`--px` and `--samples` give a frame in seconds.
+For a quick look at one picture, run a single script. Small numbers for `--px` and
+`--samples` give a frame in seconds, and `.mise/tasks/render` has the real ones:
+
+```sh
+uv sync --all-packages
+uv run --no-sync python -m mac_tweaks_art.gauge --out <folder> --direction north \
+  --px 32 --samples 8 --passes body
+```
 
 ## Changing sprites
 
