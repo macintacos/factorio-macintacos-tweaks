@@ -150,10 +150,7 @@ local function draw(record, tick)
   local speed = SPEED * (0.4 + 0.6 * record.flow)
   for _, part in pairs(record.parts) do
     if math.abs(part.animation_speed - speed) > 0.1 * speed then
-      -- Without this it would jump to where it had been, had it always run at the new speed.
-      local frame = part.animation_frame
       part.animation_speed = speed
-      part.animation_frame = frame
     end
   end
 end
