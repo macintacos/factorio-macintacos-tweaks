@@ -475,12 +475,23 @@ def relief_pipes(model: Model, plan: Plan) -> None:
 
 def walking_beam(model: Model, plan: Plan, dome_top: float) -> Rocker:
     """A walking beam that rocks over the domes and works a piston in each."""
-    view, place = model.view, model.place
     model.begin("beam")
-    zb = dome_top + 0.20
-    pv = place(0, plan.dome_y, zb)
-    arm = plan.dome_x * view.across
-    rock = model.pivot(pv)
+    axle = model.place(0, plan.dome_y, dome_top + 0.20)
+    arm = plan.dome_x * model.view.across
+
+    beam = model.pivot(axle)
+    _beam_plates(model, beam, arm)
+
+    rods = [model.pivot(Vector((side * arm, axle.y, axle.z))) for side in (-1, 1)]
+    for rod in rods:
+        _piston_rod(model, rod)
+
+    _beam_stand(model, axle)
+    return Rocker(beam, rods, arm)
+
+
+def _beam_plates(model: Model, beam: Object, arm: float) -> None:
+    """Two plates that taper to both ends, with pins and spacers between them."""
     outline = [
         (-arm - 0.10, 0.035),
         (-arm * 0.5, 0.075),
@@ -495,51 +506,32 @@ def walking_beam(model: Model, plan: Plan, dome_top: float) -> Rocker:
     ]
     for y in (-0.048, 0.048):
         rings = [[(x, y + d, z) for x, z in outline] for d in (-0.030, 0.030)]
-        model.loft(rings, "ocher", bevel=0.008, parent=rock)
-    for k in (-1, -0.5, 0, 0.5, 1):
-        model.lathe(
-            [(-0.085, 0.030 if k else 0.055), (0.085, 0.030 if k else 0.055)],
-            "gear",
-            (k * arm, 0, 0),
-            FORWARD,
-            20,
-            rock,
-            bevel=0.008,
-        )
-    for k in (-0.75, -0.5, -0.25, 0.25, 0.5, 0.75):
-        model.box(
-            (k * arm, 0, 0.0), (0.035, 0.10, 0.045), "gear", bevel=0.006, parent=rock
-        )
-    rods = [model.pivot(Vector((side * arm, pv.y, zb))) for side in (-1, 1)]
-    for r in rods:
-        model.lathe([(-0.40, 0.032), (0.0, 0.032)], "steel", (0, 0, 0), UP, 14, r)
-        model.lathe(
-            [(-0.12, 0.055), (-0.06, 0.055)],
-            "gear",
-            (0, 0, 0),
-            UP,
-            18,
-            r,
-            bevel=0.008,
-        )
-    yc = place(0, (-1.10 if not view.lying else -1.285), 0).y
-    for y in (-0.115, 0.115):
-        model.beam(
-            (0, yc if view.lying else pv.y + y, DECK + 0.40),
-            (0, pv.y + y, zb + 0.03),
-            0.075,
-            0.045,
-            "pipe",
-        )
-        model.lathe(
-            [(-0.03, 0.062), (0.03, 0.062)],
-            "steel",
-            (0, pv.y + y, zb),
-            FORWARD,
-            20,
-            bevel=0.008,
-        )
-    return Rocker(rock, rods, arm)
+        model.loft(rings, "ocher", bevel=0.008, parent=beam)
+
+    for t in (-1, -0.5, 0, 0.5, 1):
+        radius = 0.030 if t else 0.055
+        pin = [(-0.085, radius), (0.085, radius)]
+        model.lathe(pin, "gear", (t * arm, 0, 0), FORWARD, 20, beam, bevel=0.008)
+
+    for t in (-0.75, -0.5, -0.25, 0.25, 0.5, 0.75):
+        size = (0.035, 0.10, 0.045)
+        model.box((t * arm, 0, 0.0), size, "gear", bevel=0.006, parent=beam)
+
+
+def _piston_rod(model: Model, rod: Object) -> None:
+    model.lathe([(-0.40, 0.032), (0.0, 0.032)], "steel", (0, 0, 0), UP, 14, rod)
+    collar = [(-0.12, 0.055), (-0.06, 0.055)]
+    model.lathe(collar, "gear", (0, 0, 0), UP, 18, rod, bevel=0.008)
+
+
+def _beam_stand(model: Model, axle: Vector) -> None:
+    """Two legs that carry the axle, each with a bearing."""
+    for side in (-0.115, 0.115):
+        y = axle.y + side
+        foot_y = model.place(0, -1.285, 0).y if model.view.lying else y
+        model.beam((0, foot_y, DECK + 0.40), (0, y, axle.z + 0.03), 0.075, 0.045, "pipe")
+        bearing = [(-0.03, 0.062), (0.03, 0.062)]
+        model.lathe(bearing, "steel", (0, y, axle.z), FORWARD, 20, bevel=0.008)
 
 
 def feed_pipes(model: Model, plan: Plan) -> None:
@@ -597,268 +589,220 @@ def basin(model: Model, plan: Plan) -> None:
     """The basin that the wheel turns in."""
     model.begin("basin")
     middle = plan.basin(model)
-    model.lathe(
-        [(DECK, RADIUS + 0.10), (level(0.05), RADIUS + 0.10)],
-        "dark",
-        middle,
-        UP,
-        80,
-        bevel=0.014,
-    )
-    model.bolts(
-        middle + Vector((0, 0, level(0.05))),
-        UP,
-        RADIUS + 0.065,
-        30,
-        "steel",
-        0.018,
-        0.018,
-    )
-    model.arc(
-        [
-            (level(0.04), RADIUS - 0.10),
-            (level(0.04), RADIUS - 0.01),
-            (level(0.10), RADIUS + 0.035),
-            (level(0.17), RADIUS + 0.05),
-            (level(0.25), RADIUS + 0.035),
-            (level(0.31), RADIUS - 0.01),
-            (level(0.31), RADIUS - 0.10),
-        ],
-        "olive",
-        middle,
-        CHUTE_START,
-        CHUTE_END,
-    )
-    model.arc(
-        [
-            (level(0.295), RADIUS - 0.115),
-            (level(0.295), RADIUS + 0.035),
-            (level(0.345), RADIUS + 0.035),
-            (level(0.345), RADIUS - 0.115),
-        ],
-        "ocher",
-        middle,
-        CHUTE_START,
-        CHUTE_END,
-        bevel=0.012,
-    )
-    model.weld(
-        ring(
-            middle, RADIUS + 0.020, level(0.285), CHUTE_START + 0.05, CHUTE_END - 0.05, 70
-        ),
-        0.012,
-    )
-    # seams, with a gusset at every other one
+    foot = [(DECK, RADIUS + 0.10), (level(0.05), RADIUS + 0.10)]
+    model.lathe(foot, "dark", middle, UP, 80, bevel=0.014)
+    on_foot = middle + Vector((0, 0, level(0.05)))
+    model.bolts(on_foot, UP, RADIUS + 0.065, 30, "steel", 0.018, 0.018)
+
+    wall = [
+        (level(0.04), RADIUS - 0.10),
+        (level(0.04), RADIUS - 0.01),
+        (level(0.10), RADIUS + 0.035),
+        (level(0.17), RADIUS + 0.05),
+        (level(0.25), RADIUS + 0.035),
+        (level(0.31), RADIUS - 0.01),
+        (level(0.31), RADIUS - 0.10),
+    ]
+    model.arc(wall, "olive", middle, CHUTE_START, CHUTE_END)
+
+    rim = [
+        (level(0.295), RADIUS - 0.115),
+        (level(0.295), RADIUS + 0.035),
+        (level(0.345), RADIUS + 0.035),
+        (level(0.345), RADIUS - 0.115),
+    ]
+    model.arc(rim, "ocher", middle, CHUTE_START, CHUTE_END, bevel=0.012)
+    start, end = CHUTE_START + 0.05, CHUTE_END - 0.05
+    model.weld(ring(middle, RADIUS + 0.020, level(0.285), start, end, 70), 0.012)
+
+    _basin_seams(model, middle)
+    _basin_patches(model, middle)
+
+    floor = [(level(0.01), RADIUS - 0.09), (level(0.03), RADIUS - 0.09)]
+    model.lathe(floor, "basin", middle, UP, 60)
+
+
+def _basin_seams(model: Model, middle: Vector) -> None:
+    """Weld seams up the wall, with a gusset in place of every other one."""
     seam = ((0.012, 0.07), (0.042, 0.11), (0.056, 0.17), (0.042, 0.24), (0.010, 0.29))
-    for i, a in enumerate((0.86, 1.32, 1.95, 2.62, 3.36, 4.02, 4.60, 5.10, 5.52)):
+    angles = (0.86, 1.32, 1.95, 2.62, 3.36, 4.02, 4.60, 5.10, 5.52)
+    for i, angle in enumerate(angles):
         if i % 2:
-            model.weld([middle + around(a, RADIUS + d, level(z)) for d, z in seam])
-        else:
-            model.box(
-                middle + around(a, RADIUS + 0.055, level(0.15)),
-                (0.045, 0.10, TALL * 0.23),
-                "steel",
-                Matrix.Rotation(-a, 3, "Z"),
-                0.008,
-            )
-    for a0, a1, m in (
+            model.weld([middle + around(angle, RADIUS + d, level(z)) for d, z in seam])
+            continue
+        model.box(
+            middle + around(angle, RADIUS + 0.055, level(0.15)),
+            (0.045, 0.10, TALL * 0.23),
+            "steel",
+            Matrix.Rotation(-angle, 3, "Z"),
+            0.008,
+        )
+
+
+def _basin_patches(model: Model, middle: Vector) -> None:
+    """Odd plates that follow the bulge of the wall."""
+    profile = [
+        (level(0.09), RADIUS + 0.02),
+        (level(0.11), RADIUS + 0.062),
+        (level(0.17), RADIUS + 0.074),
+        (level(0.23), RADIUS + 0.062),
+        (level(0.25), RADIUS + 0.02),
+    ]
+    for start, end, material in (
         (2.08, 2.50, "steel"),
         (3.55, 3.88, "ocher"),
         (1.45, 1.80, "tank"),
         (4.70, 5.00, "steel"),
     ):
-        model.arc(
-            [
-                (level(0.09), RADIUS + 0.02),
-                (level(0.11), RADIUS + 0.062),
-                (level(0.17), RADIUS + 0.074),
-                (level(0.23), RADIUS + 0.062),
-                (level(0.25), RADIUS + 0.02),
-            ],
-            m,
-            middle,
-            a0,
-            a1,
-            12,
-            0.004,
-        )
-    model.lathe(
-        [(level(0.01), RADIUS - 0.09), (level(0.03), RADIUS - 0.09)],
-        "basin",
-        middle,
-        UP,
-        60,
-    )
+        model.arc(profile, material, middle, start, end, 12, 0.004)
 
 
 def chute(model: Model, plan: Plan) -> None:
     """The chute: floor, flared walls with rolled brass lips."""
-    place = model.place
     model.begin("chute")
-    n = 10
-    floor = [plan.chute(model, i / n) for i in range(n + 1)]
+    steps = 10
+    floor = [plan.chute(model, i / steps) for i in range(steps + 1)]
     for side in (-1, 1):
-        rings = []
-        for i, (y, hw, zb) in enumerate(floor):
-            zt = level(0.345) - 0.13 * (i / n) ** 1.6
-            rings.append(
-                [
-                    Vector((side * (hw + dx), y, z))
-                    for dx, z in (
-                        (-0.01, zb - 0.06),
-                        (0.05, zb - 0.06),
-                        (0.065, zt),
-                        (0.005, zt),
-                    )
-                ]
-            )
-        model.loft(rings, "olive", bevel=0.008)
-        top = [
-            Vector(
-                (
-                    side * (hw + 0.035),
-                    y,
-                    level(0.355) - 0.13 * (i / n) ** 1.6,
-                )
-            )
-            for i, (y, hw, _) in enumerate(floor)
-        ]
-        model.sweep(top, 0.034, "steel", 10)
-        model.lathe(
-            [(-0.02, 0.045), (0.03, 0.045)], "dark", top[-1], FORWARD, 16, bevel=0.01
+        _chute_wall(model, floor, side)
+
+    rings = [
+        [(-half, y, z - 0.05), (half, y, z - 0.05), (half, y, z), (-half, y, z)]
+        for y, half, z in floor
+    ]
+    model.loft(rings, "basin", bevel=0.006)
+
+    _chute_sill(model, floor[-1])
+    y, half, z = floor[-1]
+    for side in (-1, 1):
+        on_deck = model.place(0, plan.front_y - 0.05, -0.12)
+        model.beam(
+            on_deck + Vector((side * half * 0.7, 0, 0)),
+            Vector((side * half * 0.8, y - 0.10, z - 0.08)),
+            0.07,
+            0.07,
+            "dark",
         )
-        for i in (4, 7):
-            y, hw, zb = floor[i]
-            model.beam(
-                (side * (hw + 0.07), y, zb - 0.07),
-                (side * (hw + 0.085), y, level(0.31) - 0.13 * (i / n) ** 1.6),
-                0.05,
-                0.045,
-                "steel",
-                bevel=0.01,
-            )
-    model.loft(
-        [
-            [(-hw, y, z - 0.05), (hw, y, z - 0.05), (hw, y, z), (-hw, y, z)]
-            for y, hw, z in floor
-        ],
-        "basin",
-        bevel=0.006,
-    )
-    y, hw, zb = floor[-1]
+
+
+def _chute_wall(model: Model, floor: list[tuple[float, float, float]], side: int) -> None:
+    """A wall with its lip and two stays, along a floor as `Plan.chute` gives it."""
+    drops = [0.13 * (i / (len(floor) - 1)) ** 1.6 for i in range(len(floor))]
+    rings = []
+    for (y, half, bottom), drop in zip(floor, drops, strict=True):
+        top = level(0.345) - drop
+        outline = (
+            (-0.01, bottom - 0.06),
+            (0.05, bottom - 0.06),
+            (0.065, top),
+            (0.005, top),
+        )
+        rings.append([Vector((side * (half + out), y, z)) for out, z in outline])
+    model.loft(rings, "olive", bevel=0.008)
+
+    lip = [
+        Vector((side * (half + 0.035), y, level(0.355) - drop))
+        for (y, half, _), drop in zip(floor, drops, strict=True)
+    ]
+    model.sweep(lip, 0.034, "steel", 10)
+    cap = [(-0.02, 0.045), (0.03, 0.045)]
+    model.lathe(cap, "dark", lip[-1], FORWARD, 16, bevel=0.01)
+
+    for i in (4, 7):
+        y, half, bottom = floor[i]
+        model.beam(
+            (side * (half + 0.07), y, bottom - 0.07),
+            (side * (half + 0.085), y, level(0.31) - drops[i]),
+            0.05,
+            0.045,
+            "steel",
+            bevel=0.01,
+        )
+
+
+def _chute_sill(model: Model, end: tuple[float, float, float]) -> None:
+    """A bolted bar across the end of the floor."""
+    y, half, z = end
     model.beam(
-        (-hw - 0.05, y, zb + 0.045),
-        (hw + 0.05, y, zb + 0.045),
+        (-half - 0.05, y, z + 0.045),
+        (half + 0.05, y, z + 0.045),
         0.06,
         0.21,
         "ocher",
         bevel=0.014,
     )
     for i in range(7):
-        model.bolt(
-            (-hw + 2 * hw * (i + 0.5) / 7, y + 0.03, zb - 0.035),
-            FORWARD,
-            "dark",
-            0.017,
-            0.014,
-        )
-    for side in (-1, 1):
-        model.beam(
-            place(0, plan.front_y - 0.05, -0.12) + Vector((side * hw * 0.7, 0, 0)),
-            Vector((side * hw * 0.8, y - 0.10, zb - 0.08)),
-            0.07,
-            0.07,
-            "dark",
-        )
+        x = -half + 2 * half * (i + 0.5) / 7
+        model.bolt((x, y + 0.03, z - 0.035), FORWARD, "dark", 0.017, 0.014)
 
 
 def sluice_gate(model: Model, plan: Plan) -> None:
     """A sluice gate between basin and chute."""
-    view = model.view
     model.begin("gate")
-    yg = plan.gate_y * view.along
-    pw = CHUTE_HALF + 0.13
-    zc = level(0.60)
+    y = plan.gate_y * model.view.along
+    post_x = CHUTE_HALF + 0.13
+    top = level(0.60)
     for side in (-1, 1):
-        model.box(
-            (side * pw, yg, (DECK + zc) / 2 - 0.02),
-            (0.11, 0.12, zc - DECK),
-            "steel",
-            bevel=0.016,
-        )
-        model.box((side * pw, yg, level(0.03)), (0.19, 0.20, 0.06), "dark", bevel=0.014)
-        model.bolt((side * pw, yg + 0.06, level(0.40)), FORWARD, "steel", 0.022, 0.02)
-        model.bolt((side * pw, yg - 0.06, level(0.40)), BACK, "steel", 0.022, 0.02)
-    model.box((0, yg, zc - 0.012), (2 * pw + 0.15, 0.10, 0.105), "ocher", bevel=0.010)
+        _gate_post(model, side * post_x, y, top)
+    _gate_crossbar(model, post_x, y, top)
+    _gate_leaf(model, y)
+
     for side in (-1, 1):
-        model.box(
-            (0, yg + side * 0.068, zc),
-            (2 * pw + 0.17, 0.034, 0.135),
-            "ocher",
-            bevel=0.010,
-        )
+        model.leds((0, y + side * 0.085, top), (1, 0, 0), (0, side, 0))
+    for side in (-1, 1):
+        at = (side * post_x * 0.86, y, top + 0.06)
+        model.lathe([(0, 0.045), (0.035, 0.045)], "brass", at, UP, 20, bevel=0.008)
+
+    nut = [(0.05, 0.060), (0.11, 0.060)]
+    model.lathe(nut, "brass", (0, y, top), UP, 20, bevel=0.010)
+    model.lathe([(0.10, 0.026), (0.21, 0.026)], "steel", (0, y, top), UP, 12)
+    _hand_wheel(model, y, top + 0.165)
+
+
+def _gate_post(model: Model, x: float, y: float, top: float) -> None:
+    size = (0.11, 0.12, top - DECK)
+    model.box((x, y, (DECK + top) / 2 - 0.02), size, "steel", bevel=0.016)
+    model.box((x, y, level(0.03)), (0.19, 0.20, 0.06), "dark", bevel=0.014)
+    model.bolt((x, y + 0.06, level(0.40)), FORWARD, "steel", 0.022, 0.02)
+    model.bolt((x, y - 0.06, level(0.40)), BACK, "steel", 0.022, 0.02)
+
+
+def _gate_crossbar(model: Model, post_x: float, y: float, top: float) -> None:
+    """A bar with a flange on both sides and holes in its top, capped at the posts."""
+    size = (2 * post_x + 0.15, 0.10, 0.105)
+    model.box((0, y, top - 0.012), size, "ocher", bevel=0.010)
+    for side in (-1, 1):
+        flange = (2 * post_x + 0.17, 0.034, 0.135)
+        model.box((0, y + side * 0.068, top), flange, "ocher", bevel=0.010)
+
     for x in (-0.44, -0.27, 0.27, 0.44):
-        model.lathe([(0.030, 0.036), (0.0425, 0.036)], "void", (x, yg, zc), UP, 16)
+        model.lathe([(0.030, 0.036), (0.0425, 0.036)], "void", (x, y, top), UP, 16)
     for side in (-1, 1):
-        model.box(
-            (side * (pw + 0.03), yg, zc + 0.05), (0.15, 0.12, 0.04), "steel", None, 0.008
-        )
-    model.box(
-        (0, yg, level(0.49)),
-        (2 * CHUTE_HALF + 0.10, 0.05, 0.13),
-        "steel",
-        bevel=0.012,
-    )
+        at = (side * (post_x + 0.03), y, top + 0.05)
+        model.box(at, (0.15, 0.12, 0.04), "steel", bevel=0.008)
+
+
+def _gate_leaf(model: Model, y: float) -> None:
+    """The plate that closes the chute, with ribs."""
+    size = (2 * CHUTE_HALF + 0.10, 0.05, 0.13)
+    model.box((0, y, level(0.49)), size, "steel", bevel=0.012)
     for i in range(4):
-        model.box(
-            ((i - 1.5) * 0.21, yg, level(0.49)),
-            (0.035, 0.075, 0.115),
-            "dark",
-            bevel=0.008,
-        )
-    for side in (-1, 1):
-        model.leds((0, yg + side * 0.085, zc), (1, 0, 0), (0, side, 0))
-    for side in (-1, 1):
-        model.lathe(
-            [(0, 0.045), (0.035, 0.045)],
-            "brass",
-            (side * pw * 0.86, yg, zc + 0.06),
-            UP,
-            20,
-            bevel=0.008,
-        )
-    model.lathe([(0.05, 0.060), (0.11, 0.060)], "brass", (0, yg, zc), UP, 20, bevel=0.010)
-    model.lathe([(0.10, 0.026), (0.21, 0.026)], "steel", (0, yg, zc), UP, 12)
-    wz = zc + 0.165
-    model.sweep(
-        [
-            Vector(
-                (
-                    math.cos(2 * math.pi * i / 40) * 0.145,
-                    yg + math.sin(2 * math.pi * i / 40) * 0.145,
-                    wz,
-                )
-            )
-            for i in range(41)
-        ],
-        0.030,
-        "red",
-        12,
-        caps=False,
-    )
+        at = ((i - 1.5) * 0.21, y, level(0.49))
+        model.box(at, (0.035, 0.075, 0.115), "dark", bevel=0.008)
+
+
+def _hand_wheel(model: Model, y: float, z: float) -> None:
+    """The wheel that raises the gate: a rim, three bars across it and a hub."""
+    angles = [2 * math.pi * i / 40 for i in range(41)]
+    rim = [Vector((math.cos(a) * 0.145, y + math.sin(a) * 0.145, z)) for a in angles]
+    model.sweep(rim, 0.030, "red", 12, caps=False)
+
     for i in range(3):
-        a = math.pi * i / 3 + 0.4
-        model.beam(
-            (-math.cos(a) * 0.14, yg - math.sin(a) * 0.14, wz),
-            (math.cos(a) * 0.14, yg + math.sin(a) * 0.14, wz),
-            0.034,
-            0.03,
-            "red",
-            bevel=0.006,
-        )
-    model.lathe(
-        [(-0.02, 0.050), (0.035, 0.050)], "brass", (0, yg, wz), UP, 20, bevel=0.008
-    )
+        angle = math.pi * i / 3 + 0.4
+        across, along = math.cos(angle) * 0.14, math.sin(angle) * 0.14
+        start, end = (-across, y - along, z), (across, y + along, z)
+        model.beam(start, end, 0.034, 0.03, "red", bevel=0.006)
+    hub = [(-0.02, 0.050), (0.035, 0.050)]
+    model.lathe(hub, "brass", (0, y, z), UP, 20, bevel=0.008)
 
 
 def _cog(
@@ -900,79 +844,51 @@ def wheel(model: Model, plan: Plan) -> Object:
     """
     model.begin("wheel")
     axle = model.pivot(plan.basin(model) + Vector((0, 0, WHEEL_Z)))
+    outer = RADIUS - 0.015
     if plan.icon:
-        blades, thick = 5, 2.1
-        _cog(model, RADIUS - 0.015, RADIUS - 0.20, 14, 0.13, (-0.06, 0.06), "iron", axle)
+        blades, thickness = 5, 2.1
+        _cog(model, outer, RADIUS - 0.20, 14, 0.13, (-0.06, 0.06), "iron", axle)
     else:
-        blades, thick = 6, 1.35
-        _cog(
-            model,
-            RADIUS - 0.015,
-            RADIUS - 0.155,
-            24,
-            0.085,
-            (-0.042, 0.042),
-            "iron",
-            axle,
-        )
+        blades, thickness = 6, 1.35
+        _cog(model, outer, RADIUS - 0.155, 24, 0.085, (-0.042, 0.042), "iron", axle)
+
     for i in range(24):
-        a = 2 * math.pi * (i + 0.5) / 24
-        model.bolt(
-            (math.cos(a) * (RADIUS - 0.085), math.sin(a) * (RADIUS - 0.085), 0.042),
-            UP,
-            "iron",
-            0.019,
-            0.016,
-            parent=axle,
-        )
+        angle = 2 * math.pi * (i + 0.5) / 24
+        radius = RADIUS - 0.085
+        at = (math.cos(angle) * radius, math.sin(angle) * radius, 0.042)
+        model.bolt(at, UP, "iron", 0.019, 0.016, parent=axle)
+
     for i in range(blades):
-        a0 = 2 * math.pi * i / blades
-        pts = []
-        for k in range(9):
-            u = k / 8
-            r = 0.12 + (RADIUS - 0.24) * u
-            a = a0 + 0.62 * u**1.3
-            pts.append(
-                (
-                    Vector((math.cos(a) * r, math.sin(a) * r, 0)),
-                    Vector((-math.sin(a - 0.3), math.cos(a - 0.3), 0)),
-                )
-            )
-        low, high = Vector((0, 0, -0.15)), Vector((0, 0, 0.020))
-        blade = model.loft(
-            [
-                [
-                    p + n * 0.020 * thick + low,
-                    p - n * 0.020 * thick + low,
-                    p - n * 0.026 * thick + high,
-                    p + n * 0.026 * thick + high,
-                ]
-                for p, n in pts
-            ],
-            "iron",
-            bevel=0.006,
-        )
+        blade = _blade(model, 2 * math.pi * i / blades, thickness)
         blade.parent = axle  # only now, so that the blades get their dents
-    model.lathe(
-        [(-0.16, 0.21), (0.03, 0.21), (0.075, 0.175), (0.10, 0.13)],
-        "iron",
-        (0, 0, 0),
-        UP,
-        40,
-        axle,
-        bevel=0.014,
-    )
-    model.lathe(
-        [(0.09, 0.075), (0.17, 0.068), (0.19, 0.04)],
-        "iron",
-        (0, 0, 0),
-        UP,
-        6,
-        axle,
-        bevel=0.008,
-    )
+
+    hub = [(-0.16, 0.21), (0.03, 0.21), (0.075, 0.175), (0.10, 0.13)]
+    model.lathe(hub, "iron", (0, 0, 0), UP, 40, axle, bevel=0.014)
+    nut = [(0.09, 0.075), (0.17, 0.068), (0.19, 0.04)]
+    model.lathe(nut, "iron", (0, 0, 0), UP, 6, axle, bevel=0.008)
     model.bolts((0, 0, 0.066), UP, 0.165, 6, "iron", 0.015, 0.016, parent=axle)
     return axle
+
+
+def _blade(model: Model, start: float, thickness: float) -> Object:
+    """A blade that sweeps from the hub, at the angle where it starts, to the ring."""
+    low, high = Vector((0, 0, -0.15)), Vector((0, 0, 0.020))
+    rings = []
+    for i in range(9):
+        t = i / 8
+        radius = 0.12 + (RADIUS - 0.24) * t
+        angle = start + 0.62 * t**1.3
+        middle = Vector((math.cos(angle) * radius, math.sin(angle) * radius, 0))
+        side = Vector((-math.sin(angle - 0.3), math.cos(angle - 0.3), 0))
+        rings.append(
+            [
+                middle + side * 0.020 * thickness + low,
+                middle - side * 0.020 * thickness + low,
+                middle - side * 0.026 * thickness + high,
+                middle + side * 0.026 * thickness + high,
+            ]
+        )
+    return model.loft(rings, "iron", bevel=0.006)
 
 
 def _motor_place(model: Model, plan: Plan) -> Vector:
