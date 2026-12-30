@@ -1021,6 +1021,55 @@ return function(env)
     edited.destroy()
   end)
 
+  -- Another player adds a level while the colors of one are open ------------------------------------------------------------
+  local shared = surface.create_entity({
+    name = "entity-ghost",
+    ghost_name = GAUGE,
+    position = { 276.5, 60 },
+    force = "player",
+  })
+  at(148, function()
+    settings.write(shared, settings.defaults())
+    local content = window_of(shared).scroll.content
+    storage.viewers = { [player.index] = shared }
+    local function send(name, element)
+      handlers[name]({ name = name, element = element, player_index = player.index })
+    end
+    local function somebody_adds_a_level()
+      local config = config_of(shared)
+      local blue = { type = "virtual", name = "signal-blue" }
+      table.insert(config.bands, 2, { signal = blue, from = 5 + #config.bands })
+      settings.write(shared, config)
+      handlers[defines.events.on_blueprint_settings_pasted]({ entity = shared })
+    end
+
+    send(defines.events.on_gui_click, content.levels.swatch3)
+    somebody_adds_a_level()
+    equal(content.chooser.visible, false, "closes the colors, which level is it now?")
+    content.reading.ends.full.text = "500"
+    send(defines.events.on_gui_text_changed, content.reading.ends.full)
+    equal(content.chooser.visible, false, "the colors stay closed until somebody asks")
+    send(defines.events.on_gui_click, content.levels.swatch3)
+    equal(content.chooser.visible, true, "one click opens them again")
+    player.opened = nil
+  end)
+  -- Undoing a paste onto a ghost, with its window open.
+  local ghost_field
+  at(150, function()
+    settings.write(shared, settings.defaults())
+    shared.copy_settings(original, player)
+  end)
+  at(152, function()
+    ghost_field = window_of(shared).scroll.content.reading.ends.full
+    equal(ghost_field.text, "80", "a ghost's window shows a paste")
+    player.undo_redo_stack.undo()
+  end)
+  at(154, function()
+    equal(ghost_field.text, "1000", "and that it was undone")
+    player.opened = nil
+    shared.destroy()
+  end)
+
   -- Names of levels -----------------------------------------------------------------------------------------------------
   for starts, names in pairs({
     ["0 30 70"] = "low half-full high",

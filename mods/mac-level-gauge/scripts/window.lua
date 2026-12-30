@@ -286,7 +286,9 @@ function window.edit(event, config)
     return nil
   end
   local chooser = content_of(frame).chooser
-  local chosen, refusal = edit.apply(config, request, chooser.tags.band)
+  -- Its tags stay behind when it closes because somebody else changed the levels.
+  local chosen, refusal =
+    edit.apply(config, request, chooser.visible and chooser.tags.band or nil)
   if refusal then
     -- Showing the settings again puts the old signal back into the button.
     feedback.refuse(player, { "mac-gauge." .. refusal })

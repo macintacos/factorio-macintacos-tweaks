@@ -243,7 +243,12 @@ local function on_undo(event)
     local target = action.type == "copy-entity-settings" and action.target
     if target and target.name == ENTITY then
       local surface = game.get_surface(action.surface_index)
-      local entity = surface and surface.find_entity(ENTITY, target.position)
+      local at = target.position
+      local entity = surface
+        and (
+          surface.find_entities_filtered({ name = ENTITY, position = at })[1]
+          or surface.find_entities_filtered({ ghost_name = ENTITY, position = at })[1]
+        )
       if entity then
         on_changed({ entity = entity })
       end
