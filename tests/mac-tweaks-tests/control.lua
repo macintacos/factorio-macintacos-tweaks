@@ -9,7 +9,7 @@ end
 -- The files of each suite.
 local SUITES = {
   tabs = { "tabs" },
-  outfall = { "outfall" },
+  outfall = { "outfall.machine", "outfall.latch", "outfall.old_saves" },
   gauge = {
     "gauge.display",
     "gauge.screens",
