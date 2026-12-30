@@ -112,16 +112,19 @@ end
 
 local function show_status(record, amount, level)
   local band = level and settings.band_at(record.config, level)
-  local percentage = level and math.floor(level * 100 + 1e-6)
-  local key = level and percentage .. "/" .. (band or 0) or record.config.signal and "wire" or "signal"
+  local percentage = level and math.floor(level * 100 + 1e-6) or 0
+  -- Without a level there are three things that can be wrong. An amount without a level means a scale without a length.
+  local problem = not record.config.signal and "signal" or not amount and "wire" or "scale"
+  local key = level and percentage .. "/" .. (band or 0) or problem
   if record.status == key then
     return
   end
   record.status = key
   if level then
+    local word = percentage >= 100 and "full" or percentage <= 0 and "empty" or band and settings.name(record.config, band) or "none"
     record.entity.custom_status = {
       diode = band and nearest_diode(record.config.bands[band].colour) or DIODE.red,
-      label = { "mac-gauge.status", { "mac-gauge." .. (constants.bands[band] or "none") }, percentage },
+      label = { "mac-gauge.status", { "mac-gauge.level-" .. word }, percentage },
     }
   else
     record.entity.custom_status = { diode = DIODE.red, label = { "mac-gauge.no-" .. key } }
@@ -275,11 +278,12 @@ local function refresh(entity)
   return record
 end
 
-local function refresh_viewers(entity, editor_index)
+-- typing_in: the text field somebody is typing in at the moment, which is left alone.
+local function refresh_viewers(entity, typing_in)
   for player_index, open in pairs(storage.gauge_viewers) do
     if open == entity then
       local record = entity.type ~= "entity-ghost" and storage.gauges[entity.unit_number] or nil
-      gui.refresh(game.get_player(player_index), settings.read(entity) or settings.defaults(), record, player_index == editor_index)
+      gui.refresh(game.get_player(player_index), settings.read(entity) or settings.defaults(), record, typing_in)
     end
   end
 end
@@ -413,7 +417,13 @@ local function on_gui_opened(event)
   end
   local record = is_gauge(entity) and (storage.gauges[entity.unit_number] or refresh(entity)) or nil
   storage.gauge_viewers[event.player_index] = entity
-  gui.open(game.get_player(event.player_index), entity, settings.read(entity) or settings.defaults(), record)
+  local config = settings.read(entity) or settings.defaults()
+  local _, moved = settings.sort(config)
+  if moved then
+    settings.write(entity, config)
+    record = record and refresh(entity)
+  end
+  gui.open(game.get_player(event.player_index), entity, config, record)
 end
 
 local function on_gui_closed(event)
@@ -428,13 +438,13 @@ local function on_gui_changed(event)
   if not (gui.is_ours(event.element) and is_gauge_or_ghost(entity)) then
     return
   end
-  local config, typing = gui.edit(event, settings.read(entity) or settings.defaults())
+  local config, typing_in = gui.edit(event, settings.read(entity) or settings.defaults())
   if config then
     settings.write(entity, config)
     if is_gauge(entity) then
       refresh(entity)
     end
-    refresh_viewers(entity, typing and event.player_index or nil)
+    refresh_viewers(entity, typing_in)
   end
 end
 
@@ -447,6 +457,11 @@ local function on_configuration_changed()
   end
   power.clear()
   init_storage()
+  -- Windows that were open when the game was saved may have been built by another version.
+  storage.gauge_viewers = {}
+  for _, player in pairs(game.players) do
+    gui.close(player)
+  end
   for _, force in pairs(game.forces) do
     -- Saves that already researched the display panel get the gauge at once.
     local panel, recipe = force.recipes["display-panel"], force.recipes[ENTITY]
@@ -482,7 +497,7 @@ return {
     [defines.events.on_gui_opened] = on_gui_opened,
     [defines.events.on_gui_closed] = on_gui_closed,
     [defines.events.on_gui_click] = on_gui_changed,
-    [defines.events.on_gui_checked_state_changed] = on_gui_changed,
+    [defines.events.on_gui_confirmed] = on_gui_changed,
     [defines.events.on_gui_elem_changed] = on_gui_changed,
     [defines.events.on_gui_text_changed] = on_gui_changed,
     [defines.events.on_gui_value_changed] = on_gui_changed,

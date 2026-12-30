@@ -4,6 +4,7 @@ local smoke_animations = require("__base__.prototypes.entity.smoke-animations")
 local sounds = require("__base__.prototypes.entity.sounds")
 local constants = require("features.gauge.constants")
 local graphics = require("features.gauge.graphics")
+require("features.gauge.styles")
 
 data:extend(graphics.parts)
 

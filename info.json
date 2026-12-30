@@ -1,10 +1,10 @@
 {
   "name": "factorio-macintacos-tweaks",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "title": "Mac's Tweaks",
   "author": "macintacos",
   "homepage": "https://github.com/macintacos/factorio-macintacos-tweaks",
-  "description": "A growing collection of small additions. Offshore outfall: pump excess water, lava, heavy oil and other natural fluids back where they came from, with circuit control and a built-in SR latch. Level gauge: shows how full something is on the circuit network, in colours that change at the thresholds you set.",
+  "description": "A growing collection of small additions. Offshore outfall: pump excess water, lava, heavy oil and other natural fluids back where they came from, with circuit control and a built-in SR latch. Level gauge: shows how full something is on the circuit network, in up to ten colours you choose.",
   "factorio_version": "2.1",
   "dependencies": [
     "base >= 2.1",

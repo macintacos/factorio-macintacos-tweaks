@@ -1,4 +1,20 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.0
+Date: 2026-12-29
+  Features:
+    - Level gauges can have one to ten levels instead of three. Add them anywhere, remove them, and move their colours up and down.
+    - Levels have names that say how full things are, such as "Low", "Half full" and "Nearly full".
+    - Number fields in the window of the gauge take formulas and short numbers, such as 12*480 or 12k.
+    - Lime and purple are new among the ready-made colours.
+  Changes:
+    - The window of the gauge says which signal it measures and how much of it is in the circuit network.
+    - An empty or invalid number field turns red and changes nothing, instead of counting as 0.
+  Graphics:
+    - The colours in the window of the gauge sit in the middle of their buttons at every interface scale.
+  Bugfixes:
+    - Fixed that a connected gauge claimed not to be connected to a circuit network when "Full at" and "Empty at" were the same.
+    - Fixed that a level lost its percentage when it was set to orange.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-12-29
   Features:

@@ -47,9 +47,9 @@ Shows how full something is, in a colour you can read from across the base. Conn
 
 - It takes up one by four tiles. It stands upright, or lies on its side if you rotate it before you place it, and always fills upwards or to the right.
 - Connect a red or green wire to the two terminals, at the foot of an upright gauge and next to the lamp of a lying one. If you connect both, the gauge adds them together.
-- The display has 100 large pixels, one for every percent. The brass slider rides along at the level, and the small tags on the rail mark your thresholds.
+- The display has 100 large pixels, one for every percent. The brass slider rides along at the level, and the small tags on the rail mark where your levels start.
 - A new colour climbs the display row by row. While the level rises or falls, arrows run through the pixels in that direction. When the gauge fills up, a flash runs to the top and the relief valve lets off steam.
-- The lamp on top turns like a warning light while the level is in the lowest range.
+- The lamp on top turns like a warning light while the gauge shows its lowest level.
 - It needs 5 kW of power and goes dark without it. It glows at night, and it never sends anything to the circuit network.
 - It only does its work while it is on somebody's screen, and jumps to the right level just before it comes into view. So you can build as many as you like.
 - It unlocks together with the display panel, which is the Circuit network technology in the base game.
@@ -59,12 +59,15 @@ Shows how full something is, in a colour you can read from across the base. Conn
 
 ### Settings
 
-![The window of a level gauge](docs/gauge-window.png)
+<img src="docs/gauge-window.png" alt="The window of a level gauge with four levels" width="732">
 
+- The top line says what the gauge shows, and how much of the signal is in the circuit network at the moment.
 - **Reading** is the signal to measure, and the amounts at the top and the bottom of the scale. **Empty at** can be negative, for a wire that carries what is still missing. It can also be higher than **Full at**, to count backwards.
-- **Colours** has three thresholds, called Great, OK and Low. The whole gauge takes the colour of the highest one it has reached, and stays dark below all of them.
-- The square in each row is the colour that threshold uses. Click it to change it: take one of the ready-made colours, mix your own, or use the colour of a signal or fluid. The gauge changes as you go.
-- Untick a threshold to leave it out.
+- **Levels** are the colours, from the top of the gauge down. The whole gauge takes the colour of the highest level it has reached, and stays dark below all of them. Names like "Half full" come from the part of the scale that a level covers.
+- **Add level** puts a new one where there is the most room, and the plus in a row adds one right above it. A gauge has one to ten levels.
+- The arrows move a colour up or down. You can also type a new percentage: when you press Enter, the level moves to where it belongs.
+- Click the square in a row to change its colour: take one of the ready-made colours, mix your own, or use the colour of a signal or fluid. The gauge changes as you go.
+- Number fields take formulas and short numbers, such as `12*480` or `12k`.
 
 Blueprints, copy and paste, and undo keep the settings. In a parametrised blueprint you can use a parameter for the signal and for both amounts.
 
@@ -109,3 +112,7 @@ Each addition has its own folder in `features/`, loaded from `data.lua`, `data-f
 ## License
 
 [MIT](LICENSE)
+
+---
+
+This project is made with assistance from AI.

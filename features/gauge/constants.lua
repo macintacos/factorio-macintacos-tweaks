@@ -17,6 +17,7 @@ return {
   -- What draws the power, see power.lua.
   power = { upright = "mac-level-gauge-power-upright", lying = "mac-level-gauge-power-lying" },
   power_kilowatts = 5,
-  -- Lowest first. The first one also makes the warning lamp turn.
-  bands = { "low", "ok", "great" },
+  max_levels = 10,
+  -- Sprites on the buttons in the window.
+  icons = "mac-level-gauge-window-",
 }

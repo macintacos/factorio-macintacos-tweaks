@@ -1,5 +1,8 @@
 -- Tests of the level gauge. What it shows is read back from the objects it draws.
--- Not covered: clicks and typing in the window, which only a real client can do.
+
+local gui = require("__factorio-macintacos-tweaks__.features.gauge.gui")
+local palette = require("__factorio-macintacos-tweaks__.features.gauge.palette")
+local settings = require("__factorio-macintacos-tweaks__.features.gauge.settings")
 
 local GAUGE = "mac-level-gauge"
 local MOD = "factorio-macintacos-tweaks"
@@ -125,23 +128,23 @@ return function(env)
 
   -- Levels and thresholds --------------------------------------------------------------------------------------------
   local cases = {
-    { 0, 0, 1000, 0, nil, "alarm", "mac-gauge.low 0" },
-    { 230, 0, 1000, 23, "red", "alarm", "mac-gauge.low 23" },
-    { 299, 0, 1000, 29, "red", "alarm", "mac-gauge.low 29" },
-    { 300, 0, 1000, 30, "yellow", "lamp", "mac-gauge.ok 30" },
-    { 699, 0, 1000, 69, "yellow", "lamp", "mac-gauge.ok 69" },
-    { 700, 0, 1000, 70, "green", "lamp", "mac-gauge.great 70" },
-    { 1000, 0, 1000, 100, "green", "lamp", "mac-gauge.great 100" },
-    { 2500, 0, 1000, 100, "green", "lamp", "mac-gauge.great 250" },
-    { -50, 0, 1000, 0, nil, "off", "mac-gauge.none -5" },
+    { 0, 0, 1000, 0, nil, "alarm", "mac-gauge.level-empty 0" },
+    { 230, 0, 1000, 23, "red", "alarm", "mac-gauge.level-low 23" },
+    { 299, 0, 1000, 29, "red", "alarm", "mac-gauge.level-low 29" },
+    { 300, 0, 1000, 30, "yellow", "lamp", "mac-gauge.level-half-full 30" },
+    { 699, 0, 1000, 69, "yellow", "lamp", "mac-gauge.level-half-full 69" },
+    { 700, 0, 1000, 70, "green", "lamp", "mac-gauge.level-high 70" },
+    { 1000, 0, 1000, 100, "green", "lamp", "mac-gauge.level-full 100" },
+    { 2500, 0, 1000, 100, "green", "lamp", "mac-gauge.level-full 250" },
+    { -50, 0, 1000, 0, nil, "off", "mac-gauge.level-empty -5" },
     -- A station that shows how much it still needs.
-    { -12000, -12000, 0, 0, nil, "alarm", "mac-gauge.low 0" },
-    { -6000, -12000, 0, 50, "yellow", "lamp", "mac-gauge.ok 50" },
+    { -12000, -12000, 0, 0, nil, "alarm", "mac-gauge.level-empty 0" },
+    { -6000, -12000, 0, 50, "yellow", "lamp", "mac-gauge.level-half-full 50" },
     -- Counting backwards.
-    { 100, 1000, 0, 90, "green", "lamp", "mac-gauge.great 90" },
+    { 100, 1000, 0, 90, "green", "lamp", "mac-gauge.level-high 90" },
     -- The largest numbers a wire can carry.
-    { 2147483647, -2147483648, 2147483647, 100, "green", "lamp", "mac-gauge.great 100" },
-    { 1, 0, 3, 33, "yellow", "lamp", "mac-gauge.ok 33" },
+    { 2147483647, -2147483648, 2147483647, 100, "green", "lamp", "mac-gauge.level-full 100" },
+    { 1, 0, 3, 33, "yellow", "lamp", "mac-gauge.level-half-full 33" },
   }
   for _, case in pairs(cases) do
     local gauge = rig(case[1], case[2], case[3])
@@ -158,14 +161,26 @@ return function(env)
     end)
   end
 
+  -- A scale without a length ------------------------------------------------------------------------------------------
+  for _, ends in pairs({ { 0, 0 }, { 50, 50 } }) do
+    local connected = rig(500, ends[1], ends[2])
+    local unconnected, its_source = rig(500, ends[1], ends[2])
+    its_source.destroy()
+    unconnected.get_wire_connector(RED, true).disconnect_all()
+    at(SETTLED, function()
+      equal(status(connected), "mac-gauge.no-scale", "connected, but both ends at " .. ends[1])
+      equal(status(unconnected), "mac-gauge.no-wire", "not connected, and both ends at " .. ends[1])
+    end)
+  end
+
   -- Nothing to read ---------------------------------------------------------------------------------------------------
   local loose, loose_source = rig(0, -500, 0)
   local both, both_source = rig(200)
   local more = source({ both.position.x + 5, both.position.y }, 300)
   connect(both, more, GREEN)
   at(SETTLED, function()
-    equal(status(loose), "mac-gauge.great 100", "a connected wire without the signal counts as 0")
-    equal(status(both), "mac-gauge.ok 50", "red and green wires are added together")
+    equal(status(loose), "mac-gauge.level-full 100", "a connected wire without the signal counts as 0")
+    equal(status(both), "mac-gauge.level-half-full 50", "red and green wires are added together")
     loose_source.destroy()
     loose.get_wire_connector(RED, true).disconnect_all()
   end)
@@ -230,7 +245,7 @@ return function(env)
     equal(now.colour, "green", "right colour as soon as somebody looks")
     equal(now.lamp, "lamp", "right lamp as soon as somebody looks")
     check(math.abs(now.slider - 1) < 0.001, "right slider as soon as somebody looks")
-    equal(status(unseen), "mac-gauge.great 100", "right status as soon as somebody looks")
+    equal(status(unseen), "mac-gauge.level-full 100", "right status as soon as somebody looks")
     check(shown(changing).lights < 60, "the gauges that went out of sight stop")
     -- The remote view counts as looking.
     player.set_controller({ type = defines.controllers.remote, position = FIELD, surface = surface })
@@ -280,7 +295,7 @@ return function(env)
   end)
   at(2 * SETTLED, function()
     equal(shown(powered).lights, 80, "comes on with power")
-    equal(status(powered), "mac-gauge.great 80", "status with power")
+    equal(status(powered), "mac-gauge.level-high 80", "status with power")
     for _, pole in pairs(surface.find_entities_filtered({ name = "substation", position = { ALONE[1] + 4, ALONE[2] + 6 }, radius = 2 })) do
       pole.destroy()
     end
@@ -386,15 +401,15 @@ return function(env)
     local opened = rig(250, 0, 12000, direction)
     at(20 + index * 30, function()
       local panel = window_of(opened)
-      local content = panel.content
+      local content = panel.scroll.content
       equal(content.reading.measured.elem_value and content.reading.measured.elem_value.name, "iron-plate", "window: signal")
       equal(content.reading.ends.full.text, "12000", "window: full")
-      equal(content.lights.slider2.slider_value, 30, "window: threshold")
-      equal(content.lights.amount2.caption[2], "3,600", "window: threshold as an amount")
-      equal(content.lights.used3.state, true, "window: threshold in use")
-      equal(content.lights.swatch3.bar.style.color.g, 1, "window: colour")
+      equal(content.levels.slider2.slider_value, 30, "window: start of a level")
+      equal(content.levels.amount2.caption[2], "3,600", "window: start of a level as an amount")
+      equal(content.levels.name2.caption[1], "mac-gauge.level-half-full", "window: name of a level")
+      equal(content.levels.swatch3.colour.style.color.g, 1, "window: colour")
       equal(content.chooser.visible, false, "window: the colours to choose from open on a click")
-      equal(panel.header.status.caption[3], "250", "window: measured amount")
+      equal(panel.header.lines.amount.caption[3], "250", "window: measured amount")
       equal(player.opened, player.gui.screen.mac_gauge, "the window can be closed with E")
     end)
     at(40 + index * 30, function()
@@ -412,9 +427,144 @@ return function(env)
       name = "entity-ghost", ghost_name = GAUGE, position = { 280.5, 50 }, force = "player",
     })
     local panel = window_of(ghost)
-    equal(panel.header.status.caption[1], "mac-gauge.ghost", "a ghost can be set up too")
+    equal(panel.header.lines.status.caption[1], "mac-gauge.ghost", "a ghost can be set up too")
     ghost.destroy()
   end)
+
+  -- Levels in the window ----------------------------------------------------------------------------------------------
+  -- Mods can't send clicks to each other, so this calls what the mod itself calls when they arrive.
+  local edited, edited_source = rig(640, 0, 1000)
+  at(125, function()
+    local panel = window_of(edited)
+    local content = panel.scroll.content
+    local function send(name, element, value)
+      if name == "text" then
+        element.text = value
+      elseif name == "slide" then
+        element.slider_value = value
+      end
+      local events = {
+        click = defines.events.on_gui_click, text = defines.events.on_gui_text_changed,
+        slide = defines.events.on_gui_value_changed, enter = defines.events.on_gui_confirmed,
+      }
+      local config, typing_in = gui.edit({ name = events[name], element = element, player_index = player.index }, settings.read(edited))
+      if config then
+        settings.write(edited, config)
+        gui.refresh(player, settings.read(edited), nil, typing_in)
+      end
+    end
+    local function levels()
+      local list = {}
+      for index, band in ipairs(settings.read(edited).bands) do
+        list[index] = band.from .. (band.custom and " custom" or " " .. band.signal.name:gsub("signal%-", ""))
+      end
+      return table.concat(list, ", ")
+    end
+    local rows = content.levels
+    equal(levels(), "0 red, 30 yellow, 70 green", "three levels to start with")
+
+    send("click", content.add_level)
+    equal(levels(), "0 red, 30 yellow, 50 custom, 70 green", "a new level goes where there is the most room")
+    equal(content.chooser.visible, true, "the colours of a new level are open")
+    equal(content.chooser.tags.band, 3, "the new level is the chosen one")
+    equal(content.chooser.palette.preset4.style.name, "mac_gauge_small_swatch_chosen", "lime comes between yellow and green")
+    send("click", rows.insert1)
+    equal(levels(), "0 red, 15 custom, 30 yellow, 50 custom, 70 green", "a level can go in between two others")
+    equal(content.chooser.palette.preset2.style.name, "mac_gauge_small_swatch_chosen", "orange comes between red and yellow")
+    send("click", rows.insert5)
+    equal(levels(), "0 red, 15 custom, 30 yellow, 50 custom, 70 green, 85 cyan", "a level can go on top")
+    send("click", rows.remove2)
+    send("click", rows.remove3)
+    equal(levels(), "0 red, 30 yellow, 70 green, 85 cyan", "levels can be removed")
+    equal(content.chooser.tags.band, 4, "the chosen level stays chosen when others go")
+    send("click", rows.move4.down)
+    equal(levels(), "0 red, 30 yellow, 70 cyan, 85 green", "moving a level swaps the colours")
+    equal(content.chooser.tags.band, 3, "the chosen level stays chosen when it moves")
+    send("click", rows.move3.up)
+    send("click", rows.remove4)
+    equal(content.chooser.visible, false, "removing the chosen level closes its colours")
+
+    for _ = 1, 9 do
+      send("click", content.add_level)
+    end
+    local config = settings.read(edited)
+    equal(#config.bands, 10, "up to ten levels")
+    equal(content.add_level.enabled, false, "no more than ten levels")
+    equal(rows.insert1.enabled, false, "no more than ten levels in between")
+    for index, band in ipairs(config.bands) do
+      for other = index + 1, 10 do
+        check(not palette.same(band.colour, config.bands[other].colour), "new levels get colours of their own: " .. index .. " and " .. other)
+      end
+    end
+    equal(edited.get_or_create_control_behavior().sections_count, 12, "one section for every level")
+    for _ = 1, 9 do
+      send("click", rows.remove1)
+    end
+    equal(#settings.read(edited).bands, 1, "down to one level")
+    equal(rows.remove1.enabled, false, "the last level stays")
+    send("click", rows.remove1)
+    equal(#settings.read(edited).bands, 1, "the last level can't be removed")
+    equal(edited.get_or_create_control_behavior().sections_count, 3, "removed levels leave nothing behind")
+
+    -- Numbers
+    settings.write(edited, settings.defaults())
+    gui.refresh(player, settings.read(edited))
+    send("slide", rows.slider2, 90)
+    equal(levels(), "0 red, 69 yellow, 70 green", "a slider stops at the level above")
+    send("slide", rows.slider3, 5)
+    equal(levels(), "0 red, 69 yellow, 70 green", "a slider stops at the level below")
+    send("slide", rows.slider2, 40)
+    send("text", rows.from2, "8")
+    send("text", rows.from2, "80")
+    equal(rows.from2.text, "80", "a field is left alone while somebody types in it")
+    equal(levels(), "0 red, 80 yellow, 70 green", "typed numbers count at once")
+    equal(settings.band_at(settings.read(edited), 0.9), 2, "the highest level wins, whatever order they are in")
+    send("enter", rows.from2)
+    equal(levels(), "0 red, 70 green, 80 yellow", "the rows are put in order after that")
+    equal(rows.from2.text .. " " .. rows.from3.text, "70 80", "and show that")
+    local ends = content.reading.ends
+    for text, amount in pairs({ ["12k"] = 12000, ["12*480"] = 5760, ["(1+2)*1.5K"] = 4500, ["-3"] = -3, ["2M"] = 2000000, ["10G"] = 2147483647 }) do
+      send("text", ends.full, text)
+      equal(settings.read(edited).full, amount, "formula " .. text)
+      equal(ends.full.text, text, "a formula stays while it is being typed: " .. text)
+      send("enter", ends.full)
+      equal(ends.full.text, tostring(amount), "a formula turns into its result: " .. text)
+    end
+    send("text", ends.full, "750")
+    for _, text in pairs({ "", " ", "12*", "abc", "1/0", "0/0", "1e999" }) do
+      send("text", ends.full, text)
+      equal(settings.read(edited).full, 750, "no number, so nothing changes: '" .. text .. "'")
+      equal(ends.full.style.name, "invalid_value_textfield", "no number, so the field is red: '" .. text .. "'")
+    end
+    send("enter", ends.full)
+    equal(ends.full.text, "750", "goes back to the last number")
+    equal(ends.full.style.name, "textbox", "and isn't red any more")
+    send("text", rows.from1, "100/8")
+    send("enter", rows.from1)
+    equal(rows.from1.text, "13", "percentages take formulas and are rounded")
+    send("text", rows.from1, "150")
+    send("enter", rows.from3)
+    equal(settings.read(edited).bands[3].from, 100, "no more than 100%")
+    player.opened = nil
+    edited_source.destroy()
+    edited.destroy()
+  end)
+
+  -- Names of levels -----------------------------------------------------------------------------------------------------
+  for starts, names in pairs({
+    ["0 30 70"] = "low half-full high", ["0 14 50"] = "nearly-empty fairly-low high", ["0 50 80"] = "low fairly-high nearly-full",
+    ["0 25 50 75"] = "low fairly-low fairly-high high", ["0"] = "any", ["0 20 40 60 80"] = "very-low fairly-low half-full high nearly-full", ["0 30 50 70"] = "low fairly-low fairly-high high", ["0 40 40 100"] = "low never high full",
+    ["0 10 20 30 40 50 60 70 80 90"] = "nearly-empty very-low low fairly-low under-half over-half fairly-high high very-high nearly-full",
+  }) do
+    local config, found = { bands = {} }, {}
+    for from in starts:gmatch("%d+") do
+      config.bands[#config.bands + 1] = { from = tonumber(from) }
+    end
+    for index in ipairs(config.bands) do
+      found[index] = settings.name(config, index)
+    end
+    equal(table.concat(found, " "), names, "names of levels from " .. starts)
+  end
 
   -- Wreck ---------------------------------------------------------------------------------------------------------------
   for index, facing in ipairs({ "north", "east" }) do
