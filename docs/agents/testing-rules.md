@@ -40,6 +40,11 @@ Factorio 2.1.24 or newer.
 `tests/tasks.py` tests the scripts in `.mise/tasks/` on scratch folders, without the game.
 `mise run test-tasks` runs it.
 
+## Testing the art scripts
+
+`tests/art.py` builds the models with Blender and checks them without rendering.
+`mise run test-art` runs it.
+
 ## What they can't reach
 
 - Mods can't send GUI clicks. The suites `require` the mod's own files and call its

@@ -12,6 +12,7 @@ builds them and copies them into this machine's Factorio.
 | `tests/mac-tweaks-tests/` | The test mod, with one suite per mod and one for old saves |
 | `tests/mac-tweaks-test-tabs/` | A stand-in for the mods that add crafting tabs |
 | `tests/tasks.py` | Tests of the tasks |
+| `tests/art.py` | Tests of the art scripts |
 | `tests/saves/` | Saves from released versions, for the upgrade test |
 | `art/` | Python scripts that render and pack the sprites with Blender |
 | `blueprints/` | Blueprint strings, exactly as the game exported them |
@@ -27,6 +28,7 @@ builds them and copies them into this machine's Factorio.
 | --- | --- |
 | `mise run setup` | Installs the tools and git hooks, and generates `.types/` from the installed game. Run it again after a game update |
 | `mise run preflight` | Runs `lint`, `test` and `test-tasks`. Run it before you call a change done |
+| `mise run test-art` | Tests the art scripts. Not part of `preflight`, because it downloads Blender (300 MB). Run it when you change `art/` |
 | `mise run format` | Formats all files |
 | `mise run install` | Builds the mods and copies them into Factorio's mods folder |
 

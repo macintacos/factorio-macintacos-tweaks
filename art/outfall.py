@@ -252,9 +252,13 @@ class Outfall:
         if self._rocker:
             pivots += [self._rocker.beam, *self._rocker.rods]
         self.moving = [o for o in self.meshes if o.parent in pivots]
+        self._collapsed = False
 
     def move_to(self, frame: int) -> None:
-        """Poses the machine for a frame of the loop."""
+        """Poses the machine for a frame of the loop. A wreck stays as it fell."""
+        if self._collapsed:
+            return
+
         q = 2 * math.pi * frame / FRAMES
         self._wheel.rotation_euler = (0, 0, q / 3)
         self._pinion.rotation_euler = (0, 0, -q)
@@ -271,6 +275,7 @@ class Outfall:
 
     def collapse(self) -> None:
         """Knocks the parts over, each around a point of its own."""
+        self._collapsed = True
         for part, (point, shift, turns) in FALLS.items():
             fall = Matrix.Translation(Vector(point) + Vector(shift))
             for axis, degrees in turns:

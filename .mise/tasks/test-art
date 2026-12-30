@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Test the art scripts: builds the models with Blender, renders nothing"
+
+set -euo pipefail
+
+uv sync --group render
+PYTHONPATH=art uv run --no-sync --group render python tests/art.py

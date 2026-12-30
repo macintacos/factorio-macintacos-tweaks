@@ -29,6 +29,16 @@ in the gauge and the outfall, and `thumbnail.png` in `mods/mac-tweaks/`.
 
 ## Changing scripts
 
+`mise run test-art` checks the models without rendering them. Run it after every change
+here. `preflight` leaves it out, because it needs Blender too.
+
+**The scripts can be ahead of the sprites.** A fix changes the picture only at the next
+render. Right now the next render also changes these:
+
+- **The wreck of the outfall:** its wheel, pinion and beam lie tilted, not flat.
+
+When you add a fix like that, add it to the list. When you commit new sprites, clear it.
+
 When only the code should change, prove that the pictures stay the same:
 
 - **Pack scripts:** pack the same frames with the old and the new code. The files have to
