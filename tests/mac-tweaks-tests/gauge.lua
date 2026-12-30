@@ -115,7 +115,14 @@ return function(env)
   end
 
   local function shown(entity)
-    local result = { lights = 0, tags = 0, objects = 0 }
+    local result = { lights = 0, tags = 0, objects = 0, tag_levels = {} }
+    -- Sprites with a number at the end are drawn that many steps further up.
+    local function level_of(object, name)
+      local offset, copy = object.target.offset, tonumber(name:match("%-(%d+)$")) or 0
+      local along = name:find("-east-", 1, true) and (offset.x or offset[1])
+        or copy * 0.32 + 0.01 - (offset.y or offset[2])
+      return along / 2.5 + 0.5
+    end
     for _, object in pairs(rendering.get_all_objects(GAUGE)) do
       if object.target and object.target.entity == entity then
         result.objects = result.objects + 1
@@ -128,6 +135,9 @@ return function(env)
           if object.visible then
             result.lights = result.lights + tonumber(lights)
             result.arrows = name:find("-arrow", 1, true) ~= nil
+            -- The rows start one after the other, from the bottom or from the top.
+            result.arrow_offsets = result.arrow_offsets or {}
+            table.insert(result.arrow_offsets, object.animation_offset)
             local c = object.color
             result.color = c.r > 0.5 and c.g > 0.5 and "yellow"
               or c.r > c.g and c.r > c.b and "red"
@@ -135,16 +145,12 @@ return function(env)
               or "blue"
           end
         elseif name:find("-slider", 1, true) then
-          -- Sprites with a number at the end are drawn that many steps further up.
-          local offset, copy = object.target.offset, tonumber(name:match("%-(%d+)$")) or 0
-          result.slider = (
-            name:find("-east-", 1, true) and (offset.x or offset[1])
-            or copy * 0.32 + 0.01 - (offset.y or offset[2])
-          )
-              / 2.5
-            + 0.5
+          result.slider = level_of(object, name)
         elseif name:find("-tag", 1, true) then
           result.tags = result.tags + 1
+          result.tag_levels[result.tags] = math.floor(level_of(object, name) * 100 + 0.5)
+        elseif object.only_in_alt_mode then
+          result.icon = name
         elseif name:find("-lamp", 1, true) or name:find("-alarm", 1, true) then
           result.lamp = object.visible
               and (name:find("-alarm", 1, true) and "alarm" or "lamp")
@@ -372,15 +378,17 @@ return function(env)
     equal(shown(changing).lights, 90, "a gauge that was moved out of sight is left alone")
   end)
   at(4 * SETTLED + 45, function()
-    local lamps, gauges = {}, surface.find_entities_filtered({ name = GAUGE })
+    local lamps, count = {}, 0
+    local gauges = surface.find_entities_filtered({ name = GAUGE })
     for _, lamp in
       pairs(surface.find_entities_filtered({
         name = { GAUGE .. "-power-upright", GAUGE .. "-power-lying" },
       }))
     do
       lamps[lamp.position.x .. " " .. lamp.position.y] = lamp.name
+      count = count + 1
     end
-    equal(table_size(lamps), #gauges, "one hidden lamp for every gauge")
+    equal(count, #gauges, "one hidden lamp for every gauge")
     for _, gauge in pairs(gauges) do
       local lying = gauge.direction == defines.direction.east
         or gauge.direction == defines.direction.west
@@ -405,11 +413,25 @@ return function(env)
     equal(shown(filling).arrows, false, "steady lights at a steady level")
   end)
   at(SETTLED + 190, function()
-    equal(shown(filling).arrows, true, "arrows while the level rises")
+    local now = shown(filling)
+    equal(now.arrows, true, "arrows while the level rises")
+    check(now.arrow_offsets[1] > now.arrow_offsets[2], "arrows that run upwards")
   end)
   at(2 * SETTLED + 200, function()
     equal(shown(filling).arrows, false, "steady lights again afterwards")
     equal(shown(filling).lights, 60, "all lights are back after the arrows")
+  end)
+
+  local draining, draining_source = rig(600)
+  for step = 1, 40 do
+    at(SETTLED + step * 5, function()
+      fill(draining_source, 1, 1, IRON, 600 - step * 5)
+    end)
+  end
+  at(SETTLED + 190, function()
+    local now = shown(draining)
+    equal(now.arrows, true, "arrows while the level falls")
+    check(now.arrow_offsets[1] < now.arrow_offsets[2], "arrows that run downwards")
   end)
 
   -- Power --------------------------------------------------------------------------------------------------------------
@@ -467,6 +489,11 @@ return function(env)
   turned.rotate({ by_player = player })
   local lying = rig(500, 0, 1000, defines.direction.west)
   local cloned = rig(500).clone({ position = { 290.5, 20 } })
+  surface.clone_area({
+    source_area = { { 289, 18 }, { 292, 22 } },
+    destination_area = { { 289, 28 }, { 292, 32 } },
+    clear_destination_entities = false,
+  })
   local mined = rig(500)
   at(SETTLED, function()
     equal(turned.direction, defines.direction.south, "turns around in place")
@@ -474,6 +501,15 @@ return function(env)
     check(math.abs(shown(turned).slider - 0.2) < 0.005, "slider after turning")
     equal(shown(lying).facing, "east", "lies on its side")
     equal(shown(lying).lights, 50, "lights of a lying gauge")
+    for _, gauge in pairs({ lying, turned }) do
+      local now = shown(gauge)
+      equal(
+        table.concat(now.tag_levels, " "),
+        "0 30 70",
+        now.facing .. ": the tags are where the levels start"
+      )
+      equal(now.icon, "item/iron-plate", now.facing .. ": shows the signal in alt mode")
+    end
     check(math.abs(shown(lying).slider - 0.5) < 0.005, "slider of a lying gauge")
     equal(status(cloned), "mac-gauge.no-wire", "a clone keeps the settings")
     equal(shown(cloned).tags, 3, "a clone draws itself")
@@ -550,8 +586,31 @@ return function(env)
   plain.copy_settings(original, player)
   local kept = gauge_at({ 288.5, 40 })
   kept.copy_settings(plain, player)
+  local ghost_combinator = surface.create_entity({
+    name = "entity-ghost",
+    ghost_name = "constant-combinator",
+    position = { 285.5, 47.5 },
+    force = "player",
+  })
+  fill(ghost_combinator, 1, 1, IRON, 88)
+  ghost_combinator.copy_settings(original, player)
+  local covered = gauge_at({ 276.5, 40 })
+  stack.build_blueprint({
+    surface = surface,
+    force = "player",
+    position = { 276.5, 40 },
+    by_player = player,
+    build_mode = defines.build_mode.forced,
+  })
   at(5, function()
     equal(slots(target), slots(original), "settings can be pasted from gauge to gauge")
+    equal(
+      slots(ghost_combinator),
+      "iron-plate=88 -",
+      "a ghost combinator keeps its signals"
+    )
+    equal(slots(covered), slots(original), "takes over a blueprint pasted on top of it")
+    equal(shown(covered).tags, 2, "shows the settings of that blueprint")
     equal(shown(target).tags, 2, "shows pasted settings")
     equal(
       plain.get_or_create_control_behavior().enabled,
@@ -645,6 +704,11 @@ return function(env)
         "window: the colors to choose from open on a click"
       )
       equal(panel.header.lines.detail.caption[3], "250", "window: measured amount")
+      equal(
+        panel.header.lines.status.caption[1],
+        "mac-gauge.level-now",
+        "window: level at the moment"
+      )
       equal(player.opened, player.gui.screen.mac_gauge, "the window can be closed with E")
     end)
     at(40 + index * 30, function()
@@ -694,6 +758,18 @@ return function(env)
     equal(player.gui.screen.mac_gauge, nil, "the window closes when the player dies")
     player.set_controller({ type = defines.controllers.god })
     player.create_character()
+  end)
+
+  local unsorted = rig(500)
+  fill(unsorted, 3, 1, { type = "virtual", name = "signal-red" }, 90)
+  at(120, function()
+    window_of(unsorted)
+    equal(
+      slots(unsorted),
+      "iron-plate=1000 - iron-plate=0 - signal-yellow=30 - signal-green=70 - signal-red=90 -",
+      "the window puts the levels in order"
+    )
+    player.opened = nil
   end)
 
   -- Levels in the window ----------------------------------------------------------------------------------------------
@@ -858,6 +934,11 @@ return function(env)
       send("text", ends.full, formula)
       equal(config_of(edited).full, amount, "formula " .. formula)
       equal(ends.full.text, formula, "a formula stays while it is typed: " .. formula)
+      equal(
+        ends.full_result.caption ~= "",
+        formula ~= tostring(amount),
+        "a formula shows its result: " .. formula
+      )
       send("enter", ends.full)
       equal(
         ends.full.text,
@@ -903,6 +984,27 @@ return function(env)
     equal(config_of(edited).bands[chosen].signal.name, "water", "the color of a fluid")
     send("pick", same, { type = "item", name = "iron-plate" })
     equal(config_of(edited).bands[chosen].signal.name, "water", "an item has no color")
+
+    local chooser = content.chooser
+    send("click", chooser.palette.preset6)
+    equal(
+      config_of(edited).bands[chosen].signal.name,
+      "signal-cyan",
+      "a ready-made color"
+    )
+    equal(
+      chooser.palette.preset6.style.name,
+      "mac_gauge_small_swatch_chosen",
+      "the ready-made color is marked"
+    )
+    send("slide", chooser.rows.slider_r, 51)
+    send("text", chooser.rows.field_g, "102")
+    local mix = config_of(edited).bands[chosen].custom --[[@as GaugeColor]]
+    equal(serpent.line({ mix.r, mix.g, mix.b }), "{0.2, 0.4, 1}", "mixes a color")
+    equal(chooser.rows.field_r.text, "51", "the field follows its slider")
+    equal(chooser.rows.slider_g.slider_value, 102, "the slider follows its field")
+    send("pick", same, { type = "fluid", name = "water" })
+    equal(config_of(edited).bands[chosen].custom, nil, "a signal replaces a mix")
     player.opened = nil
     edited.destroy()
   end)
