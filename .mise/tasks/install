@@ -12,7 +12,7 @@
 
 import os
 import re
-import subprocess
+import shutil
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -55,10 +55,10 @@ def install(packages: list[Path], mods: Path) -> None:
     copies = {package: mods / f".{package.name}.new" for package in packages}
     try:
         for package, copy in copies.items():
-            subprocess.run(["cp", package, copy], check=True)
+            shutil.copyfile(package, copy)
 
         for package, copy in copies.items():
-            subprocess.run(["mv", "-f", copy, mods / package.name], check=True)
+            copy.replace(mods / package.name)
             # Factorio loads the newest version it finds, so an older or a higher one must
             # not stay behind.
             for other in list(other_versions(package, mods)):
@@ -85,7 +85,10 @@ def main() -> None:
                 " Move it out of the mods folder first."
             )
 
-    install(packages, mods)
+    try:
+        install(packages, mods)
+    except OSError as error:
+        sys.exit(str(error))
     print(f"into {mods}. Restart Factorio to load them.")
 
     for leftover in (mods / OLD_MOD, *sorted(mods.glob(f"{OLD_MOD}_[0-9]*"))):

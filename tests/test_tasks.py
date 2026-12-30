@@ -359,18 +359,27 @@ class Install(unittest.TestCase):
     """What the install does to the mods folder."""
 
     def install(self, root: Path) -> int:
-        """Run the task on root/mods, with the commands in root/bin put first."""
+        """Run the task on root/mods."""
         return subprocess.run(
             [sys.executable, "install"],
             cwd=root,
             env={
                 **os.environ,
-                "PATH": f"{root / 'bin'}:{os.environ['PATH']}",
                 "FACTORIO_MODS": str(root / "mods"),
                 "PYTHONPATH": str(root),
             },
             capture_output=True,
         ).returncode
+
+    def install_on_full_disk(self, root: Path) -> None:
+        """Run the task in this process, and check that it ends with the message."""
+        with (
+            contextlib.chdir(root),
+            contextlib.redirect_stdout(io.StringIO()),
+            mock.patch.dict(os.environ, {"FACTORIO_MODS": str(root / "mods")}),
+            self.assertRaisesRegex(SystemExit, "disk full"),
+        ):
+            load_task("install").main()
 
     def prepare(self, root: Path, *installed: str) -> None:
         """Build two mods in version 0.2.0, and put other files into the mods folder."""
@@ -413,12 +422,16 @@ class Install(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             self.prepare(root, "mac-core_0.1.0.zip", "mac-tweaks_0.1.0.zip")
-            write_command(
-                root / "bin",
-                "cp",
-                'case "$*" in *tweaks*) echo >"$2"; exit 1 ;; esac; exec /bin/cp "$@"',
-            )
-            self.assertNotEqual(self.install(root), 0)
+            copyfile = shutil.copyfile
+
+            def copy_half(source: Path, target: Path) -> None:
+                if "tweaks" in source.name:
+                    target.touch()
+                    raise OSError("disk full")
+                copyfile(source, target)
+
+            with mock.patch.object(shutil, "copyfile", copy_half):
+                self.install_on_full_disk(root)
             self.assertEqual(
                 self.mods_folder_contents(root),
                 {"mac-core_0.1.0.zip": "old", "mac-tweaks_0.1.0.zip": "old"},
@@ -429,12 +442,15 @@ class Install(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             self.prepare(root, "mac-core_0.1.0.zip", "mac-tweaks_0.1.0.zip")
-            write_command(
-                root / "bin",
-                "mv",
-                'case "$*" in *tweaks*) exit 1 ;; esac; exec /bin/mv "$@"',
-            )
-            self.assertNotEqual(self.install(root), 0)
+            replace = Path.replace
+
+            def replace_some(source: Path, target: Path) -> Path:
+                if "tweaks" in source.name:
+                    raise OSError("disk full")
+                return replace(source, target)
+
+            with mock.patch.object(Path, "replace", replace_some):
+                self.install_on_full_disk(root)
             self.assertEqual(
                 self.mods_folder_contents(root),
                 {"mac-core_0.2.0.zip": "new", "mac-tweaks_0.1.0.zip": "old"},
