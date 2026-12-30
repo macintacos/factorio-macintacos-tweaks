@@ -21,12 +21,24 @@ for zip in dist/*.zip; do
 	done
 done
 
+# Copy everything before anything is replaced, so that a full disk changes nothing. Factorio
+# ignores these names.
+trap 'for zip in dist/*.zip; do rm -f "$FACTORIO_MODS/.$(basename "$zip").new"; done' EXIT
+for zip in dist/*.zip; do
+	cp "$zip" "$FACTORIO_MODS/.$(basename "$zip").new"
+done
+
 for zip in dist/*.zip; do
 	file=$(basename "$zip")
 	name=${file%_*}
+	mv -f "$FACTORIO_MODS/.$file.new" "$FACTORIO_MODS/$file"
 	# Factorio loads the newest version it finds, so an older or a higher one must not stay behind.
-	rm -f "$FACTORIO_MODS/$name"_[0-9]*.zip
-	cp "$zip" "$FACTORIO_MODS/"
+	for other in "$FACTORIO_MODS/$name"_*.zip; do
+		version=${other#"$FACTORIO_MODS/$name"_}
+		if [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+\.zip$ && $other != "$FACTORIO_MODS/$file" ]]; then
+			rm -f "$other"
+		fi
+	done
 	echo "installed $file"
 done
 echo "into $FACTORIO_MODS. Restart Factorio to load them."

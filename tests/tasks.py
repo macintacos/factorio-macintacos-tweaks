@@ -2,6 +2,9 @@
 
 import importlib.util
 import json
+import os
+import shutil
+import subprocess
 import sys
 import unittest
 from importlib.machinery import SourceFileLoader
@@ -137,6 +140,104 @@ class Build(unittest.TestCase):
             with mock.patch.object(Path, "glob", return_value=[old, new]):
                 load_build().clear_old(dist, [new])
             self.assertEqual(list(dist.iterdir()), [new])
+
+
+def copy_task(name: str, root: Path) -> None:
+    """Put a task and what it reads into a folder, where it can't touch the real one."""
+    shutil.copytree(ROOT / "scripts", root / "scripts")
+    shutil.copy(TASKS / name, root / name)
+
+
+def write_command(folder: Path, name: str, script: str) -> None:
+    """Put a shell script in front of a program that a task calls."""
+    folder.mkdir(exist_ok=True)
+    (folder / name).write_text(f"#!/bin/sh\n{script}\n")
+    (folder / name).chmod(0o755)
+
+
+class Install(unittest.TestCase):
+    """What the install does to the mods folder."""
+
+    def install(self, root: Path) -> int:
+        """Run the task on root/mods, with the commands in root/bin put first."""
+        return subprocess.run(
+            ["bash", "install"],
+            cwd=root,
+            env={
+                **os.environ,
+                "PATH": f"{root / 'bin'}:{os.environ['PATH']}",
+                "FACTORIO_MODS": str(root / "mods"),
+            },
+            capture_output=True,
+        ).returncode
+
+    def prepare(self, root: Path, *installed: str) -> None:
+        """Build two mods in version 0.2.0, and put other files into the mods folder."""
+        copy_task("install", root)
+        for folder in ("dist", "mods"):
+            (root / folder).mkdir()
+        for name in ("mac-core_0.2.0.zip", "mac-tweaks_0.2.0.zip"):
+            (root / "dist" / name).write_text("new")
+        for name in installed:
+            (root / "mods" / name).write_text("old")
+
+    def found(self, root: Path) -> dict[str, str]:
+        """Read the mods folder."""
+        return {path.name: path.read_text() for path in (root / "mods").iterdir()}
+
+    def test_replaces_other_versions_and_nothing_else(self) -> None:
+        """Names of other mods may start the same."""
+        with TemporaryDirectory(prefix="it's [a] test ") as folder:
+            root = Path(folder)
+            others = (
+                "mac-core-extra_0.1.0.zip",
+                "mac-core_2x_0.1.0.zip",
+                "mac-core_0.1.0.zip.bak",
+                "mod-list.json",
+            )
+            versions = ("mac-core_0.1.0.zip", "mac-core_0.2.0.zip", "mac-core_10.0.0.zip")
+            self.prepare(root, *others, *versions)
+            self.assertEqual(self.install(root), 0)
+            self.assertEqual(
+                self.found(root),
+                {
+                    **dict.fromkeys(others, "old"),
+                    "mac-core_0.2.0.zip": "new",
+                    "mac-tweaks_0.2.0.zip": "new",
+                },
+            )
+
+    def test_changes_nothing_when_a_copy_fails(self) -> None:
+        """Such as on a full disk."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.prepare(root, "mac-core_0.1.0.zip", "mac-tweaks_0.1.0.zip")
+            write_command(
+                root / "bin",
+                "cp",
+                'case "$*" in *tweaks*) echo >"$2"; exit 1 ;; esac; exec /bin/cp "$@"',
+            )
+            self.assertNotEqual(self.install(root), 0)
+            self.assertEqual(
+                self.found(root),
+                {"mac-core_0.1.0.zip": "old", "mac-tweaks_0.1.0.zip": "old"},
+            )
+
+    def test_keeps_the_old_zip_until_the_new_one_is_there(self) -> None:
+        """Whatever fails, no mod may be missing."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.prepare(root, "mac-core_0.1.0.zip", "mac-tweaks_0.1.0.zip")
+            write_command(
+                root / "bin",
+                "mv",
+                'case "$*" in *tweaks*) exit 1 ;; esac; exec /bin/mv "$@"',
+            )
+            self.assertNotEqual(self.install(root), 0)
+            self.assertEqual(
+                self.found(root),
+                {"mac-core_0.2.0.zip": "new", "mac-tweaks_0.1.0.zip": "old"},
+            )
 
 
 if __name__ == "__main__":
