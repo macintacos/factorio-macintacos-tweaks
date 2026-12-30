@@ -9,6 +9,7 @@
 
 local signals = require("__mac-core__.scripts.signals")
 local constants = require("__mac-level-gauge__.constants")
+local bands = require("__mac-level-gauge__.scripts.bands")
 local colors = require("__mac-level-gauge__.scripts.colors")
 
 local settings = {}
@@ -49,12 +50,6 @@ local function unpack_color(packed)
     g = bit32.extract(packed, 8, 8) / 255,
     b = bit32.extract(packed, 0, 8) / 255,
   }
-end
-
----@param number? number
----@return integer
-local function whole_percentage(number)
-  return math.max(0, math.min(100, math.floor((number or 0) + 0.5)))
 end
 
 local function add_colors(config)
@@ -120,7 +115,7 @@ function settings.read(entity)
     local custom = packed and unpack_color(packed) or nil
     if color_signal or custom then
       config.bands[#config.bands + 1] =
-        { signal = color_signal, from = whole_percentage(from), custom = custom }
+        { signal = color_signal, from = bands.percentage(from or 0), custom = custom }
     end
   end
   return add_colors(config)
@@ -171,7 +166,7 @@ function settings.write(entity, config)
     fill(control.get_section(FIRST_BAND + index - 1), {
       {
         signal = band.signal or (band.custom and CUSTOM),
-        count = whole_percentage(band.from),
+        count = band.from,
       },
       band.custom and { count = pack_color(band.custom) } or nil,
     })

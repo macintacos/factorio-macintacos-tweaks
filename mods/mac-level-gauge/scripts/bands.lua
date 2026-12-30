@@ -4,6 +4,13 @@ local constants = require("__mac-level-gauge__.constants")
 
 local bands = {}
 
+--- The nearest percentage at which a band can start.
+---@param number number
+---@return integer
+function bands.percentage(number)
+  return math.max(0, math.min(100, math.floor(number + 0.5)))
+end
+
 --- The band whose color shows at a level: the highest threshold it has reached. Nil below all of them.
 ---@param config GaugeConfig
 ---@param level number 0 at the bottom of the scale, 1 at the top

@@ -104,7 +104,7 @@ local NUMBERS = {
     elseif request.how == "slid" then
       slide(config, request.band, request.number)
     else
-      config.bands[request.band].from = request.number
+      config.bands[request.band].from = bands.percentage(request.number)
     end
   end,
   mix = function(config, request, chosen)

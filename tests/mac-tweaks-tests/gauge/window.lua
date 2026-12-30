@@ -384,7 +384,7 @@ return function(env)
     edited.destroy()
   end)
 
-  -- Another player adds a level while the colors of one are open ------------------------------------------------------------
+  -- Another player changes the levels while the colors of one are open ------------------------------------------------------------
   local shared = surface.create_entity({
     name = "entity-ghost",
     ghost_name = GAUGE,
@@ -398,22 +398,40 @@ return function(env)
     local function send(name, element)
       handlers[name]({ name = name, element = element, player_index = player.index })
     end
-    local function somebody_adds_a_level()
+    local function somebody(change)
       local config = config_of(shared)
-      local blue = { type = "virtual", name = "signal-blue" }
-      table.insert(config.bands, 2, { signal = blue, from = 5 + #config.bands })
+      change(config.bands)
       settings.write(shared, config)
       handlers[defines.events.on_blueprint_settings_pasted]({ entity = shared })
     end
+    local function add_level(levels)
+      local blue = { type = "virtual", name = "signal-blue" }
+      table.insert(levels, 2, { signal = blue, from = 20 - #levels })
+    end
 
     send(defines.events.on_gui_click, content.levels.swatch3)
-    somebody_adds_a_level()
+    somebody(add_level)
     equal(content.chooser.visible, false, "closes the colors, which level is it now?")
     content.reading.ends.full.text = "500"
     send(defines.events.on_gui_text_changed, content.reading.ends.full)
     equal(content.chooser.visible, false, "the colors stay closed until somebody asks")
     send(defines.events.on_gui_click, content.levels.swatch3)
     equal(content.chooser.visible, true, "one click opens them again")
+    somebody(add_level)
+    somebody(function(levels)
+      table.remove(levels, 5)
+    end)
+    equal(
+      content.chooser.visible,
+      false,
+      "as many levels as before don't open the colors of another one"
+    )
+    send(defines.events.on_gui_click, content.levels.swatch3)
+    somebody(function(levels)
+      levels[3].from = 90
+      levels[3], levels[4] = levels[4], levels[3]
+    end)
+    equal(content.chooser.visible, false, "closes the colors of a level that moved")
     player.opened = nil
   end)
   -- Undoing a paste onto a ghost, with its window open.

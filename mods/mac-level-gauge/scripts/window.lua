@@ -216,11 +216,17 @@ function window.refresh(player, config, record, typing_in)
   if content.levels.tags.count ~= count then
     layout.build_rows(content.levels, count)
   end
-  -- The number of levels the choice was made for. If another player added or removed some, it means a different one now.
-  local chosen = chooser.tags.count == count
-      and config.bands[chooser.tags.band or 0]
-      and chooser.tags.band
+  -- If another player added, removed or moved levels since the choice was made, it means a different one now.
+  local choice = chooser.tags
+  local light = config.bands[choice.band or 0]
+  local chosen = light
+      and choice.count == count
+      and choice.from == light.from
+      and choice.band
     or nil
+  if not chosen then
+    chooser.tags = {}
+  end
   local has_grown = frame.tags.count ~= count or (chosen ~= nil and not chooser.visible)
   show_levels(content, config, chosen, typing_in)
   show_chooser(chooser, config, chosen, typing_in)
@@ -286,14 +292,16 @@ function window.edit(event, config)
     return nil
   end
   local chooser = content_of(frame).chooser
-  -- Its tags stay behind when it closes because somebody else changed the levels.
-  local chosen, refusal =
-    edit.apply(config, request, chooser.visible and chooser.tags.band or nil)
+  local chosen, refusal = edit.apply(config, request, chooser.tags.band)
   if refusal then
     -- Showing the settings again puts the old signal back into the button.
     feedback.refuse(player, { "mac-gauge." .. refusal })
   end
-  chooser.tags = { band = chosen, count = #config.bands }
+  chooser.tags = {
+    band = chosen,
+    from = chosen and config.bands[chosen].from,
+    count = #config.bands,
+  }
   return config, request.how == "typed" and event.element or nil
 end
 
