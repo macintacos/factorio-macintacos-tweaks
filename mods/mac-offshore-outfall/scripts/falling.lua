@@ -13,6 +13,21 @@ falling.INTERVAL = 5
 local SPEED = 0.5
 -- The states in graphics.lua take this many ticks to decide that the outfall is off.
 local PATIENCE = (constants.waits + 1) * constants.ticks_per_state
+-- How strong and how fast the least fluid is, as a share of the full flow.
+local LEAST = 0.4
+-- How much stronger the fluid can get from one look to the next.
+local EASE_IN = 0.2
+-- Smaller changes of the speed, as a share of it, aren't worth telling the game.
+local SPEED_TOLERANCE = 0.1
+
+-- The fluid starts to thin out when this many ticks more than two batches take have passed, but always this many ticks
+-- before the states turn the outfall off. It is gone a little after that.
+local GRACE, LEAST_THINNING, AFTERGLOW = 10, 10, 5
+
+-- A dozen batches says more than one, but don't wait for them forever.
+local ENOUGH_BATCHES, ENOUGH_TICKS = 12, 60
+-- Counting whole batches is never exact, so ignore differences up to this share of the flow.
+local FLOW_TOLERANCE = 0.12
 
 local PARTS = {
   jet = { render_layer = "object" },
@@ -88,71 +103,107 @@ local function measure(record, tick)
     end
     record.seen, record.seen_tick = count, tick
   end
-  -- A dozen batches says more than one, but don't wait for them forever. Counting whole batches is never exact, so ignore
-  -- small differences.
+
   local batches, ticks = count - record.batches, tick - record.tick
-  local done = batches >= 12 or ticks >= 60
+  local done = batches >= ENOUGH_BATCHES or ticks >= ENOUGH_TICKS
   if done or (record.flow == 0 and batches > 0) then
     local flow = batches * constants.batch_ticks / ticks
-    if math.abs(flow - record.flow) > 0.12 * record.flow then
+    if math.abs(flow - record.flow) > FLOW_TOLERANCE * record.flow then
       record.flow = flow
     end
   end
+
   if done then
     record.batches, record.tick = count, tick
+  end
+end
+
+-- What a flow comes to between the least that is drawn and all of it.
+local function share_of(flow)
+  return LEAST + (1 - LEAST) * flow
+end
+
+--- How strongly to draw the fluid, in steps of a tenth. It thins out while nothing more comes, unless waits this long are
+--- normal for the flow.
+---@param flow number pumped fluid, where 1 is the full flow of an outfall
+---@param idle number ticks since the last batch
+---@return number
+function falling.strength_of(flow, idle)
+  if flow <= 0 then
+    return 0
+  end
+
+  local wait = GRACE + 2 * constants.batch_ticks / math.max(flow, 0.01)
+  local start, gone = math.min(wait, PATIENCE - LEAST_THINNING), PATIENCE + AFTERGLOW
+  local left = math.max(0, math.min(1, (gone - idle) / (gone - start)))
+  return math.floor(share_of(math.min(flow, 1)) * left * 10 + 0.5) / 10
+end
+
+-- Creates the drawings, still hidden, unless they are there.
+---@param record FallingRecord
+local function ensure_parts(record)
+  if record.parts and not record.parts.jet.valid then
+    hide(record)
+  end
+  if record.parts then
+    return
+  end
+
+  record.parts = {}
+  for name, how in pairs(PARTS) do
+    local animation = constants.falling(name, record.fluid, record.direction)
+    if helpers.is_valid_animation_path(animation) then
+      record.parts[name] = rendering.draw_animation({
+        animation = animation,
+        target = record.entity,
+        surface = record.entity.surface,
+        animation_speed = SPEED,
+        render_layer = how.render_layer,
+        light_mode = how.light_mode,
+        visible = false,
+      })
+    end
+  end
+end
+
+---@param record FallingRecord
+---@param strength number
+local function ease_to(record, strength)
+  if strength == record.strength then
+    return
+  end
+
+  record.strength = math.min(strength, record.strength + EASE_IN)
+  for _, part in pairs(record.parts or {}) do
+    part.color = { record.strength, record.strength, record.strength, record.strength }
+    part.visible = true
+  end
+end
+
+---@param record FallingRecord
+local function set_speed(record)
+  local speed = SPEED * share_of(record.flow)
+  for _, part in pairs(record.parts or {}) do
+    if math.abs(part.animation_speed - speed) > SPEED_TOLERANCE * speed then
+      part.animation_speed = speed
+    end
   end
 end
 
 ---@param record FallingRecord
 ---@param tick uint32
 local function draw(record, tick)
-  local flow, idle = math.min(record.flow, 1), tick - record.seen_tick
-  -- Thin out while nothing more comes, unless waits this long are normal for the flow.
-  local normal =
-    math.min(10 + 2 * constants.batch_ticks / math.max(record.flow, 0.01), PATIENCE - 10)
-  ---@type number
-  local left = math.max(0, math.min(1, (PATIENCE + 5 - idle) / (PATIENCE + 5 - normal)))
-  local strength = flow > 0 and math.floor((0.4 + 0.6 * flow) * left * 10 + 0.5) / 10 or 0
+  local strength = falling.strength_of(record.flow, tick - record.seen_tick)
   if strength == 0 then
     if record.parts then
       hide(record)
     end
     return
   end
-  if record.parts and not record.parts.jet.valid then
-    hide(record)
-  end
-  if not record.parts then
-    record.parts = {}
-    for name, how in pairs(PARTS) do
-      local animation = constants.falling(name, record.fluid, record.direction)
-      if helpers.is_valid_animation_path(animation) then
-        record.parts[name] = rendering.draw_animation({
-          animation = animation,
-          target = record.entity,
-          surface = record.entity.surface,
-          animation_speed = SPEED,
-          render_layer = how.render_layer,
-          light_mode = how.light_mode,
-          visible = false,
-        })
-      end
-    end
-  end
-  if strength ~= record.strength then
-    -- Ease in, one step at a time.
-    record.strength = math.min(strength, record.strength + 0.2)
-    for _, part in pairs(record.parts) do
-      part.color = { record.strength, record.strength, record.strength, record.strength }
-      part.visible = true
-    end
-  end
-  local speed = SPEED * (0.4 + 0.6 * record.flow)
-  for _, part in pairs(record.parts) do
-    if math.abs(part.animation_speed - speed) > 0.1 * speed then
-      part.animation_speed = speed
-    end
-  end
+
+  ensure_parts(record)
+  ease_to(record, strength)
+  set_speed(record)
 end
 
 --- Has to run every falling.INTERVAL ticks.

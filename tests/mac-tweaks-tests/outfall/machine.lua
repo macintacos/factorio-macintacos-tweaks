@@ -1,6 +1,7 @@
 -- Tests of the outfall as a machine: its fluids, flow, placement, power, circuit condition and recipe.
 
 local make_shore = require("__mac-tweaks-tests__.outfall.shore")
+local falling = require("__mac-offshore-outfall__.scripts.falling")
 local handlers = require("__mac-offshore-outfall__.scripts.outfall").events
 
 local OUTFALL = "mac-offshore-outfall"
@@ -16,6 +17,23 @@ return function(env)
   local rate = prototypes.entity["offshore-pump"].get_pumping_speed
       and prototypes.entity["offshore-pump"].get_pumping_speed()
     or 20
+  -- How strongly the falling fluid is drawn -------------------------------------------------------------------------------
+  for what, case in pairs({
+    ["nothing at all without a flow"] = { flow = 0, idle = 0, strength = 0 },
+    ["fully at full flow"] = { flow = 1, idle = 0, strength = 1 },
+    ["no more than fully"] = { flow = 2, idle = 0, strength = 1 },
+    ["less at half the flow"] = { flow = 0.5, idle = 0, strength = 0.7 },
+    ["fainter when more should have come long ago"] = {
+      flow = 1,
+      idle = 44,
+      strength = 0.3,
+    },
+    ["as before when such a wait is normal"] = { flow = 0.1, idle = 44, strength = 0.5 },
+    ["nothing after a long wait"] = { flow = 1, idle = 59, strength = 0 },
+  }) do
+    equal(falling.strength_of(case.flow, case.idle), case.strength, "draws " .. what)
+  end
+
   -- Every natural fluid, every direction ---------------------------------------------------------------------------
   local tile_of, skipped = {}, {}
   for name, tile in pairs(prototypes.tile) do
