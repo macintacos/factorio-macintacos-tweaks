@@ -100,6 +100,23 @@ def write_mod(root: Path) -> Path:
 class Build(unittest.TestCase):
     """What the build puts into dist/."""
 
+    def test_leaves_hidden_files_out(self) -> None:
+        """Finder, editors and network drives leave some next to the code."""
+        with TemporaryDirectory() as folder:
+            mod = write_mod(Path(folder))
+            for name in (".DS_Store", "._color.lua", ".color.lua.swp", "color.lua"):
+                (mod / name).touch()
+            target = load_build().pack(mod, Path(folder, "dist"))
+            with ZipFile(target) as archive:
+                self.assertEqual(
+                    archive.namelist(),
+                    [
+                        "mac-core/changelog.txt",
+                        "mac-core/color.lua",
+                        "mac-core/info.json",
+                    ],
+                )
+
     def test_leaves_nothing_behind_when_it_fails(self) -> None:
         """An unfinished zip has a name of its own, so nothing would clear it."""
         with TemporaryDirectory() as folder:

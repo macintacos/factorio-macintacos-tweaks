@@ -11,7 +11,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 # Only for people who read the repository.
-LEFT_OUT = {"README.md", "docs", ".DS_Store"}
+LEFT_OUT = {"README.md", "docs"}
 
 DASHES = "-" * 99
 VERSION = re.compile(r"Version: (\d+)\.(\d+)\.(\d+)")
@@ -88,7 +88,12 @@ def pack(mod: Path, dist: Path) -> Path:
         with ZipFile(unfinished, "w", ZIP_DEFLATED) as archive:
             for path in sorted(mod.rglob("*")):
                 inside = path.relative_to(mod)
-                if path.is_file() and not LEFT_OUT.intersection(inside.parts):
+                hidden = any(part.startswith(".") for part in inside.parts)
+                if (
+                    path.is_file()
+                    and not hidden
+                    and not LEFT_OUT.intersection(inside.parts)
+                ):
                     archive.write(path, Path(mod.name) / inside)
         unfinished.replace(target)
     finally:
