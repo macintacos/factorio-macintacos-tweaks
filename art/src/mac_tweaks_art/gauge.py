@@ -388,11 +388,11 @@ class Gauge:
                 ((0.05, -0.085, -0.12), BACK),
                 0.075,
             )
-            v = head(0.330, 1.785, HEAD_TOP)
-            self._valve(v)
+            valve_at = head(0.330, 1.785, HEAD_TOP)
+            self._valve(valve_at)
             hose = [
-                v + Vector((-0.02, 0.03, 0.03)),
-                v + Vector((-0.10, 0.12, 0.10)),
+                valve_at + Vector((-0.02, 0.03, 0.03)),
+                valve_at + Vector((-0.10, 0.12, 0.10)),
                 head(0.0, 1.90, HEAD_TOP + 0.12),
                 head(-0.24, 1.875, HEAD_TOP + 0.10),
                 head(-0.375, 1.78, HEAD_TOP + 0.05),

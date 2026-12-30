@@ -219,18 +219,18 @@ return function(env)
       equal(surface.can_place_entity(probe), false, "needs land under all four tiles")
     end
   end
-  local _, fposition = place(tile_of["water"], "north")
-  probe.position = { fposition.x + 1, fposition.y }
+  local _, taken_position = place(tile_of["water"], "north")
+  probe.position = { taken_position.x + 1, taken_position.y }
   equal(surface.can_place_entity(probe), false, "takes up two tiles along the shore")
-  probe.position = { fposition.x + 2, fposition.y }
+  probe.position = { taken_position.x + 2, taken_position.y }
   equal(surface.can_place_entity(probe), true, "fits side by side")
   local chest = {
     name = "wooden-chest",
-    position = { fposition.x + 0.5, fposition.y + 0.5 },
+    position = { taken_position.x + 0.5, taken_position.y + 0.5 },
     force = "player",
   }
   equal(surface.can_place_entity(chest), false, "takes up two tiles inland")
-  chest.position = { fposition.x + 0.5, fposition.y + 1.5 }
+  chest.position = { taken_position.x + 0.5, taken_position.y + 1.5 }
   equal(surface.can_place_entity(chest), true, "takes up no more than two tiles inland")
 
   -- Capacity --------------------------------------------------------------------------------------------------------
@@ -270,8 +270,8 @@ return function(env)
   end)
 
   -- Circuit condition -----------------------------------------------------------------------------------------------
-  local switched, where, d = place(tile_of["water"], "east", "water")
-  local send = wired_signal(switched, where, d)
+  local switched, where, switched_facing = place(tile_of["water"], "east", "water")
+  local send = wired_signal(switched, where, switched_facing)
   local behavior = switched.get_or_create_control_behavior()
   behavior.circuit_enable_disable = true
   behavior.circuit_condition = { first_signal = A, comparator = ">", constant = 5 }
@@ -288,18 +288,18 @@ return function(env)
   end)
 
   -- Moved by another mod --------------------------------------------------------------------------------------------------
-  local moved, mposition = place(tile_of["water"], "north", "water")
+  local moved, moved_position = place(tile_of["water"], "north", "water")
   at(150, function()
-    moved.teleport({ mposition.x + 4, mposition.y + 4 }, nil, true)
+    moved.teleport({ moved_position.x + 4, moved_position.y + 4 }, nil, true)
     equal(moved.get_recipe(), nil, "stops when it is moved inland")
   end)
 
   -- The circuit network's "Set recipe" can't get around the fluid lock --------------------------------------------------
   if tile_of["lava"] then
-    local stubborn, sposition = place(tile_of["water"], "north", "water")
+    local stubborn, stubborn_position = place(tile_of["water"], "north", "water")
     local combinator = surface.create_entity({
       name = "constant-combinator",
-      position = { sposition.x + 3, sposition.y + 3 },
+      position = { stubborn_position.x + 3, stubborn_position.y + 3 },
       force = "player",
     })
     combinator
@@ -327,13 +327,13 @@ return function(env)
   end
 
   -- Ground changing in front ------------------------------------------------------------------------------------------
-  local buried, bposition = place(tile_of["water"], "north", "water")
+  local buried, buried_position = place(tile_of["water"], "north", "water")
   at(100, function()
     local tiles = {}
     for x = -3, 3 do
       for y = -4, -1 do
         tiles[#tiles + 1] =
-          { name = LAND, position = { bposition.x + x, bposition.y + y } }
+          { name = LAND, position = { buried_position.x + x, buried_position.y + y } }
       end
     end
     surface.set_tiles(tiles, true, true, true, true)
@@ -346,12 +346,14 @@ return function(env)
     )
   end)
 
-  local landlocked, lposition = place(tile_of["water"], "north", "water")
+  local landlocked, landlocked_position = place(tile_of["water"], "north", "water")
   at(100, function()
     local tiles = {}
     for _, x in pairs({ -0.5, 0.5 }) do
-      tiles[#tiles + 1] =
-        { name = "landfill", position = { lposition.x + x, lposition.y - 1.5 } }
+      tiles[#tiles + 1] = {
+        name = "landfill",
+        position = { landlocked_position.x + x, landlocked_position.y - 1.5 },
+      }
     end
     surface.set_tiles(tiles, true, true, true, true)
     equal(landlocked.get_recipe(), nil, "stops at landfill")

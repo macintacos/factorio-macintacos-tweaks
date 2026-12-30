@@ -79,9 +79,9 @@ local function valid_condition(condition, default)
   local signal = condition.signal
   if signal then
     -- A blueprint can outlive the mod that added the signal.
-    local ok = type(signal) == "table" and type(signal.name) == "string"
+    local is_well_formed = type(signal) == "table" and type(signal.name) == "string"
     if
-      not (ok and signals.prototype(signal))
+      not (is_well_formed and signals.prototype(signal))
       or (signal.quality and not prototypes.quality[signal.quality])
     then
       signal = nil

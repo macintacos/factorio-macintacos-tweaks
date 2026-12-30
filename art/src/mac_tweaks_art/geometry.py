@@ -400,10 +400,12 @@ class Model:
 
     def weld(self, path: Iterable[Point], radius: float = 0.013) -> None:
         """A lumpy bead."""
-        k = self.dice.random() * 9
+        wobble_offset = self.dice.random() * 9
 
         def lumpy(s: float) -> float:
-            return radius * (1 + 0.45 * noise.noise(Vector((s * 46 + k, k, 0))))
+            return radius * (
+                1 + 0.45 * noise.noise(Vector((s * 46 + wobble_offset, wobble_offset, 0)))
+            )
 
         self.sweep(path, lumpy, "dark", 7)
 

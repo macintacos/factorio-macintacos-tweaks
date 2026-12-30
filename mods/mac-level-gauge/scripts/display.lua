@@ -81,8 +81,8 @@ end
 
 -- A little of every channel, or pure red and blue would look dull next to yellow. Black stays black.
 ---@return GaugeTint
-local function tint_of(of)
-  local r, g, b = color.channels(of)
+local function tint_of(band_color)
+  local r, g, b = color.channels(band_color)
   local least = 0.05 * max(r, g, b)
   return {
     normal = { r = max(r, least), g = max(g, least), b = max(b, least), a = 1 },

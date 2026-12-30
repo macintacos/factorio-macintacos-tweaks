@@ -16,9 +16,9 @@ return function(env)
   local A, LATCH, TAG = shore.A, shore.LATCH, shore.TAG
 
   -- SR latch --------------------------------------------------------------------------------------------------------
-  local latched, lwhere, ld = shore.latched(LATCH, "south")
-  local lsend = wired_signal(latched, lwhere, ld)
-  lsend("signal-A", 50)
+  local latched, latched_position, latched_facing = shore.latched(LATCH, "south")
+  local send_to_latched = wired_signal(latched, latched_position, latched_facing)
+  send_to_latched("signal-A", 50)
   local sequence = {
     { 50, false },
     { 150, true },
@@ -31,7 +31,7 @@ return function(env)
   }
   for index, case in ipairs(sequence) do
     at(10 + index * 10, function()
-      lsend("signal-A", case[1])
+      send_to_latched("signal-A", case[1])
     end)
     at(17 + index * 10, function()
       equal(
@@ -48,18 +48,22 @@ return function(env)
     set = { signal = A, comparator = ">", constant = 0 },
     reset = { signal = A, comparator = ">", constant = 0 },
   }
-  local both, bwhere, bd = shore.latched(both_config, "south")
-  local bsend = wired_signal(both, bwhere, bd)
-  bsend("signal-A", 5)
+  local both, both_position, both_facing = shore.latched(both_config, "south")
+  local send_to_both = wired_signal(both, both_position, both_facing)
+  send_to_both("signal-A", 5)
   at(20, function()
     equal(both.disabled_by_script, false, "Set wins when both hold")
   end)
 
   local unlatched = place(WATER, "east")
-  local green, gposition, gd = shore.latched(LATCH)
-  local gsend =
-    wired_signal(green, gposition, gd, defines.wire_connector_id.circuit_green)
-  gsend("signal-A", 150)
+  local green, green_position, green_facing = shore.latched(LATCH)
+  local send_to_green = wired_signal(
+    green,
+    green_position,
+    green_facing,
+    defines.wire_connector_id.circuit_green
+  )
+  send_to_green("signal-A", 150)
   at(20, function()
     equal(green.disabled_by_script, false, "a latch listens to the green wire")
     for comparator, expected in pairs({
@@ -85,13 +89,13 @@ return function(env)
   end)
 
   -- With a condition as well --------------------------------------------------------------------------------------------
-  local double, dposition, dd = place(WATER, "north", "water")
+  local double, double_position, double_facing = place(WATER, "north", "water")
   double.copy_settings(green, player)
   local double_behavior = double.get_or_create_control_behavior()
   double_behavior.circuit_enable_disable = true
   double_behavior.circuit_condition =
     { first_signal = A, comparator = "<", constant = 200 }
-  local dsend = wired_signal(double, dposition, dd)
+  local send_to_double = wired_signal(double, double_position, double_facing)
   for index, case in ipairs({
     { 150, true, "the latch is on and the condition is met" },
     { 250, false, "only the latch is on" },
@@ -99,7 +103,7 @@ return function(env)
   }) do
     local pumped
     at(index * 40, function()
-      dsend("signal-A", case[1])
+      send_to_double("signal-A", case[1])
     end)
     at(index * 40 + 10, function()
       pumped = double.products_finished
@@ -193,8 +197,8 @@ return function(env)
   -- Replacing ------------------------------------------------------------------------------------------------------------
   if prototypes.quality["uncommon"] then
     local better = { name = OUTFALL, quality = "uncommon" }
-    local by_hand, hposition = place(WATER, "north", "water")
-    local by_robot, rposition = place(WATER, "north", "water")
+    local by_hand, by_hand_position = place(WATER, "north", "water")
+    local by_robot, by_robot_position = place(WATER, "north", "water")
     at(115, function()
       by_hand.copy_settings(latched, player)
       by_robot.copy_settings(latched, player)
@@ -202,10 +206,10 @@ return function(env)
     end)
     at(150, function()
       local from = player.position
-      player.teleport({ hposition.x, hposition.y + 4 })
+      player.teleport({ by_hand_position.x, by_hand_position.y + 4 })
       player.cursor_stack.set_stack({ name = OUTFALL, count = 1, quality = "uncommon" })
       player.build_from_cursor({
-        position = hposition,
+        position = by_hand_position,
         direction = defines.direction.north,
       })
       player.clear_cursor()
@@ -214,7 +218,10 @@ return function(env)
       by_robot.apply_upgrade()
     end)
     at(153, function()
-      for how, spot in pairs({ ["by hand"] = hposition, upgraded = rposition }) do
+      for how, spot in pairs({
+        ["by hand"] = by_hand_position,
+        upgraded = by_robot_position,
+      }) do
         local filter = { name = OUTFALL, position = spot }
         local new = surface.find_entities_filtered(filter)[1]
         equal(new and new.quality.name, "uncommon", how .. ": replaced by a better one")
@@ -229,8 +236,8 @@ return function(env)
     local ghost_outfall = surface.create_entity({
       name = "entity-ghost",
       ghost_name = OUTFALL,
-      position = bwhere,
-      direction = bd[1],
+      position = both_position,
+      direction = both_facing[1],
       force = "player",
       tags = { [TAG] = LATCH },
     })
@@ -252,8 +259,8 @@ return function(env)
     local source = surface.create_entity({
       name = "entity-ghost",
       ghost_name = OUTFALL,
-      position = { bwhere.x + 4, bwhere.y },
-      direction = bd[1],
+      position = { both_position.x + 4, both_position.y },
+      direction = both_facing[1],
       force = "player",
       tags = { [TAG] = both_config },
     })
@@ -296,7 +303,7 @@ return function(env)
 
   at(160, function()
     player.opened = green
-    gsend("signal-A", 10)
+    send_to_green("signal-A", 10)
   end)
   at(165, function()
     equal(
@@ -333,7 +340,8 @@ return function(env)
 
   -- Death ---------------------------------------------------------------------------------------------------------------
   at(110, function()
-    local copy = latched.clone({ position = { lwhere.x + 4, lwhere.y } })
+    local copy =
+      latched.clone({ position = { latched_position.x + 4, latched_position.y } })
     check(copy and copy.disabled_by_script, "a clone keeps the latch and its state")
     if copy then
       copy.destroy()

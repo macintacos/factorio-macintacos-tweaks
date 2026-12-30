@@ -154,13 +154,13 @@ local function show_levels(content, config, keeps_text)
     -- Nobody is typing in fields that are new.
     keeps_text = nil
   end
-  for band, light in ipairs(config.bands) do
-    show_swatch(rows["swatch" .. band], layout.SWATCH, light.color, band == chosen)
+  for band, listed_level in ipairs(config.bands) do
+    show_swatch(rows["swatch" .. band], layout.SWATCH, listed_level.color, band == chosen)
     rows["name" .. band].caption = { "mac-gauge.level-" .. bands.name(config, band) }
-    rows["slider" .. band].slider_value = light.from
-    show_number(rows["from" .. band], light.from, keeps_text)
+    rows["slider" .. band].slider_value = listed_level.from
+    show_number(rows["from" .. band], listed_level.from, keeps_text)
     rows["amount" .. band].caption =
-      { "mac-gauge.amount", util.format_number(scale.amount(config, light.from)) }
+      { "mac-gauge.amount", util.format_number(scale.amount(config, listed_level.from)) }
     local insert, has_room = rows["insert" .. band], bands.gap(config, band) ~= nil
     insert.enabled = has_room
     insert.tooltip = has_room and { "mac-gauge.insert-tooltip" }
@@ -178,12 +178,12 @@ local function show_chooser(chooser, config, keeps_text)
   if not chosen then
     return
   end
-  local light = config.bands[chosen]
-  local color = light.color or { r = 0, g = 0, b = 0 }
+  local chosen_level = config.bands[chosen]
+  local color = chosen_level.color or { r = 0, g = 0, b = 0 }
   chooser.heading.caption = {
     "mac-gauge.chooser",
     { "mac-gauge.level-" .. bands.name(config, chosen) },
-    tostring(light.from),
+    tostring(chosen_level.from),
   }
   local is_preset = false
   for index, entry in ipairs(palette.entries) do
@@ -202,7 +202,9 @@ local function show_chooser(chooser, config, keeps_text)
     chooser.rows["slider_" .. name].slider_value = value
     show_number(chooser.rows["field_" .. name], value, keeps_text)
   end
-  chooser.same.signal.elem_value = not is_preset and not light.custom and light.signal
+  chooser.same.signal.elem_value = not is_preset
+      and not chosen_level.custom
+      and chosen_level.signal
     or nil
 end
 

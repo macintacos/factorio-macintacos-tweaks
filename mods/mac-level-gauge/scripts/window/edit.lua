@@ -54,9 +54,9 @@ local BUTTONS = {
     return request.band ~= chosen and request.band or nil
   end,
   preset = function(config, request, chosen)
-    local light, entry = config.bands[chosen or 0], palette.entries[request.entry]
-    if light then
-      light.signal, light.custom = entry.signal, entry.custom
+    local chosen_level, entry = config.bands[chosen or 0], palette.entries[request.entry]
+    if chosen_level then
+      chosen_level.signal, chosen_level.custom = entry.signal, entry.custom
     end
     return chosen
   end,
@@ -115,14 +115,15 @@ local NUMBERS = {
     end
   end,
   mix = function(config, request, chosen)
-    local light = config.bands[chosen or 0]
-    if not light then
+    local chosen_level = config.bands[chosen or 0]
+    if not chosen_level then
       return
     end
-    local color = light.color or { r = 0, g = 0, b = 0 }
-    light.signal = nil
-    light.custom = { r = color.r, g = color.g, b = color.b }
-    light.custom[request.channel] = math.max(0, math.min(255, request.number)) / 255
+    local color = chosen_level.color or { r = 0, g = 0, b = 0 }
+    chosen_level.signal = nil
+    chosen_level.custom = { r = color.r, g = color.g, b = color.b }
+    chosen_level.custom[request.channel] = math.max(0, math.min(255, request.number))
+      / 255
   end,
 }
 
@@ -138,11 +139,11 @@ local SIGNALS = {
     return nil
   end,
   color = function(config, signal, chosen)
-    local light = config.bands[chosen or 0]
+    local chosen_level = config.bands[chosen or 0]
     if signal and not colors.of(signal) then
       return "no-color"
-    elseif signal and light then
-      light.signal, light.custom = signal, nil
+    elseif signal and chosen_level then
+      chosen_level.signal, chosen_level.custom = signal, nil
     end
     return nil
   end,
@@ -166,8 +167,10 @@ end
 ---@param config GaugeConfig
 ---@return integer? band
 function edit.still_chosen(choice, config)
-  local light = config.bands[choice.band or 0]
-  local is_same = light and choice.count == #config.bands and choice.from == light.from
+  local chosen_level = config.bands[choice.band or 0]
+  local is_same = chosen_level
+    and choice.count == #config.bands
+    and choice.from == chosen_level.from
   return is_same and choice.band or nil
 end
 

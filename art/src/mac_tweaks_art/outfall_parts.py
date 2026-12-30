@@ -302,21 +302,25 @@ def inlets(model: Model) -> None:
     view, place = model.view, model.place
     model.begin("inlet")
     for x in (-0.5, 0.5):
-        a = place(x, INLET_Y, 0)
+        mouth = place(x, INLET_Y, 0)
         model.lathe(
             [(0, 0.33), (0.06, 0.33), (0.06, 0.25), (0, 0.25)],
             "pipe",
-            a,
+            mouth,
             FORWARD,
             closed=True,
             bevel=0.012,
         )
-        model.lathe([(0.01, 0.255), (0.03, 0.255)], "void", a, FORWARD)
-        model.lathe([(0.04, 0.262), (0.42 * view.along, 0.262)], "pipe", a, FORWARD)
-        model.bolts(a + Vector((0, 0.06, 0)), FORWARD, 0.297, 12, "dark", 0.018, 0.02)
-        c = place(x, BACK_Y + 0.02, 0)
-        model.lathe([(-0.02, 0.325), (0.05, 0.325)], "steel", c, FORWARD, bevel=0.014)
-        model.bolts(c + Vector((0, -0.02, 0)), BACK, 0.295, 12, "dark", 0.018, 0.018)
+        model.lathe([(0.01, 0.255), (0.03, 0.255)], "void", mouth, FORWARD)
+        model.lathe([(0.04, 0.262), (0.42 * view.along, 0.262)], "pipe", mouth, FORWARD)
+        model.bolts(mouth + Vector((0, 0.06, 0)), FORWARD, 0.297, 12, "dark", 0.018, 0.02)
+        deck_edge = place(x, BACK_Y + 0.02, 0)
+        model.lathe(
+            [(-0.02, 0.325), (0.05, 0.325)], "steel", deck_edge, FORWARD, bevel=0.014
+        )
+        model.bolts(
+            deck_edge + Vector((0, -0.02, 0)), BACK, 0.295, 12, "dark", 0.018, 0.018
+        )
 
 
 def domes(model: Model, plan: Plan) -> float:
@@ -366,8 +370,8 @@ def _dome(model: Model, plan: Plan, side: int) -> float:
     )
     model.bolts(c + Vector((0, 0, h + 0.040)), UP, r + 0.012, 18, "dark", 0.015, 0.016)
     model.weld(ring(c, r - 0.002, 0.13))
-    a = -0.9 * side
-    model.weld([c + around(a, r - 0.002, 0.05 + 0.30 * i / 8) for i in range(9)])
+    seam_angle = -0.9 * side
+    model.weld([c + around(seam_angle, r - 0.002, 0.05 + 0.30 * i / 8) for i in range(9)])
     _riveted_patches(model, c, r, side)
     z = h + 0.03 + r * 0.62
     model.lathe(
@@ -389,10 +393,10 @@ def _dome(model: Model, plan: Plan, side: int) -> float:
     )
     # lifting lugs
     for q in (1.1, 1.1 + math.pi):
-        b = c + Vector(
+        lug = c + Vector(
             (math.sin(q) * r * 0.70, math.cos(q) * r * 0.70, h + 0.03 + r * 0.42)
         )
-        model.box(b, (0.03, 0.075, 0.085), "steel", Matrix.Rotation(-q, 3, "Z"), 0.008)
+        model.box(lug, (0.03, 0.075, 0.085), "steel", Matrix.Rotation(-q, 3, "Z"), 0.008)
     return (c + Vector((0, 0, z + 0.10))).z
 
 
@@ -419,17 +423,17 @@ def _riveted_patches(model: Model, center: Vector, r: float, side: int) -> None:
 def relief_pipes(model: Model, plan: Plan) -> None:
     """A relief pipe on one dome, a bypass on the other."""
     view, place = model.view, model.place
-    k = 1 if view.direction == "south" else -1  # to the side one sees
-    a = place(plan.dome_x, plan.dome_y, DECK + 0.01) + Vector(
-        (0.13, 0.12 * k, DOME_HEIGHT + 0.20)
+    toward_viewer = 1 if view.direction == "south" else -1  # to the side one sees
+    relief_foot = place(plan.dome_x, plan.dome_y, DECK + 0.01) + Vector(
+        (0.13, 0.12 * toward_viewer, DOME_HEIGHT + 0.20)
     )
     model.sweep(
         elbowed(
             [
-                a,
-                a + Vector((0, 0, 0.20)),
-                a + Vector((0.17, 0.05 * k, 0.20)),
-                a + Vector((0.17, 0.05 * k, -0.34)),
+                relief_foot,
+                relief_foot + Vector((0, 0, 0.20)),
+                relief_foot + Vector((0.17, 0.05 * toward_viewer, 0.20)),
+                relief_foot + Vector((0.17, 0.05 * toward_viewer, -0.34)),
             ],
             0.05,
         ),
@@ -440,21 +444,21 @@ def relief_pipes(model: Model, plan: Plan) -> None:
     model.lathe(
         [(-0.02, 0.055), (0.025, 0.055)],
         "dark",
-        a + Vector((0, 0, 0.05)),
+        relief_foot + Vector((0, 0, 0.05)),
         UP,
         16,
         bevel=0.006,
     )
-    b = place(-plan.dome_x, plan.dome_y, DECK + 0.01) + Vector(
-        (-0.14, 0.10 * k, DOME_HEIGHT + 0.18)
+    bypass_foot = place(-plan.dome_x, plan.dome_y, DECK + 0.01) + Vector(
+        (-0.14, 0.10 * toward_viewer, DOME_HEIGHT + 0.18)
     )
     model.sweep(
         elbowed(
             [
-                b,
-                b + Vector((0, 0, 0.13)),
-                b + Vector((-0.18, 0, 0.13)),
-                b + Vector((-0.18, 0, -0.45)),
+                bypass_foot,
+                bypass_foot + Vector((0, 0, 0.13)),
+                bypass_foot + Vector((-0.18, 0, 0.13)),
+                bypass_foot + Vector((-0.18, 0, -0.45)),
             ],
             0.045,
         ),
@@ -466,7 +470,7 @@ def relief_pipes(model: Model, plan: Plan) -> None:
         model.lathe(
             [(-0.02, 0.05), (0.02, 0.05)],
             "steel",
-            b + Vector((-0.18, 0, z)),
+            bypass_foot + Vector((-0.18, 0, z)),
             UP,
             14,
             bevel=0.006,
@@ -540,48 +544,62 @@ def feed_pipes(model: Model, plan: Plan) -> None:
     model.begin("feed")
     middle = plan.basin(model)
     for side in (-1, 1):
-        a = place(side * plan.dome_x, plan.dome_y, DECK + 0.21)
-        ang = math.radians(126 if not view.lying else 128)
-        hit = middle + Vector(
+        dome_outlet = place(side * plan.dome_x, plan.dome_y, DECK + 0.21)
+        entry_angle = math.radians(126 if not view.lying else 128)
+        basin_inlet = middle + Vector(
             (
-                side * math.sin(ang) * (RADIUS - 0.02),
-                math.cos(ang) * (RADIUS - 0.02),
+                side * math.sin(entry_angle) * (RADIUS - 0.02),
+                math.cos(entry_angle) * (RADIUS - 0.02),
                 DECK + 0.21,
             )
         )
-        dirn = Vector((side * math.sin(ang), math.cos(ang), 0))
-        pts = (
+        away_from_basin = Vector((side * math.sin(entry_angle), math.cos(entry_angle), 0))
+        pipe_path = (
             curve(
                 [
-                    a + Vector((0, plan.dome_radius - 0.05, 0)),
-                    a + Vector((side * 0.03, plan.dome_radius + 0.12, 0)),
-                    hit + dirn * 0.17 + Vector((0, -0.08, 0)),
-                    hit + dirn * 0.02,
+                    dome_outlet + Vector((0, plan.dome_radius - 0.05, 0)),
+                    dome_outlet + Vector((side * 0.03, plan.dome_radius + 0.12, 0)),
+                    basin_inlet + away_from_basin * 0.17 + Vector((0, -0.08, 0)),
+                    basin_inlet + away_from_basin * 0.02,
                 ],
                 10,
             )
             if not view.lying
             else curve(
                 [
-                    a + Vector((-side * 0.04, plan.dome_radius - 0.05, 0)),
-                    a + Vector((-side * 0.05, plan.dome_radius + 0.10, 0)),
-                    hit + dirn * 0.16 + Vector((0, -0.06, 0)),
-                    hit + dirn * 0.02,
+                    dome_outlet + Vector((-side * 0.04, plan.dome_radius - 0.05, 0)),
+                    dome_outlet + Vector((-side * 0.05, plan.dome_radius + 0.10, 0)),
+                    basin_inlet + away_from_basin * 0.16 + Vector((0, -0.06, 0)),
+                    basin_inlet + away_from_basin * 0.02,
                 ],
                 10,
             )
         )
         if side < 0:
-            model.sweep(pts, 0.115, "pipe", 24)
+            model.sweep(pipe_path, 0.115, "pipe", 24)
         else:
-            model.hose(pts, 0.112, "copper", 9)
-        for i in (4, len(pts) - 4) if side > 0 else (5, len(pts) // 2 + 1, len(pts) - 4):
-            d = pts[min(i + 1, len(pts) - 1)] - pts[i - 1]
+            model.hose(pipe_path, 0.112, "copper", 9)
+        for i in (
+            (4, len(pipe_path) - 4)
+            if side > 0
+            else (5, len(pipe_path) // 2 + 1, len(pipe_path) - 4)
+        ):
+            d = pipe_path[min(i + 1, len(pipe_path) - 1)] - pipe_path[i - 1]
             model.lathe(
-                [(-0.034, 0.152), (-0.004, 0.152)], "dark", pts[i], d, 26, bevel=0.007
+                [(-0.034, 0.152), (-0.004, 0.152)],
+                "dark",
+                pipe_path[i],
+                d,
+                26,
+                bevel=0.007,
             )
             model.lathe(
-                [(0.004, 0.152), (0.034, 0.152)], "steel", pts[i], d, 26, bevel=0.007
+                [(0.004, 0.152), (0.034, 0.152)],
+                "steel",
+                pipe_path[i],
+                d,
+                26,
+                bevel=0.007,
             )
 
 
@@ -975,11 +993,11 @@ def fittings(model: Model, plan: Plan) -> None:
 def _transformers(model: Model) -> None:
     """Transformer blocks beside the basin."""
     for side in (-1, 1):
-        b = model.place(side * 0.845, 0.42, DECK)
-        model.box(b + Vector((0, 0, 0.05)), (0.25, 0.50, 0.10), "dark", bevel=0.016)
+        block = model.place(side * 0.845, 0.42, DECK)
+        model.box(block + Vector((0, 0, 0.05)), (0.25, 0.50, 0.10), "dark", bevel=0.016)
         for i in range(6):
             model.box(
-                b + Vector((0, -0.19 + 0.076 * i, 0.15)),
+                block + Vector((0, -0.19 + 0.076 * i, 0.15)),
                 (0.22, 0.034, 0.14),
                 "steel",
                 bevel=0.008,
@@ -987,8 +1005,8 @@ def _transformers(model: Model) -> None:
         for k in (-1, 1):
             model.sweep(
                 [
-                    b + Vector((k * 0.06, -0.23, 0.17)),
-                    b + Vector((k * 0.06, 0.23, 0.17)),
+                    block + Vector((k * 0.06, -0.23, 0.17)),
+                    block + Vector((k * 0.06, 0.23, 0.17)),
                 ],
                 0.028,
                 "copper",
@@ -996,14 +1014,18 @@ def _transformers(model: Model) -> None:
             )
 
 
-def _pressure_gauge(model: Model, c: Vector, facing: Point) -> None:
-    n = Vector(facing).normalized()
-    model.lathe([(0, 0.082), (0.05, 0.082)], "brass", c, n, 28, bevel=0.012)
-    model.lathe([(0.045, 0.062), (0.054, 0.062)], "dial", c, n, 24)
-    u = n.cross(Vector((1, 0, 0)) if abs(n.x) < 0.7 else Vector((0, 1, 0))).normalized()
+def _pressure_gauge(model: Model, dial_center: Vector, facing: Point) -> None:
+    dial_normal = Vector(facing).normalized()
+    model.lathe(
+        [(0, 0.082), (0.05, 0.082)], "brass", dial_center, dial_normal, 28, bevel=0.012
+    )
+    model.lathe([(0.045, 0.062), (0.054, 0.062)], "dial", dial_center, dial_normal, 24)
+    u = dial_normal.cross(
+        Vector((1, 0, 0)) if abs(dial_normal.x) < 0.7 else Vector((0, 1, 0))
+    ).normalized()
     model.beam(
-        c + n * 0.058 - u * 0.01,
-        c + n * 0.058 + (u * 0.7 + n.cross(u) * 0.7) * 0.05,
+        dial_center + dial_normal * 0.058 - u * 0.01,
+        dial_center + dial_normal * 0.058 + (u * 0.7 + dial_normal.cross(u) * 0.7) * 0.05,
         0.014,
         0.008,
         "red",
@@ -1022,13 +1044,19 @@ def connector_mount(model: Model) -> None:
 
 def _control_cabinet(model: Model) -> None:
     """A cabinet between the domes, for when the machine runs up the screen."""
-    q = model.place(0, -1.10, 0)
+    cabinet = model.place(0, -1.10, 0)
     front = -1 if model.view.direction == "north" else 1
-    model.box(q + Vector((0, 0, DECK + 0.33)), (0.51, 0.30, 0.66), "steel", bevel=0.022)
-    model.box(q + Vector((0, 0, DECK + 0.03)), (0.50, 0.36, 0.06), "dark", bevel=0.014)
-    model.box(q + Vector((0, 0, DECK + 0.665)), (0.55, 0.35, 0.05), "dark", bevel=0.014)
     model.box(
-        q + Vector((0, front * 0.155, DECK + 0.34)),
+        cabinet + Vector((0, 0, DECK + 0.33)), (0.51, 0.30, 0.66), "steel", bevel=0.022
+    )
+    model.box(
+        cabinet + Vector((0, 0, DECK + 0.03)), (0.50, 0.36, 0.06), "dark", bevel=0.014
+    )
+    model.box(
+        cabinet + Vector((0, 0, DECK + 0.665)), (0.55, 0.35, 0.05), "dark", bevel=0.014
+    )
+    model.box(
+        cabinet + Vector((0, front * 0.155, DECK + 0.34)),
         (0.485, 0.03, 0.56),
         "dark",
         bevel=0.012,
@@ -1036,7 +1064,7 @@ def _control_cabinet(model: Model) -> None:
     for x in (-0.218, 0.218):
         for z in (0.09, 0.59):
             model.bolt(
-                q + Vector((x, front * 0.17, DECK + z)),
+                cabinet + Vector((x, front * 0.17, DECK + z)),
                 (0, front, 0),
                 "steel",
                 0.018,
@@ -1046,10 +1074,10 @@ def _control_cabinet(model: Model) -> None:
         model.sweep(
             curve(
                 [
-                    q + Vector((x, -front * 0.10, DECK + 0.64)),
-                    q + Vector((x * 1.1, -front * 0.17, DECK + 0.74)),
-                    q + Vector((x * 1.3, -front * 0.24, DECK + 0.40)),
-                    q + Vector((x * 1.3, -front * 0.26, DECK + 0.06)),
+                    cabinet + Vector((x, -front * 0.10, DECK + 0.64)),
+                    cabinet + Vector((x * 1.1, -front * 0.17, DECK + 0.74)),
+                    cabinet + Vector((x * 1.3, -front * 0.24, DECK + 0.40)),
+                    cabinet + Vector((x * 1.3, -front * 0.26, DECK + 0.06)),
                 ],
                 6,
             ),
@@ -1063,20 +1091,22 @@ def _connector_plates(model: Model) -> None:
     """A cabinet and a bolted plate on the deck, for when the machine runs across."""
     near = -1 if model.view.direction == "west" else 1  # the side that faces the viewer
     for side in (-1, 1):
-        q = model.place(side * 0.79, -0.33, DECK)
-        model.box(q + Vector((0, 0, 0.02)), (0.48, 0.66, 0.04), "dark", bevel=0.012)
+        plate_center = model.place(side * 0.79, -0.33, DECK)
+        model.box(
+            plate_center + Vector((0, 0, 0.02)), (0.48, 0.66, 0.04), "dark", bevel=0.012
+        )
         for x in (-0.20, 0.20):
             for y in (-0.29, 0.29):
-                model.bolt(q + Vector((x, y, 0.04)), UP, "steel", 0.020, 0.018)
+                model.bolt(plate_center + Vector((x, y, 0.04)), UP, "steel", 0.020, 0.018)
         if side == near:
             model.box(
-                q + Vector((-side * 0.10, 0, 0.24)),
+                plate_center + Vector((-side * 0.10, 0, 0.24)),
                 (0.14, 0.54, 0.44),
                 "steel",
                 bevel=0.020,
             )
             model.box(
-                q + Vector((-side * 0.02, 0, 0.25)),
+                plate_center + Vector((-side * 0.02, 0, 0.25)),
                 (0.04, 0.50, 0.39),
                 "dark",
                 bevel=0.010,
@@ -1085,10 +1115,10 @@ def _connector_plates(model: Model) -> None:
                 model.sweep(
                     curve(
                         [
-                            q + Vector((-side * 0.12, y, 0.44)),
-                            q + Vector((-side * 0.16, y * 1.05, 0.54)),
-                            q + Vector((-side * 0.27, y * 1.15, 0.42)),
-                            q + Vector((-side * 0.34, y * 1.2, 0.16)),
+                            plate_center + Vector((-side * 0.12, y, 0.44)),
+                            plate_center + Vector((-side * 0.16, y * 1.05, 0.54)),
+                            plate_center + Vector((-side * 0.27, y * 1.15, 0.42)),
+                            plate_center + Vector((-side * 0.34, y * 1.2, 0.16)),
                         ],
                         6,
                     ),
@@ -1097,8 +1127,15 @@ def _connector_plates(model: Model) -> None:
                     10,
                 )
         else:
-            model.box(q + Vector((0, 0, 0.055)), (0.34, 0.42, 0.05), "steel", bevel=0.014)
-            model.lathe([(0.07, 0.10), (0.10, 0.10)], "brass", q, UP, 24, bevel=0.010)
+            model.box(
+                plate_center + Vector((0, 0, 0.055)),
+                (0.34, 0.42, 0.05),
+                "steel",
+                bevel=0.014,
+            )
+            model.lathe(
+                [(0.07, 0.10), (0.10, 0.10)], "brass", plate_center, UP, 24, bevel=0.010
+            )
     model.box(
         model.place(0, -1.285, DECK + 0.21), (0.34, 0.13, 0.42), "steel", bevel=0.018
     )

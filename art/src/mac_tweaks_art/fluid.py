@@ -123,8 +123,8 @@ class Spout:
             (1, 1, u * v),
         ):
             xi, yi = left + i, top + j
-            ok = (xi >= 0) & (xi < FINE_SIZE) & (yi >= 0) & (yi < FINE_SIZE)
-            np.add.at(picture, (yi[ok], xi[ok]), (weight * share)[ok])
+            inside = (xi >= 0) & (xi < FINE_SIZE) & (yi >= 0) & (yi < FINE_SIZE)
+            np.add.at(picture, (yi[inside], xi[inside]), (weight * share)[inside])
         return gaussian_filter(picture, blur * FINE)
 
 
@@ -138,7 +138,7 @@ class Jet:
 
     def __init__(self, rng: np.random.Generator, spout: Spout) -> None:
         """Throws the dice for every particle."""
-        n = STRANDS * PER_STRAND
+        particle_count = STRANDS * PER_STRAND
         half = spout.half_width
         across = half * np.clip(
             (2 * rng.random(STRANDS) - 1) + 0.03 * rng.standard_normal(STRANDS), -1, 1
@@ -155,19 +155,24 @@ class Jet:
         length = 0.45 + 0.5 * rng.random(STRANDS)
 
         self._across = across / half
-        self._x = _per_particle(across) + 0.014 * rng.standard_normal(n)
-        q = _per_particle(depth) + 0.014 * rng.standard_normal(n)
-        self._y = spout.lip_y + q * math.sin(SLOPE)
-        self._z = spout.lip_z + q * math.cos(SLOPE)
+        self._x = _per_particle(across) + 0.014 * rng.standard_normal(particle_count)
+        particle_depth = _per_particle(depth) + 0.014 * rng.standard_normal(
+            particle_count
+        )
+        self._y = spout.lip_y + particle_depth * math.sin(SLOPE)
+        self._z = spout.lip_z + particle_depth * math.cos(SLOPE)
         self._vx = (
             0.16 * _per_particle(across) / half
             + _per_particle(0.09 * rng.standard_normal(STRANDS))
-            + 0.03 * rng.standard_normal(n)
+            + 0.03 * rng.standard_normal(particle_count)
         )
         self._vy = _per_particle(speed) * math.cos(SLOPE)
-        self._vz = -_per_particle(speed) * math.sin(SLOPE) + 0.10 * q / THICKNESS
+        self._vz = (
+            -_per_particle(speed) * math.sin(SLOPE) + 0.10 * particle_depth / THICKNESS
+        )
         self._born = (
-            _per_particle(phase) + _per_particle(length) * LOOP * rng.random(n)
+            _per_particle(phase)
+            + _per_particle(length) * LOOP * rng.random(particle_count)
         ) % LOOP
 
         fall = self._z - spout.water
@@ -194,15 +199,15 @@ class Jet:
         """Brightness and alpha at a time, for particles as bright as this."""
         spout = self._spout
         age = (t - self._born) % LOOP
-        ok = age < self._lands_after
+        in_air = age < self._lands_after
         x, y = self._x + self._vx * age, self._y + self._vy * age
         z = self._z + self._vz * age - 0.5 * GRAVITY * age**2
         _, up = spout.turned(x, y)
         # what is nearest to the camera dominates
-        near = np.exp(7.0 * ((z - spout.lip_z) - (up - up[ok].mean()) * 0.8))
+        near = np.exp(7.0 * ((z - spout.lip_z) - (up - up[in_air].mean()) * 0.8))
 
         def splat(weight: Array, blur: float) -> Array:
-            return spout.splat(x[ok], y[ok], z[ok], weight[ok], blur)
+            return spout.splat(x[in_air], y[in_air], z[in_air], weight[in_air], blur)
 
         density = splat(np.ones_like(x), 1.15)
         density /= np.percentile(density[density > density.max() * 0.02], 60)
@@ -234,12 +239,12 @@ class Spray:
 
     def __init__(self, rng: np.random.Generator, spout: Spout, jet: Jet) -> None:
         """Throws the dice for every droplet."""
-        i = rng.integers(0, len(jet.landing_x), DROPS)
-        self._x, self._y = jet.landing_x[i], jet.landing_y[i]
-        a = 2 * np.pi * rng.random(DROPS)
+        splashed_by = rng.integers(0, len(jet.landing_x), DROPS)
+        self._x, self._y = jet.landing_x[splashed_by], jet.landing_y[splashed_by]
+        direction_thrown = 2 * np.pi * rng.random(DROPS)
         speed = 0.22 + 0.62 * rng.random(DROPS) ** 1.6
-        self._vx = speed * np.cos(a) * 1.25
-        self._vy = speed * np.sin(a) * 0.9 + 0.32
+        self._vx = speed * np.cos(direction_thrown) * 1.25
+        self._vy = speed * np.sin(direction_thrown) * 0.9 + 0.32
         self._vz = 0.5 + 0.85 * rng.random(DROPS)
         self._born = rng.random(DROPS) * LOOP
         self._lands_after = 2 * self._vz / GRAVITY
@@ -249,14 +254,14 @@ class Spray:
     def draw(self, t: float) -> Array:
         """Alpha at a time."""
         age = (t - self._born) % LOOP
-        ok = age < self._lands_after
-        weight = self._weight[ok] * (1 - (age / self._lands_after)[ok] * 0.6)
+        in_air = age < self._lands_after
+        weight = self._weight[in_air] * (1 - (age / self._lands_after)[in_air] * 0.6)
         picture = np.zeros((FINE_SIZE, FINE_SIZE))
         for lag in (0, 0.35, 0.7):  # short motion blur
-            s = age - lag / FPS
-            x, y = self._x + self._vx * s, self._y + self._vy * s
-            z = self._spout.water + self._vz * s - 0.5 * GRAVITY * s**2
-            picture += self._spout.splat(x[ok], y[ok], z[ok], weight, 0.55)
+            lagged_age = age - lag / FPS
+            x, y = self._x + self._vx * lagged_age, self._y + self._vy * lagged_age
+            z = self._spout.water + self._vz * lagged_age - 0.5 * GRAVITY * lagged_age**2
+            picture += self._spout.splat(x[in_air], y[in_air], z[in_air], weight, 0.55)
         return np.clip(picture * 2.6, 0, 1) * 0.9
 
 
@@ -266,8 +271,8 @@ class Foam:
     def __init__(self, rng: np.random.Generator, spout: Spout, jet: Jet) -> None:
         """Throws the dice for every cluster and bubble."""
         self._cluster = rng.integers(0, CLUSTERS, BUBBLES)
-        j = rng.integers(0, len(jet.landing_x), CLUSTERS)
-        self._x, self._y = jet.landing_x[j], jet.landing_y[j]
+        splashed_by = rng.integers(0, len(jet.landing_x), CLUSTERS)
+        self._x, self._y = jet.landing_x[splashed_by], jet.landing_y[splashed_by]
         self._heading = 2 * np.pi * rng.random(CLUSTERS)
         self._speed = 0.16 + 0.46 * rng.random(CLUSTERS)
         self._born = rng.random(CLUSTERS) * LOOP
@@ -312,12 +317,17 @@ class Foam:
         radius = self._radius * (1 + 1.9 * done)
         weight = (1 - done) ** 1.2 * np.minimum(1, age * 10)
 
-        i = self._cluster
-        x = x[i] + radius[i] * self._distance * np.cos(self._angle)
-        y = y[i] + radius[i] * self._distance * np.sin(self._angle) * 0.85
-        ok = (done < 1)[i] & (y > self._spout.lip_y - 0.25)
-        z = np.full_like(x[ok], self._spout.water)
-        return self._spout.splat(x[ok], y[ok], z, weight[i][ok], 0.9)
+        cluster_of = self._cluster
+        x = x[cluster_of] + radius[cluster_of] * self._distance * np.cos(self._angle)
+        y = (
+            y[cluster_of]
+            + radius[cluster_of] * self._distance * np.sin(self._angle) * 0.85
+        )
+        is_showing = (done < 1)[cluster_of] & (y > self._spout.lip_y - 0.25)
+        z = np.full_like(x[is_showing], self._spout.water)
+        return self._spout.splat(
+            x[is_showing], y[is_showing], z, weight[cluster_of][is_showing], 0.9
+        )
 
 
 def _picture(light: Array, alpha: Array) -> Image.Image:
@@ -326,11 +336,13 @@ def _picture(light: Array, alpha: Array) -> Image.Image:
     fine = np.zeros((FINE_SIZE, FINE_SIZE, 4))
     fine[..., :3] = light[..., None] * alpha[..., None]
     fine[..., 3] = alpha
-    a = fine.reshape(size, FINE, size, FINE, 4).mean((1, 3))
-    opacity = a[..., 3:]
+    averaged = fine.reshape(size, FINE, size, FINE, 4).mean((1, 3))
+    opacity = averaged[..., 3:]
     visible = opacity > 1e-4
-    a[..., :3] = np.where(visible, a[..., :3] / np.maximum(opacity, 1e-4), a[..., :3])
-    return Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype("uint8"), "RGBA")
+    averaged[..., :3] = np.where(
+        visible, averaged[..., :3] / np.maximum(opacity, 1e-4), averaged[..., :3]
+    )
+    return Image.fromarray((np.clip(averaged, 0, 1) * 255 + 0.5).astype("uint8"), "RGBA")
 
 
 class Simulation:

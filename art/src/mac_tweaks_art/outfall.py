@@ -262,14 +262,14 @@ class Outfall:
         if self._collapsed:
             return
 
-        q = 2 * math.pi * frame / FRAMES
-        self._wheel.rotation_euler = (0, 0, q / 3)
-        self._pinion.rotation_euler = (0, 0, -q)
+        cycle_angle = 2 * math.pi * frame / FRAMES
+        self._wheel.rotation_euler = (0, 0, cycle_angle / 3)
+        self._pinion.rotation_euler = (0, 0, -cycle_angle)
         self.fluid.move_to(frame)
         if not self._rocker:
             return
 
-        tilt = 0.17 * math.sin(q)
+        tilt = 0.17 * math.sin(cycle_angle)
         self._rocker.beam.rotation_euler = (0, -tilt, 0)
         for rod, side in zip(self._rocker.rods, (-1, 1), strict=True):
             # FIXME: the rods hang from the height of the chute's lip, not of the beam,
