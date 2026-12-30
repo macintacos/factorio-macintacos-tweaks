@@ -5,6 +5,7 @@ set -euo pipefail
 source scripts/factorio.sh
 
 mise install
+mise x -- uv sync
 
 docs="$FACTORIO_DATA/../doc-html"
 if [ ! -f "$docs/runtime-api.json" ]; then

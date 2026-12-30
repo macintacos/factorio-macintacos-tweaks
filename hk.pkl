@@ -43,13 +43,16 @@ local formatters = new Mapping<String, Step> {
 // Linters — check rules without rewriting.
 local linters = new Mapping<String, Step> {
   ["Lua(Lint)         [[builtins.selene]]"] = Builtins.selene
-  // emmylua_check checks the whole workspace, so no {{ files }}; the glob only decides
-  // whether it runs. It prints `Check finished` to stderr on a pass, which hk would
-  // show, so its output is replayed only on failure.
+  // emmylua_check checks the whole workspace, so no {{ files }}, and no glob either: hk
+  // doesn't count deleted files, and a missing module breaks the files that require it. It
+  // prints `Check finished` to stderr on a pass, which hk would show, so its output is
+  // replayed only on failure.
   ["Lua(Type)         [[emmylua_check]]"] = new Step {
-    glob = List("**/*.lua", ".emmyrc.json")
     check =
-      #"out=$(emmylua_check --warnings-as-errors . 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }"#
+      #"""
+      [ -e .types ] || { echo "The types of Factorio are missing. Run: mise run setup" >&2; exit 1; }
+      out=$(emmylua_check --warnings-as-errors . 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }
+      """#
   }
 
   ["Python(Lint)      [[builtins.ruff]]"] = (Builtins.ruff) {
