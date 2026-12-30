@@ -59,9 +59,10 @@ local linters = new Mapping<String, Step> {
     check = "uv run ruff check --force-exclude {{ files }}"
     fix = "uv run ruff check --force-exclude --fix {{ files }}"
   }
-  // ty via uv's preview `uv check`. It type-checks the whole project, so drop the
-  // per-file args; the glob still scopes it to Python changes.
+  // ty via uv's preview `uv check`. It checks the whole project too, so it has no
+  // {{ files }} and no glob either.
   ["Python(Type)      [[builtins.ty]]"] = (Builtins.ty) {
+    glob = null
     check = "uv check"
     env { ["UV_PREVIEW"] = "1" }
   }
