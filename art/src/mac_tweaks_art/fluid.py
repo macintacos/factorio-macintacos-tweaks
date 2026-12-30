@@ -369,6 +369,7 @@ def main() -> None:
     parser.add_argument("--angle", type=float, default=148, help="of the icon")
     parser.add_argument("--pitch", type=float, default=50, help="of the icon")
     args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
 
     if args.view == "icon":
         spout = Spout.for_icon(args.angle, args.pitch)

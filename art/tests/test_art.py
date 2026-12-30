@@ -13,7 +13,7 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 from PIL import Image
 
-from mac_tweaks_art import gauge, outfall
+from mac_tweaks_art import fluid, gauge, outfall
 from mac_tweaks_art.gauge import Gauge
 from mac_tweaks_art.layout import DIRECTIONS, TILES, View
 from mac_tweaks_art.outfall import FALLS, Outfall
@@ -114,3 +114,11 @@ def test_unknown_pass_is_refused_before_any_work(
     assert "'shadwo'" in message
     assert "contact" in message, "the message doesn't list the passes there are"
     assert not list(tmp_path.iterdir()), "a pass was rendered"
+
+
+def test_fluid_makes_its_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run by hand may name a folder that isn't there yet."""
+    out = tmp_path / "new" / "folder"
+    monkeypatch.setattr("sys.argv", ["fluid", "north", str(out), "--frames", "0"])
+    fluid.main()
+    assert {p.name for p in out.iterdir()} == {"north-jet-00.png", "north-foam-00.png"}
