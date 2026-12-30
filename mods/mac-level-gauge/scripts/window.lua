@@ -3,6 +3,7 @@
 -- On the left a live view of the gauge, on the right its settings. Changes apply at once, as in the game's own windows.
 
 local feedback = require("__mac-core__.scripts.feedback")
+local number_field = require("__mac-core__.scripts.number_field")
 local signals = require("__mac-core__.scripts.signals")
 local constants = require("__mac-level-gauge__.constants")
 local bands = require("__mac-level-gauge__.scripts.bands")
@@ -15,7 +16,6 @@ local numbers = require("__mac-level-gauge__.scripts.window.numbers")
 local window = {}
 
 local DARK = { 0.1, 0.1, 0.1 }
-local VALID_FIELD, INVALID_FIELD = "textbox", "invalid_value_textfield"
 -- Sizes to work out how much of the screen the window needs, without the interface scale.
 local ROW_HEIGHT, CHOOSER_HEIGHT, SPARE_HEIGHT = 40, 232, 302
 
@@ -26,14 +26,6 @@ end
 
 local function content_of(frame)
   return frame.body.panel.scroll.content
-end
-
--- Red while it holds something that isn't a number. A new style resets the rest.
-local function mark_field(field, is_valid)
-  field.style = is_valid and VALID_FIELD or INVALID_FIELD
-  local style = field.style --[[@as LuaStyle]]
-  style.width = field.tags.width --[[@as int32]]
-  style.horizontal_align = "center"
 end
 
 -- Colors the swatch, and puts a yellow frame around it if it is the chosen one.
@@ -127,9 +119,7 @@ local function show_number(field, number, typing_in)
   if field.text ~= text then
     field.text = text
   end
-  if field.style.name ~= VALID_FIELD or field.style.horizontal_align ~= "center" then
-    mark_field(field, true)
-  end
+  number_field.mark(field, true)
 end
 
 local function show_levels(content, config, chosen, typing_in)
@@ -259,7 +249,7 @@ local function request_of(event)
     return edit.is_button(request.action) and request or nil
   elseif how == "typed" then
     request.number = numbers.parse(element.text)
-    mark_field(element, request.number ~= nil)
+    number_field.mark(element, request.number ~= nil)
     return request.number and request or nil
   elseif how == "slid" then
     request.number = element.slider_value

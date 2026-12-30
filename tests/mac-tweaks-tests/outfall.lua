@@ -2,6 +2,7 @@
 
 local upgrade = require("__mac-offshore-outfall__.scripts.upgrade")
 local latches = require("__mac-offshore-outfall__.scripts.latches")
+local latch_panel = require("__mac-offshore-outfall__.scripts.panel")
 
 local OUTFALL = "mac-offshore-outfall"
 local DIRECTIONS = {
@@ -433,7 +434,28 @@ return function(env)
       equal(content.use_latch.state, true, "panel: the latch is in use")
       equal(conditions.set.watched_signal.elem_value.name, "signal-A", "panel: signal")
       equal(conditions.set_label.enabled, true, "panel: a used condition isn't gray")
-      equal(content.latch_state.visible, true, "panel: shows the state")
+      equal(
+        content.latch_state.status_text.caption[1],
+        "mac-outfall.state-on",
+        "panel: shows the state"
+      )
+
+      local field = conditions.set.threshold
+      local function type_in(text)
+        field.text = text
+        local _, config = latch_panel.edited_config(
+          { element = field, player_index = player.index },
+          function()
+            local condition = { comparator = ">", constant = 7 }
+            return { enabled = true, set = condition, reset = condition }
+          end
+        )
+        return config and config.set.constant
+      end
+      equal(type_in("-"), 7, "panel: half a number changes nothing")
+      equal(field.style.name, "invalid_value_textfield", "panel: and turns red")
+      equal(type_in("-12"), -12, "panel: a whole one counts")
+      equal(field.style.name, "textbox", "panel: and isn't red any more")
     end
     player.opened = nil
     equal(player.gui.relative.mac_outfall_latch, nil, "closes the latch panel again")

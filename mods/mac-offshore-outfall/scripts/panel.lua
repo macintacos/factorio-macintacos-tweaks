@@ -1,6 +1,7 @@
 -- The SR latch panel, docked to the right of the outfall's own window.
 
 local feedback = require("__mac-core__.scripts.feedback")
+local number_field = require("__mac-core__.scripts.number_field")
 local signals = require("__mac-core__.scripts.signals")
 local constants = require("__mac-offshore-outfall__.constants")
 local latch = require("__mac-offshore-outfall__.scripts.latch")
@@ -38,16 +39,14 @@ local function add_condition(parent, name)
     style = "circuit_condition_comparator_dropdown",
     tags = tags,
   })
-  local constant = row.add({
+  row.add({
     type = "textfield",
     name = "threshold",
     numeric = true,
     allow_negative = true,
     lose_focus_on_confirm = true,
-    tags = tags,
+    tags = { mac_outfall = true, width = 100 },
   })
-  constant.style.width = 100
-  constant.style.horizontal_align = "center"
 end
 
 local function content_of(player)
@@ -55,14 +54,20 @@ local function content_of(player)
   return frame and frame.valid and frame.content or nil
 end
 
-local function show_state(content, on)
-  content.latch_state.diode.sprite = on and "utility/status_working"
-    or "utility/status_not_working"
-  content.latch_state.status_text.caption =
-    { on and "mac-outfall.state-on" or "mac-outfall.state-off" }
+local STATE_SPRITES = {
+  on = "utility/status_working",
+  off = "utility/status_not_working",
+  unused = "utility/status_inactive",
+}
+
+local function show_state(content, is_used, on)
+  local state = not is_used and "unused" or on and "on" or "off"
+  content.latch_state.diode.sprite = STATE_SPRITES[state]
+  content.latch_state.status_text.caption = { "mac-outfall.state-" .. state }
 end
 
 local function show(content, config, on, keep_text)
+  show_state(content, config.enabled, on)
   content.use_latch.state = config.enabled
   for _, name in pairs({ "set", "reset" }) do
     local row, condition = content.conditions[name], config[name]
@@ -70,14 +75,13 @@ local function show(content, config, on, keep_text)
     row.comparison.selected_index = comparator_index[condition.comparator]
     if not keep_text then
       row.threshold.text = tostring(condition.constant)
+      number_field.mark(row.threshold, true)
     end
     content.conditions[name .. "_label"].enabled = config.enabled
     for _, element in pairs(row.children) do
       element.enabled = config.enabled
     end
   end
-  content.latch_state.visible = config.enabled
-  show_state(content, on)
 end
 
 --- Shows the panel next to the window that is opening.
@@ -104,6 +108,12 @@ function panel.open(player, config, on)
     direction = "vertical",
     style = "inside_shallow_frame_with_padding_and_vertical_spacing",
   })
+  local state =
+    content.add({ type = "flow", name = "latch_state", direction = "horizontal" })
+  state.style.vertical_align = "center"
+  state.add({ type = "sprite", name = "diode", style = "status_image" }).style.stretch_image_to_widget_size =
+    true
+  state.add({ type = "label", name = "status_text" })
   content.add({
     type = "checkbox",
     name = "use_latch",
@@ -117,12 +127,6 @@ function panel.open(player, config, on)
     content.add({ type = "flow", name = "conditions", direction = "vertical" })
   add_condition(conditions, "set")
   add_condition(conditions, "reset")
-  local state =
-    content.add({ type = "flow", name = "latch_state", direction = "horizontal" })
-  state.style.vertical_align = "center"
-  state.add({ type = "sprite", name = "diode", style = "status_image" }).style.stretch_image_to_widget_size =
-    true
-  state.add({ type = "label", name = "status_text" })
   show(content, config, on)
 end
 
@@ -162,24 +166,29 @@ end
 ---@param on boolean
 function panel.show_state(entity, on)
   for_each_viewer(entity, function(content)
-    show_state(content, on)
+    show_state(content, content.use_latch.state, on)
   end)
 end
 
+-- What a row shows now. While its number can't be read, the one from before counts.
+---@param before LatchCondition
 ---@return LatchCondition
-local function read_condition(row)
+local function read_condition(row, before)
+  local number = tonumber(row.threshold.text)
+  number_field.mark(row.threshold, number ~= nil)
   return {
     signal = row.watched_signal.elem_value,
     comparator = latch.comparators[row.comparison.selected_index] --[[@as string]],
-    constant = signals.to_amount(tonumber(row.threshold.text) or 0),
+    constant = number and signals.to_amount(number) or before.constant,
   }
 end
 
 --- If the event came from our panel, returns the open outfall (or ghost) and the settings now shown.
 ---@param event table
+---@param config_of fun(entity: LuaEntity): LatchConfig the settings from before
 ---@return LuaEntity? entity
 ---@return LatchConfig? config
-function panel.edited_config(event)
+function panel.edited_config(event, config_of)
   local element = event.element
   if not (element and element.valid and element.tags.mac_outfall) then
     return nil
@@ -196,11 +205,12 @@ function panel.edited_config(event)
       feedback.refuse(player, { "mac-outfall.no-wildcards" })
     end
   end
+  local before = config_of(entity)
   return entity,
     {
       enabled = content.use_latch.state --[[@as boolean]],
-      set = read_condition(content.conditions.set),
-      reset = read_condition(content.conditions.reset),
+      set = read_condition(content.conditions.set, before.set),
+      reset = read_condition(content.conditions.reset, before.reset),
     }
 end
 

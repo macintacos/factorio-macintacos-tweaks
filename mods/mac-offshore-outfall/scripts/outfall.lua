@@ -179,7 +179,7 @@ local function on_gui_closed(event)
 end
 
 local function on_gui_changed(event)
-  local entity, config = panel.edited_config(event)
+  local entity, config = panel.edited_config(event, latches.config)
   if entity and config then
     latches.set(entity, config)
     panel.refresh(entity, config, latches.is_on(entity), event.player_index)
