@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.7.1
+Date: 2026-12-29
+  Graphics:
+    - The plus on the "Add level" button of the level gauge is smaller, to match the ones in the rows.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.0
 Date: 2026-12-29
   Features:

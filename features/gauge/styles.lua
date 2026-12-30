@@ -5,7 +5,7 @@ local constants = require("features.gauge.constants")
 local GRAPHICS = "__factorio-macintacos-tweaks__/graphics/gauge/window-"
 local styles = data.raw["gui-style"].default
 
-for _, name in pairs({ "up", "down" }) do
+for _, name in pairs({ "up", "down", "add" }) do
   data:extend({
     { type = "sprite", name = constants.icons .. name, filename = GRAPHICS .. name .. ".png", size = 32, flags = { "gui-icon" } },
   })

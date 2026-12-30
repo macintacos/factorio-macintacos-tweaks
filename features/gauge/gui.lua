@@ -165,7 +165,7 @@ local function add_levels(parent)
   rows.style.horizontal_spacing = 8
   rows.style.vertical_spacing = 6
   rows.style.column_alignments[7] = "right"
-  parent.add({ type = "button", name = "add_level", tags = tags("add"), caption = { "", "[img=utility/add] ", { "mac-gauge.add" } } })
+  parent.add({ type = "button", name = "add_level", tags = tags("add"), caption = { "", "[img=" .. constants.icons .. "add]", { "mac-gauge.add" } } })
 end
 
 -- From the top down, like the gauge itself. One colour to a row, and that is the one the gauge shows.

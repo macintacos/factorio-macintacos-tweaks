@@ -31,6 +31,13 @@ def colour():
     image.save(os.path.join(OUT, "window-colour.png"), optimize=True)
 
 
+def plus(pen, at):
+    """As tall as a capital letter when it stands in a line of text, with a little room before the text."""
+    pen.rectangle(at(4, 14.75, 20, 17.25), fill=255)
+    pen.rectangle(at(10.75, 8, 13.25, 24), fill=255)
+
+
 icon("up", lambda pen, at: pen.polygon(at(16, 6, 29, 24, 3, 24), fill=255))
 icon("down", lambda pen, at: pen.polygon(at(16, 26, 29, 8, 3, 8), fill=255))
+icon("add", plus)
 colour()
