@@ -203,14 +203,8 @@ local function on_gui_changed(event)
   end
 end
 
--- Runs when the mod is added to a save and whenever the mod list changes.
-local function on_configuration_changed()
-  upgrade.adopt_predecessor()
-  for _, key in pairs({ "latches", "latched", "waking", "removed" }) do
-    storage[key] = storage[key] or {}
-  end
-  upgrade.tag_mined()
-  falling.reset()
+-- Checks what is stored, as a mod that a signal came from may be gone.
+local function clean_latches()
   for unit_number, record in pairs(storage.latches) do
     if record.entity.valid then
       latches.set(record.entity, latch.sanitize(record.config), record.on)
@@ -218,17 +212,38 @@ local function on_configuration_changed()
       latches.forget(unit_number)
     end
   end
-  -- A panel that was open when the game was saved may have been built by another version.
+end
+
+-- A panel that was open when the game was saved may have been built by another version.
+local function close_panels()
   for _, player in pairs(game.players) do
     panel.close(player)
   end
+end
+
+local function bring_up_to_date(surface)
+  for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY })) do
+    upgrade.enlarge(entity)
+  end
+
+  for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY })) do
+    refresh(entity)
+  end
+end
+
+-- Runs when the mod is added to a save and whenever the mod list changes.
+local function on_configuration_changed()
+  upgrade.adopt_predecessor()
+  latches.init()
+  machine.init()
+  undo.init()
+  upgrade.tag_mined()
+  falling.reset()
+
+  clean_latches()
+  close_panels()
   for _, surface in pairs(game.surfaces) do
-    for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY })) do
-      upgrade.enlarge(entity)
-    end
-    for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY })) do
-      refresh(entity)
-    end
+    bring_up_to_date(surface)
   end
 end
 

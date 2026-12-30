@@ -18,6 +18,12 @@ local latches = {}
 -- storage.latches[unit_number] = record    every outfall that has settings
 -- storage.latched[unit_number] = record    the same records, only those with the latch switched on
 
+--- Makes room in the storage for what isn't there yet.
+function latches.init()
+  storage.latches = storage.latches or {}
+  storage.latched = storage.latched or {}
+end
+
 --- The settings and the state of an outfall or ghost, or the ones it starts with. The latch of a ghost is never on.
 ---@param entity LuaEntity
 ---@return LatchView

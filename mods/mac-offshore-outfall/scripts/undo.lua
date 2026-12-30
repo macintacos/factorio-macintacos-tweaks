@@ -12,6 +12,11 @@ local outfall = entities.kind(constants.entity)
 
 -- storage.removed[player_index][place] = config    what was removed since the last tick
 
+--- Makes room in the storage for what isn't there yet.
+function undo.init()
+  storage.removed = storage.removed or {}
+end
+
 local function place_of(surface_index, position)
   return surface_index .. ":" .. position.x .. ":" .. position.y
 end

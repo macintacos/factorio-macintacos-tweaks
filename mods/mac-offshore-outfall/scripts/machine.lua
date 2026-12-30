@@ -33,6 +33,11 @@ end
 
 -- storage.waking[unit_number] = entity    switched back on, starting next tick
 
+--- Makes room in the storage for what isn't there yet.
+function machine.init()
+  storage.waking = storage.waking or {}
+end
+
 --- Starts or stops an outfall for its latch, and says in its status why it stands still.
 ---@param entity LuaEntity
 ---@param is_held_off boolean
