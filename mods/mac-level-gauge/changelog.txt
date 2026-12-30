@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.9.1
+Date: 2026-12-30
+  Bugfixes:
+    - Fixed that the game stopped with an error when a color was moved down right after typing a percentage that made its level the lowest.
+---------------------------------------------------------------------------------------------------
 Version: 0.9.0
 Date: 2026-12-29
   Changes:

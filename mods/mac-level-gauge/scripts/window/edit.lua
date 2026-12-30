@@ -76,7 +76,7 @@ local BUTTONS = {
   end,
 }
 BUTTONS.down = function(config, band, chosen)
-  return BUTTONS.up(config, band - 1, chosen)
+  return band > 1 and BUTTONS.up(config, band - 1, chosen) or chosen
 end
 
 -- A slider stops at the levels above and below, so that rows don't change places while somebody drags.

@@ -306,6 +306,27 @@ return function(env)
     send("enter", rows.from2)
     equal(levels(), "0 red, 70 green, 80 yellow", "the rows are put in order after that")
     equal(rows.from2.text .. " " .. rows.from3.text, "70 80", "and show that")
+
+    -- The arrows were enabled for the places from before the typing.
+    settings.write(edited, settings.defaults())
+    handlers[defines.events.on_blueprint_settings_pasted]({ entity = edited })
+    send("text", rows.from1, "40")
+    send("click", rows.move2.down)
+    equal(
+      levels(),
+      "30 yellow, 40 red, 70 green",
+      "a color can't move down from a level that became the lowest"
+    )
+    settings.write(edited, settings.defaults())
+    handlers[defines.events.on_blueprint_settings_pasted]({ entity = edited })
+    send("text", rows.from3, "20")
+    send("click", rows.move2.up)
+    equal(
+      levels(),
+      "0 red, 20 green, 30 yellow",
+      "a color can't move up from a level that became the highest"
+    )
+
     local ends = content.reading.ends
     for formula, amount in pairs({
       ["12k"] = 12000,
