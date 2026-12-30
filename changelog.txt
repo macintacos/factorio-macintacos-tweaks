@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.0
+Date: 2026-12-29
+  Features:
+    - Added the level gauge, a one by four tile display for the circuit network. A display of 100 large pixels and a brass slider show how full something is, and the colour changes at three thresholds you set.
+    - Pick a ready-made colour for each threshold, mix your own, or use the colour of a signal or fluid.
+    - The gauge needs 5 kW of power.
+    - Gauges that nobody is looking at take no time to update.
+    - The gauge works in blueprints with parameters, and stands upright or lies on its side.
+  Changes:
+    - The Cybersyn station blueprints have a level gauge. They need this version of the mod.
+    - The item requester stations have four boxes per wagon instead of six.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.1
 Date: 2026-12-27
   Graphics:

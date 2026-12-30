@@ -2,6 +2,8 @@ if not script.test_arg then
   return
 end
 
+local gauge_tests = require("gauge")
+
 local OUTFALL = "mac-offshore-outfall"
 local DIRECTIONS = {
   north = { defines.direction.north, 0, -1 },
@@ -341,7 +343,7 @@ script.on_event(defines.events.on_tick, function(event)
     player = game.players[1]
     surface = game.create_surface("mac-tweaks-tests")
     surface.generate_with_lab_tiles = true
-    surface.request_to_generate_chunks({ 0, 0 }, 9)
+    surface.request_to_generate_chunks({ 0, 0 }, 16)
     surface.request_to_generate_chunks({ 1000, 1000 }, 1)
     surface.force_generate_chunk_requests()
     player.force.character_reach_distance_bonus = 2000
@@ -351,6 +353,7 @@ script.on_event(defines.events.on_tick, function(event)
     player.teleport({ -245, -205 }, surface)
     player.force.create_ghost_on_entity_death = true
     tests()
+    gauge_tests({ check = check, equal = equal, at = at, surface = surface, player = player })
   end
   local now, last = event.tick - start, 0
   for _, step in pairs(steps) do

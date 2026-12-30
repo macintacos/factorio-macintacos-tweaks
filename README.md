@@ -36,6 +36,53 @@ For example, connect a storage tank, then set the latch to switch on above 20,00
 
 If you use both, the outfall runs only when the latch is on and the **Enable if** condition is met. Latch settings are kept by blueprints, copy and paste, and undo.
 
+## Level gauge
+
+<p>
+  <img src="docs/gauge.webp" alt="A gauge fills up, changes from red to yellow to green, lets off steam and empties again" height="440">
+  <img src="docs/gauge-lying.webp" alt="The same on a gauge that lies on its side" width="440">
+</p>
+
+Shows how full something is, in a colour you can read from across the base. Connect it to a chest, a tank or a whole train station.
+
+- It takes up one by four tiles. It stands upright, or lies on its side if you rotate it before you place it, and always fills upwards or to the right.
+- Connect a red or green wire to the two terminals, at the foot of an upright gauge and next to the lamp of a lying one. If you connect both, the gauge adds them together.
+- The display has 100 large pixels, one for every percent. The brass slider rides along at the level, and the small tags on the rail mark your thresholds.
+- A new colour climbs the display row by row. While the level rises or falls, arrows run through the pixels in that direction. When the gauge fills up, a flash runs to the top and the relief valve lets off steam.
+- The lamp on top turns like a warning light while the level is in the lowest range.
+- It needs 5 kW of power and goes dark without it. It glows at night, and it never sends anything to the circuit network.
+- It only does its work while it is on somebody's screen, and jumps to the right level just before it comes into view. So you can build as many as you like.
+- It unlocks together with the display panel, which is the Circuit network technology in the base game.
+- It costs 4 iron plates, 10 copper cables and 4 electronic circuits.
+
+![Gauges at different levels, by day and by night. The last two use other colours.](docs/gauges.jpg)
+
+### Settings
+
+![The window of a level gauge](docs/gauge-window.png)
+
+- **Reading** is the signal to measure, and the amounts at the top and the bottom of the scale. **Empty at** can be negative, for a wire that carries what is still missing. It can also be higher than **Full at**, to count backwards.
+- **Colours** has three thresholds, called Great, OK and Low. The whole gauge takes the colour of the highest one it has reached, and stays dark below all of them.
+- The square in each row is the colour that threshold uses. Click it to change it: take one of the ready-made colours, mix your own, or use the colour of a signal or fluid. The gauge changes as you go.
+- Untick a threshold to leave it out.
+
+Blueprints, copy and paste, and undo keep the settings. In a parametrised blueprint you can use a parameter for the signal and for both amounts.
+
+## Blueprints
+
+![A station for iron ore with a level gauge above its combinators](docs/station.jpg)
+
+`blueprints/` has train stations for [Project Cybersyn](https://mods.factorio.com/mod/cybersyn), for one locomotive and two wagons. When you place one, it asks for the item or fluid and the train limit, and works out all amounts from that. A level gauge beside the combinators shows how full the station is. When the boxes or tanks are across the track, the gauge is on their side.
+
+| File | Station |
+| --- | --- |
+| `cybersyn-stations-book.txt` | All of the ones below in one blueprint book |
+| `cybersyn-item-provider.txt`, `cybersyn-item-requester.txt` | Boxes on the same side as the train stop |
+| `cybersyn-fluid-provider.txt`, `cybersyn-fluid-requester.txt` | The same for fluids, with eight tanks |
+| `…-opposite.txt` | The boxes or tanks across the track from the train stop |
+
+Copy the text of a file, then use **Import string** in the game.
+
 ## Install
 
 Clone this repo into your mods folder, then restart Factorio. On Linux:
@@ -57,7 +104,7 @@ To update, run `git pull` in that folder and restart Factorio. You can add the m
 Each addition has its own folder in `features/`, loaded from `data.lua`, `data-final-fixes.lua` and `control.lua`.
 
 - `tests/run.sh` runs the tests in a headless copy of the game. Give it a save to test with that save and your own mods.
-- `art/render.sh` rebuilds the sprites. They are modelled in Python with Blender, then `grade.py` pulls out the contrast and edges.
+- `art/render.sh` rebuilds the sprites. They are modelled in Python with Blender, then `grade.py` pulls out the contrast and edges. Add `outfall` or `gauge` to rebuild only one of them.
 
 ## License
 
