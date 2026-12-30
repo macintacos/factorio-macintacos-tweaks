@@ -229,7 +229,7 @@ class Outfall:
         if not icon:
             parts.repairs(model, plan)
         parts.pilings(model, plan)
-        parts.inlets(model, plan)
+        parts.inlets(model)
         dome_top = parts.domes(model, plan)
         self._rocker: Rocker | None = None
         if not icon:

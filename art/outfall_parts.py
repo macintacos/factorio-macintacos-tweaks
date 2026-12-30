@@ -285,7 +285,7 @@ def pilings(model: Model, plan: Plan) -> None:
     )
 
 
-def inlets(model: Model, plan: Plan) -> None:
+def inlets(model: Model) -> None:
     """Inlets, sized to the game's pipe."""
     view, place = model.view, model.place
     model.begin("inlet")
