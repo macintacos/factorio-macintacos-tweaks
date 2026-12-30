@@ -270,6 +270,34 @@ return function(env)
     fill_in(defines.events.on_gui_confirmed, "99999999999")
     equal(field.text, "2147483647", "panel: Enter shows the most a wire can carry")
 
+    -- There is only one player here, so an event of the mod stands in for another one.
+    local source = surface.create_entity({
+      name = "entity-ghost",
+      ghost_name = OUTFALL,
+      position = { bwhere.x + 4, bwhere.y },
+      direction = bd[1],
+      force = "player",
+      tags = { [TAG] = both_config },
+    })
+    local pasted = defines.events.on_entity_settings_pasted
+    local function somebody_pastes()
+      handlers[pasted]({
+        source = source,
+        destination = ghost_outfall,
+        player_index = player.index + 1,
+      })
+    end
+    fill_in(defines.events.on_gui_text_changed, "-")
+    somebody_pastes()
+    equal(field.text, "-", "panel: others leave half a number alone")
+    equal(field.style.name, "invalid_value_textfield", "panel: which stays red")
+    fill_in(defines.events.on_gui_confirmed, "-")
+    equal(field.text, "0", "panel: Enter shows the number that came from somebody else")
+    fill_in(defines.events.on_gui_text_changed, "00")
+    somebody_pastes()
+    equal(field.text, "00", "panel: others leave the same number alone")
+    source.destroy()
+
     local somebody_else = player.index + 1
     field.text = "5"
     latch_panel.refresh(ghost_outfall, { config = LATCH, on = false }, somebody_else)

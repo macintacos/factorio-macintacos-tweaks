@@ -60,7 +60,7 @@ local function on_pasted(event)
   end
   if outfall.is_either(source) then
     latches.set(destination, util.table.deepcopy(latches.view(source).config))
-    panel.refresh(destination, latches.view(destination))
+    panel.refresh(destination, latches.view(destination), event.player_index)
   end
   if outfall.is_built(destination) then
     refresh(destination)
@@ -73,7 +73,7 @@ local function on_blueprint_pasted(event)
     local config = event.tags and event.tags[constants.tag]
     latches.set(entity, latch.sanitize(config))
     refresh(entity)
-    panel.refresh(entity, latches.view(entity))
+    panel.refresh(entity, latches.view(entity), event.player_index)
   end
 end
 
@@ -193,7 +193,7 @@ local function on_gui_changed(event)
   if entity and config then
     latches.set(entity, config)
     local is_typing = event.name == defines.events.on_gui_text_changed
-    panel.refresh(entity, latches.view(entity), is_typing and event.player_index or nil)
+    panel.refresh(entity, latches.view(entity), event.player_index, is_typing)
   end
 end
 

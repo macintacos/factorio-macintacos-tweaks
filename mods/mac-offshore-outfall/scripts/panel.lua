@@ -69,7 +69,8 @@ local function show_state(content, is_used, on)
   content.latch_state.status_text.caption = { "mac-outfall.state-" .. state }
 end
 
-local function show(content, view, keep_text)
+-- keeps_text(field, constant) says whether to leave the text of a number field alone.
+local function show(content, view, keeps_text)
   local config = view.config
   show_state(content, config.enabled, view.on)
   content.use_latch.state = config.enabled
@@ -77,7 +78,7 @@ local function show(content, view, keep_text)
     local row, condition = content.conditions[name], config[name]
     row.watched_signal.elem_value = condition.signal
     row.comparison.selected_index = comparator_index[condition.comparator]
-    if not keep_text then
+    if not (keeps_text and keeps_text(row.threshold, condition.constant)) then
       row.threshold.text = tostring(condition.constant)
       number_field.mark(row.threshold, true)
     end
@@ -154,13 +155,25 @@ local function for_each_viewer(entity, callback)
   end
 end
 
---- Shows new settings to everyone who has this outfall open.
+-- Whether a text already comes to this number, or can't be read yet, because somebody is typing it.
+local function can_stay(field, constant)
+  local number = tonumber(field.text)
+  return number == nil or signals.to_amount(number) == constant
+end
+
+--- Shows new settings to everyone who has this outfall open. Nobody loses what they are typing to somebody else.
 ---@param entity LuaEntity
 ---@param view LatchView
----@param editor_index? uint32 the player who is typing, whose text fields are left alone
-function panel.refresh(entity, view, editor_index)
+---@param editor_index? uint32 the player who changed them
+---@param is_typing? boolean whether that player is still typing
+function panel.refresh(entity, view, editor_index, is_typing)
   for_each_viewer(entity, function(content, player)
-    show(content, view, player.index == editor_index)
+    show(content, view, function(field, constant)
+      if player.index == editor_index then
+        return is_typing
+      end
+      return can_stay(field, constant)
+    end)
   end)
 end
 
