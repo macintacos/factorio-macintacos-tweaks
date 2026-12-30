@@ -168,7 +168,7 @@ def _edge_bolts(model: Model, start: Vector, end: Vector) -> None:
     out = Vector((along.y, -along.x, 0)).normalized()
     count = max(2, int(along.length / 0.19))
     for i in range(count):
-        model.bolt(start + along * ((i + 0.5) / count), out, "brass", 0.020, 0.018)
+        model.bolt(start + along * ((i + 0.5) / count), out, "steel", 0.020, 0.018)
 
 
 def _deck_side(model: Model, corners: tuple[Vector, Vector, Vector, Vector]) -> None:
@@ -224,7 +224,7 @@ def _deck_side(model: Model, corners: tuple[Vector, Vector, Vector, Vector]) -> 
             24,
             bevel=0.008,
         )
-        model.bolts(at + out * 0.022, out, 0.09, 8, "brass", 0.012, 0.012)
+        model.bolts(at + out * 0.022, out, 0.09, 8, "steel", 0.012, 0.012)
 
 
 def repairs(model: Model, plan: Plan) -> None:
@@ -598,7 +598,7 @@ def basin(model: Model, plan: Plan) -> None:
         UP,
         RADIUS + 0.065,
         30,
-        "brass",
+        "steel",
         0.018,
         0.018,
     )
@@ -775,8 +775,8 @@ def sluice_gate(model: Model, plan: Plan) -> None:
             bevel=0.016,
         )
         model.box((side * pw, yg, level(0.03)), (0.19, 0.20, 0.06), "dark", bevel=0.014)
-        model.bolt((side * pw, yg + 0.06, level(0.40)), FORWARD, "brass", 0.022, 0.02)
-        model.bolt((side * pw, yg - 0.06, level(0.40)), BACK, "brass", 0.022, 0.02)
+        model.bolt((side * pw, yg + 0.06, level(0.40)), FORWARD, "steel", 0.022, 0.02)
+        model.bolt((side * pw, yg - 0.06, level(0.40)), BACK, "steel", 0.022, 0.02)
     model.box((0, yg, zc - 0.012), (2 * pw + 0.15, 0.10, 0.105), "ocher", bevel=0.010)
     for side in (-1, 1):
         model.box(
@@ -908,7 +908,7 @@ def wheel(model: Model, plan: Plan) -> Object:
         model.bolt(
             (math.cos(a) * (RADIUS - 0.085), math.sin(a) * (RADIUS - 0.085), 0.042),
             UP,
-            "dark",
+            "iron",
             0.019,
             0.016,
             parent=axle,
@@ -959,7 +959,7 @@ def wheel(model: Model, plan: Plan) -> Object:
         axle,
         bevel=0.008,
     )
-    model.bolts((0, 0, 0.066), UP, 0.165, 6, "dark", 0.015, 0.016, parent=axle)
+    model.bolts((0, 0, 0.066), UP, 0.165, 6, "iron", 0.015, 0.016, parent=axle)
     return axle
 
 
@@ -1110,7 +1110,7 @@ def _control_cabinet(model: Model) -> None:
             model.bolt(
                 q + Vector((x, front * 0.17, DECK + z)),
                 (0, front, 0),
-                "brass",
+                "steel",
                 0.018,
                 0.014,
             )
@@ -1139,7 +1139,7 @@ def _connector_plates(model: Model) -> None:
         model.box(q + Vector((0, 0, 0.02)), (0.48, 0.66, 0.04), "dark", bevel=0.012)
         for x in (-0.20, 0.20):
             for y in (-0.29, 0.29):
-                model.bolt(q + Vector((x, y, 0.04)), UP, "brass", 0.020, 0.018)
+                model.bolt(q + Vector((x, y, 0.04)), UP, "steel", 0.020, 0.018)
         if side == near:
             model.box(
                 q + Vector((-side * 0.10, 0, 0.24)),

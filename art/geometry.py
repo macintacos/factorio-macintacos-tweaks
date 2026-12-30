@@ -336,9 +336,7 @@ class Model:
     ) -> None:
         """A circle of bolts on washers. Large circles have lost a few of theirs."""
         _, u, v = frame(axis)
-        washers, heads = ("iron", "iron") if parent else ("dark", material)
-        if heads == "brass":
-            heads = "steel"
+        washers = "iron" if parent else "dark"
         for i in range(count):
             lost = self.dice.random() < 0.09
             wear = 1.0 if parent else self.dice.uniform(0.86, 1.14)
@@ -349,7 +347,7 @@ class Model:
             washer = [(-0.01, size * 1.25), (0.003, size * 1.25)]
             head = [(0, size * wear), (height * 0.7, size * wear), (height, size * 0.7)]
             self.lathe(washer, washers, p, axis, 12, parent)
-            self.lathe(head, heads, p, axis, 6, parent)
+            self.lathe(head, material, p, axis, 6, parent)
 
     def bolt(
         self,
