@@ -53,7 +53,9 @@ When only the code should change, prove that the pictures stay the same:
 - **Pack scripts:** pack the same frames with the old and the new code. The files have to
   be identical.
 - **Models:** render a small frame with both, with `--threads 1`. The pixels have to be
-  identical. The files never are, because Blender writes the render time into them.
+  identical. The files never are, because Blender writes the render time into them. The
+  passes `slider` and `tag` of the gauge are an exception: a few of their pixels differ
+  from run to run. Render those several times with both, and compare the sets.
 
 The type checker skips calls into Blender, NumPy, Pillow and SciPy, so a wrong argument
 only shows when a script runs.
