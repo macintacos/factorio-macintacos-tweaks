@@ -1,11 +1,11 @@
 --- Unlocking a recipe by research.
 
-local M = {}
+local unlock = {}
 
 --- Unlocks a recipe together with another one, wherever other mods have put that. Belongs in data-final-fixes.
 ---@param name string
 ---@param companion string the recipe to follow
-function M.together(name, companion)
+function unlock.together(name, companion)
   local unlocked_by_technology = false
   for _, technology in pairs(data.raw.technology) do
     local effects = technology.effects or {}
@@ -24,4 +24,4 @@ function M.together(name, companion)
     or (followed ~= nil and followed.enabled ~= false)
 end
 
-return M
+return unlock

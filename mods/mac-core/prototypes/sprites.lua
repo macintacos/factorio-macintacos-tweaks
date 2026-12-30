@@ -1,6 +1,6 @@
 --- Sprite sheets, described by the sprites.lua that the art scripts write.
 
-local M = {}
+local sprites = {}
 
 ---@class SheetSize
 ---@field width integer
@@ -15,7 +15,7 @@ local M = {}
 ---@param sizes table<string, SheetSize>
 ---@param priority data.SpritePriority
 ---@return fun(name: string, extra?: table): table
-function M.sheets(folder, sizes, priority)
+function sprites.sheets(folder, sizes, priority)
   return function(name, extra)
     local sheet = table.deepcopy(sizes[name])
     sheet.filename = folder .. name .. ".png"
@@ -27,4 +27,4 @@ function M.sheets(folder, sizes, priority)
   end
 end
 
-return M
+return sprites

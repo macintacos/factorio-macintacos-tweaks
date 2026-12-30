@@ -1,6 +1,6 @@
 --- Telling one kind of building from everything else.
 
-local M = {}
+local entities = {}
 
 ---@class EntityKind
 ---@field is_built fun(entity?: LuaEntity): TypeGuard<LuaEntity>
@@ -10,7 +10,7 @@ local M = {}
 --- Checks for the building with this name. All of them take nil and entities that are gone.
 ---@param name string
 ---@return EntityKind
-function M.kind(name)
+function entities.kind(name)
   local function is_built(entity)
     return entity ~= nil and entity.valid and entity.name == name
   end
@@ -29,4 +29,4 @@ function M.kind(name)
   }
 end
 
-return M
+return entities

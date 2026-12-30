@@ -1,13 +1,13 @@
 --- Colors, in the forms the game takes them: { r, g, b } or { r = , g = , b = }, from 0 to 1 or from 0 to 255.
 
-local M = {}
+local colors = {}
 
 --- The three channels of a color, from 0 to 1.
 ---@param color Color
 ---@return float r
 ---@return float g
 ---@return float b
-function M.channels(color)
+function colors.channels(color)
   local r, g, b =
     color.r or color[1] or 0, color.g or color[2] or 0, color.b or color[3] or 0
   if r > 1 or g > 1 or b > 1 then
@@ -16,4 +16,4 @@ function M.channels(color)
   return r, g, b
 end
 
-return M
+return colors
