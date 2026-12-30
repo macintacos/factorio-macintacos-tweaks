@@ -1,9 +1,9 @@
 -- Tests of the level gauge. What it shows is read back from the objects it draws.
 
 local bands = require("__mac-level-gauge__.scripts.bands")
+local handlers = require("__mac-level-gauge__.scripts.gauge").events
 local palette = require("__mac-level-gauge__.scripts.palette")
 local settings = require("__mac-level-gauge__.scripts.settings")
-local window = require("__mac-level-gauge__.scripts.window")
 
 local GAUGE = "mac-level-gauge"
 local RED, GREEN =
@@ -167,8 +167,8 @@ return function(env)
   equal(control.sections_count, 5, "a new gauge gets its settings")
   at(15, function()
     equal(status(new), "mac-gauge.no-signal", "a new gauge asks for a signal")
+    equal(shown(new).lights, 0, "a new gauge is dark")
   end)
-  equal(shown(new).lights, 0, "a new gauge is dark")
 
   -- Levels and thresholds --------------------------------------------------------------------------------------------
   local cases = {
@@ -235,7 +235,7 @@ return function(env)
 
   -- Nothing to read ---------------------------------------------------------------------------------------------------
   local loose, loose_source = rig(0, -500, 0)
-  local both, both_source = rig(200)
+  local both = rig(200)
   local more = source({ both.position.x + 5, both.position.y }, 300)
   connect(both, more, GREEN)
   at(SETTLED, function()
@@ -256,7 +256,11 @@ return function(env)
     equal(status(loose), "mac-gauge.no-wire", "says that it isn't connected")
     equal(shown(loose).lights, 0, "dark without a wire")
     equal(shown(loose).lamp, "off", "lamp off without a wire")
-    check(both_source.valid, "the other gauge is untouched")
+    equal(
+      status(both),
+      "mac-gauge.level-half-full 50",
+      "the other gauge still shows its level"
+    )
   end)
 
   -- Changes: up, down and back ----------------------------------------------------------------------------------------
@@ -576,6 +580,35 @@ return function(env)
     )
   end)
 
+  local undone = rig(500)
+  at(140, function()
+    undone.copy_settings(original, player)
+  end)
+  at(142, function()
+    equal(shown(undone).tags, 2, "shows what was pasted")
+    player.undo_redo_stack.undo()
+  end)
+  at(144, function()
+    equal(shown(undone).tags, 3, "shows its own settings again when the paste is undone")
+    player.undo_redo_stack.redo()
+  end)
+  at(146, function()
+    equal(shown(undone).tags, 2, "shows what was pasted when it is redone")
+  end)
+
+  -- The mod of the measured signal is removed ----------------------------------------------------------------------------
+  local orphan = rig(500)
+  fill(orphan, 4, 1, { type = "virtual", name = "signal-cyan" }, 42)
+  for index = 1, 2 do
+    orphan.get_or_create_control_behavior().get_section(index).clear_slot(1)
+  end
+  reload(orphan)
+  equal(
+    slots(orphan),
+    "- - - - signal-red=0 - signal-cyan=42 - signal-green=70 -",
+    "keeps its levels without a signal to measure"
+  )
+
   -- Window ------------------------------------------------------------------------------------------------------------
   local function window_of(entity)
     player.opened = entity
@@ -651,15 +684,35 @@ return function(env)
     player.opened = nil
   end)
 
+  -- The game closes a window without an event when its player dies or becomes a spectator.
+  at(4 * SETTLED + 60, function()
+    window_of(new)
+    player.set_controller({ type = defines.controllers.spectator })
+    equal(player.opened, nil, "a spectator has no window open")
+  end)
+  at(4 * SETTLED + 75, function()
+    equal(player.gui.screen.mac_gauge, nil, "the window closes when the player dies")
+    player.set_controller({ type = defines.controllers.god })
+    player.create_character()
+  end)
+
   -- Levels in the window ----------------------------------------------------------------------------------------------
-  -- Mods can't send clicks to each other, so this calls what the mod itself calls when they arrive.
-  local edited, edited_source = rig(640, 0, 1000)
+  -- Mods can't send clicks to each other, so this calls the mod's own handlers, with the storage of the tests here. A
+  -- ghost is all they need for that. A gauge would get a second lamp.
+  local edited = surface.create_entity({
+    name = "entity-ghost",
+    ghost_name = GAUGE,
+    position = { 276.5, 50 },
+    force = "player",
+  })
+  settings.write(edited, settings.defaults())
   local function config_of(entity)
     return settings.read(entity) --[[@as GaugeConfig]]
   end
   at(125, function()
     local panel = window_of(edited)
     local content = panel.scroll.content
+    storage.viewers = { [player.index] = edited }
     local function send(name, element, value)
       if name == "text" then
         element.text = value
@@ -675,14 +728,11 @@ return function(env)
         enter = defines.events.on_gui_confirmed,
         pick = defines.events.on_gui_elem_changed,
       }
-      local config, typing_in = window.edit(
-        { name = events[name], element = element, player_index = player.index },
-        config_of(edited)
-      )
-      if config then
-        settings.write(edited, config)
-        window.refresh(player, config_of(edited), nil, typing_in)
-      end
+      handlers[events[name]]({
+        name = events[name],
+        element = element,
+        player_index = player.index,
+      })
     end
     local function levels()
       local list = {}
@@ -778,7 +828,7 @@ return function(env)
 
     -- Numbers
     settings.write(edited, settings.defaults())
-    window.refresh(player, config_of(edited))
+    handlers[defines.events.on_blueprint_settings_pasted]({ entity = edited })
     send("slide", rows.slider2, 90)
     equal(levels(), "0 red, 69 yellow, 70 green", "a slider stops at the level above")
     send("slide", rows.slider3, 5)
@@ -854,7 +904,6 @@ return function(env)
     send("pick", same, { type = "item", name = "iron-plate" })
     equal(config_of(edited).bands[chosen].signal.name, "water", "an item has no color")
     player.opened = nil
-    edited_source.destroy()
     edited.destroy()
   end)
 

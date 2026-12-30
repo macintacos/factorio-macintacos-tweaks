@@ -65,10 +65,13 @@ function window.is_ours(element)
 end
 
 --- Whether an element is a gauge's window itself.
----@param element? LuaGuiElement
+---@param element any what an event or player.opened says
 ---@return boolean
 function window.is_window(element)
-  return element ~= nil and element.valid and element.name == layout.FRAME
+  return element ~= nil
+    and element.object_name == "LuaGuiElement"
+    and element.valid
+    and element.name == layout.FRAME
 end
 
 -- Showing ------------------------------------------------------------------------------------------------------------

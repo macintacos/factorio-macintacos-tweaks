@@ -147,11 +147,12 @@ end
 ---@param typing_in? LuaGuiElement the text field somebody is typing in at the moment, which is left alone
 local function refresh_viewers(entity, typing_in)
   for player_index, open in pairs(storage.viewers) do
-    if open == entity then
+    local player = open == entity and game.get_player(player_index)
+    if player then
       local record = entity.type ~= "entity-ghost" and storage.gauges[entity.unit_number]
         or nil
       window.refresh(
-        game.players[player_index],
+        player,
         settings.read(entity) or settings.defaults(),
         record,
         typing_in
@@ -181,10 +182,13 @@ local function on_tick(event)
   end
   if tick % READ_EVERY == 0 then
     for player_index, entity in pairs(storage.viewers) do
-      local player = game.players[player_index]
-      if not entity.valid then
+      -- The game doesn't say so when a window is closed because its player died, left or was removed.
+      local player = game.get_player(player_index)
+      if not (player and entity.valid and window.is_window(player.opened)) then
         storage.viewers[player_index] = nil
-        window.close(player)
+        if player then
+          window.close(player)
+        end
       elseif entity.type ~= "entity-ghost" then
         window.show_level(player, storage.gauges[entity.unit_number])
       end
@@ -251,6 +255,20 @@ local function on_pasted(event)
   end
 end
 
+-- Undoing a paste changes the slots without any other event.
+local function on_undo(event)
+  for _, action in pairs(event.actions) do
+    local target = action.type == "copy-entity-settings" and action.target
+    if target and target.name == ENTITY then
+      local surface = game.get_surface(action.surface_index)
+      local entity = surface and surface.find_entity(ENTITY, target.position)
+      if entity then
+        on_changed({ entity = entity })
+      end
+    end
+  end
+end
+
 -- Window -------------------------------------------------------------------------------------------------------------
 
 local function on_gui_opened(event)
@@ -267,6 +285,7 @@ local function on_gui_opened(event)
   if moved then
     settings.write(entity, config)
     record = record and refresh(entity)
+    refresh_viewers(entity)
   end
   window.open(game.players[event.player_index], entity, config, record)
 end
@@ -328,6 +347,8 @@ local handlers = {
   [defines.events.on_blueprint_settings_pasted] = on_changed,
   [defines.events.on_pre_entity_settings_pasted] = on_before_paste,
   [defines.events.on_entity_settings_pasted] = on_pasted,
+  [defines.events.on_undo_applied] = on_undo,
+  [defines.events.on_redo_applied] = on_undo,
   [defines.events.on_gui_opened] = on_gui_opened,
   [defines.events.on_gui_closed] = on_gui_closed,
   [defines.events.on_gui_click] = on_gui_changed,

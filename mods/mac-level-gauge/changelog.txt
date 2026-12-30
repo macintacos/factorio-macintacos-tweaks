@@ -6,6 +6,11 @@ Date: 2026-12-29
     - While a gauge can't show a level, its window says what to do about it.
     - The arrows that move a color are larger and side by side, and nothing in the window moves when a reading comes or goes.
     - The ready-made colors have tooltips with their names.
+  Bugfixes:
+    - Fixed that a gauge kept showing pasted settings after the paste was undone.
+    - Fixed that the window stayed open for good when the player died.
+    - Fixed that a gauge lost all its levels when the mod of the measured signal was removed.
+    - Fixed that the window of another player could mix up the levels when somebody opened the same gauge.
 ---------------------------------------------------------------------------------------------------
 Version: 0.7.1
 Date: 2026-12-29

@@ -34,6 +34,8 @@ local settings = {}
 local MARKER = "signal-info"
 local CUSTOM = { type = "virtual", name = "signal-white" }
 local FIRST_BAND = 3
+-- The ends of the scale, unless somebody sets other ones.
+local EMPTY, FULL = 0, 1000
 
 ---@param color GaugeColor
 ---@return integer
@@ -86,8 +88,8 @@ end
 function settings.defaults()
   return add_colors({
     signal = nil,
-    empty = 0,
-    full = 1000,
+    empty = EMPTY,
+    full = FULL,
     bands = {
       { signal = { type = "virtual", name = "signal-red" }, from = 0 },
       { signal = { type = "virtual", name = "signal-yellow" }, from = 30 },
@@ -127,10 +129,9 @@ function settings.read(entity)
   end
   local signal, full = read_slot(control.get_section(1), 1)
   local _, empty = read_slot(control.get_section(2), 1)
-  if not (full and empty) then
-    return nil
-  end
-  local config = { signal = signal, empty = empty, full = full, bands = {} }
+  -- The game empties the slots of a signal whose mod is gone, and its amounts go with it.
+  local config =
+    { signal = signal, empty = empty or EMPTY, full = full or FULL, bands = {} }
   for index = FIRST_BAND, math.min(control.sections_count, FIRST_BAND + constants.max_levels - 1) do
     local section = control.get_section(index)
     local color_signal, from = read_slot(section, 1)
