@@ -56,9 +56,8 @@ local function prepare_field()
 
   player.force.character_reach_distance_bonus = 2000
   player.force.create_ghost_on_entity_death = true
-  if not player.character then
-    player.set_controller({ type = defines.controllers.god })
-  end
+  -- The suites put water where they like, which a character wouldn't survive.
+  player.set_controller({ type = defines.controllers.god })
   player.teleport({ -245, -205 }, surface)
   return surface, player
 end

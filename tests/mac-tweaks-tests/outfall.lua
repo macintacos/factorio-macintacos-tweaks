@@ -422,8 +422,31 @@ return function(env)
     equal(both.disabled_by_script, false, "Set wins when both hold")
   end)
 
+  -- The latch panel ---------------------------------------------------------------------------------------------------
+  at(100, function()
+    player.opened = both
+    local panel = player.gui.relative.mac_outfall_latch
+    check(panel, "opens the latch panel next to the outfall's window")
+    if panel then
+      local content = panel.content
+      local conditions = content.conditions
+      equal(content.use_latch.state, true, "panel: the latch is in use")
+      equal(conditions.set.watched_signal.elem_value.name, "signal-A", "panel: signal")
+      equal(conditions.set_label.enabled, true, "panel: a used condition isn't gray")
+      equal(content.latch_state.visible, true, "panel: shows the state")
+    end
+    player.opened = nil
+    equal(player.gui.relative.mac_outfall_latch, nil, "closes the latch panel again")
+
+    player.opened = switched
+    local label = player.gui.relative.mac_outfall_latch.content.conditions.set_label
+    equal(label.enabled, false, "panel: an unused condition is gray")
+    switched.copy_settings(both, player)
+    equal(label.enabled, true, "an open panel shows pasted settings")
+    player.opened = nil
+  end)
+
   -- Death ---------------------------------------------------------------------------------------------------------------
-  -- (Copy and paste and the panel need a real client: test mode sends neither event.)
   at(110, function()
     local copy = latched.clone({ position = { lwhere.x + 4, lwhere.y } })
     check(copy and copy.disabled_by_script, "a clone keeps the latch and its state")
