@@ -34,7 +34,7 @@ end
 
 local function on_tick(event)
   local tick = event.tick
-  records.update(tick)
+  records.update(tick, storage.viewers)
   if tick % SHOW_EVERY == 0 then
     for player_index, entity in pairs(storage.viewers) do
       -- The game doesn't say so when a window is closed because its player died, left or was removed.

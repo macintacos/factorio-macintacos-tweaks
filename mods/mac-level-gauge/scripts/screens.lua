@@ -51,7 +51,8 @@ function screens.remove(record)
 end
 
 -- Lists the areas on all screens, in the form of storage.views.
-local function views()
+---@param open GaugeRecord[]
+local function views(open)
   local list, count = {}, 0
   for _, player in pairs(game.connected_players) do
     -- The map only shows icons.
@@ -68,26 +69,22 @@ local function views()
       count = count + 5
     end
   end
-  for _, entity in pairs(storage.viewers) do
+  for _, record in ipairs(open) do
     -- An open window has a live picture of its gauge, wherever the player looks.
-    local record = entity.valid
-      and entity.unit_number
-      and storage.gauges[entity.unit_number]
-    if record then
-      local position = entity.position
-      local x, y = math.floor(position.x / AREA), math.floor(position.y / AREA)
-      list[count + 1], list[count + 2], list[count + 3], list[count + 4], list[count + 5] =
-        x, y, x, y, record.surface_index
-      count = count + 5
-    end
+    local position = record.entity.position
+    local x, y = math.floor(position.x / AREA), math.floor(position.y / AREA)
+    list[count + 1], list[count + 2], list[count + 3], list[count + 4], list[count + 5] =
+      x, y, x, y, record.surface_index
+    count = count + 5
   end
   return list, count
 end
 
 --- Finds the gauges on all screens.
+---@param open GaugeRecord[] the ones whose window somebody has open
 ---@return table<uint64, GaugeRecord>? seen by unit number, or nil if the screens show the same areas as last time
-function screens.look()
-  local list, count = views()
+function screens.look(open)
+  local list, count = views(open)
   local old = storage.views
   local changed = count ~= #old
   for index = 1, count do

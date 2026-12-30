@@ -85,8 +85,12 @@ local function set_seen(record, is_seen)
 end
 
 -- Starts reading the gauges that came onto a screen and stops with the ones that left.
-local function look(tick)
-  local seen = screens.look()
+local function look(tick, viewed)
+  local open = {}
+  for _, entity in pairs(viewed) do
+    open[#open + 1] = entity.valid and records.of(entity) or nil
+  end
+  local seen = screens.look(open)
   if not seen then
     return
   end
@@ -157,9 +161,10 @@ end
 
 --- Does what is due for the gauges on somebody's screen.
 ---@param tick uint32
-function records.update(tick)
+---@param viewed table<uint32, LuaEntity> the gauges and ghosts with an open window, by player
+function records.update(tick, viewed)
   if tick % LOOK_EVERY == 0 then
-    look(tick)
+    look(tick, viewed)
   end
   for unit_number, record in pairs(storage.turns[tick % READ_EVERY]) do
     if record.entity.valid then
