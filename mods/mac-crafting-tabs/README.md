@@ -11,5 +11,8 @@ from this repository.
 | Circuit | [Schall Circuit Group](https://mods.factorio.com/mod/SchallCircuitGroup) | The Cybersyn combinators, after the regular ones |
 | Transport | [RecipeItemSorter](https://mods.factorio.com/mod/RegularRecipeList-Compatible_with_AAI) or [Schall Transport Group](https://mods.factorio.com/mod/SchallTransportGroup) | Solid fuel, rocket fuel, nuclear fuel, fuel cells and the fuels of Krastorio 2, with all their recipes |
 
+The two Schall mods have no release for Factorio 2.1 yet, so for now there is no Circuit
+tab, and the Transport tab only comes from RecipeItemSorter.
+
 Coal, wood, coke, biomass and other things that burn but are mostly ingredients stay where
 they are. [`data-final-fixes.lua`](data-final-fixes.lua) has the list of fuels.
