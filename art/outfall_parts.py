@@ -67,6 +67,8 @@ class Plan:
     def for_view(cls, view: View, *, icon: bool) -> "Plan":
         """Fits the machine to the way it is seen."""
         basin_y = 0.30 if view.lying else 0.32
+        # fluid.py repeats the numbers of the lip, here and for the icon: it can't import
+        # them, as it runs without Blender. Change both, or the jet misses the chute.
         lip_y, lip_half = 1.68 if view.lying else 1.47, 0.66
         dome_x, dome_y, dome_radius = 0.61, -1.06 if view.lying else -1.02, 0.335
         if icon:
