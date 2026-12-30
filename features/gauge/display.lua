@@ -22,7 +22,7 @@ local CLOSE = 0.011
 local SLIDER_STEP = 0.0015
 -- A row that comes on sparkles for a moment. In ticks.
 local SPARKLE = 4
--- A new colour, and the flash on filling up, climb the display row by row.
+-- A new color, and the flash on filling up, climb the display row by row.
 local TICKS_PER_ROW = 1.5
 local FLASH_LENGTH = 10
 -- Once the flash has reached the top, the relief valve lets off some steam.
@@ -94,8 +94,8 @@ end
 
 -- The tints for the lights of a threshold, normally and while they flash. A little of every channel, or pure red and blue
 -- would look dull next to yellow. Black stays black.
-local function tints(colour)
-  local r, g, b = colour.r or colour[1] or 0, colour.g or colour[2] or 0, colour.b or colour[3] or 0
+local function tints(color)
+  local r, g, b = color.r or color[1] or 0, color.g or color[2] or 0, color.b or color[3] or 0
   local least = 0.05 * max(r, g, b)
   return { r = max(r, least), g = max(g, least), b = max(b, least), a = 1 },
     { r = min(1, (r + 1.4) / 2), g = min(1, (g + 1.4) / 2), b = min(1, (b + 1.4) / 2), a = 1 }
@@ -139,11 +139,11 @@ function display.draw(record)
     }
   end
   for _, band in pairs(config.bands) do
-    local colour = band.colour
-    if colour then
-      band.tint, band.flash = tints(colour)
+    local color = band.color
+    if color then
+      band.tint, band.flash = tints(color)
       if config.signal then
-        draw("draw_sprite", "tag", (band.from / 100 - 0.5) * constants.scale_length, { tint = colour })
+        draw("draw_sprite", "tag", (band.from / 100 - 0.5) * constants.scale_length, { tint = color })
       end
     end
   end
@@ -171,7 +171,7 @@ end
 local function lowest_band(config)
   local lowest, count = nil, 0
   for index, band in ipairs(config.bands) do
-    if band.colour then
+    if band.color then
       count = count + 1
       if not lowest or band.from < config.bands[lowest].from then
         lowest = index
@@ -182,13 +182,13 @@ local function lowest_band(config)
 end
 
 local function show_lamp(record, band)
-  local colour = band and record.config.bands[band].colour or nil
-  record.lamp.visible = colour ~= nil
-  record.light.visible = colour ~= nil
-  if colour then
+  local color = band and record.config.bands[band].color or nil
+  record.lamp.visible = color ~= nil
+  record.light.visible = color ~= nil
+  if color then
     record.lamp.animation = place(record, band == lowest_band(record.config) and "alarm" or "lamp", 0)
-    record.lamp.color = colour
-    record.light.color = colour
+    record.lamp.color = color
+    record.light.color = color
   end
 end
 
@@ -225,8 +225,8 @@ local function show_row(record, index)
   local white = flashing or record.sparkles[index] ~= nil
   if row.band ~= band or row.white ~= white then
     row.band, row.white = band, white
-    local colours = record.config.bands[band]
-    object.color = white and colours.flash or colours.tint
+    local colors = record.config.bands[band]
+    object.color = white and colors.flash or colors.tint
   end
   if row.lit == 0 then
     object.visible = true

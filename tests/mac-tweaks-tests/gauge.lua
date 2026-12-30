@@ -97,7 +97,7 @@ return function(env)
             result.lights = result.lights + tonumber(lights)
             result.arrows = name:find("-arrow", 1, true) ~= nil
             local c = object.color
-            result.colour = c.r > 0.5 and c.g > 0.5 and "yellow" or c.r > c.g and c.r > c.b and "red" or c.g > c.b and "green" or "blue"
+            result.color = c.r > 0.5 and c.g > 0.5 and "yellow" or c.r > c.g and c.r > c.b and "red" or c.g > c.b and "green" or "blue"
           end
         elseif name:find("-slider", 1, true) then
           -- Sprites with a number at the end are drawn that many steps further up.
@@ -152,7 +152,7 @@ return function(env)
     at(SETTLED, function()
       local now = shown(gauge)
       equal(now.lights, case[4], name .. ": lights")
-      equal(now.colour, case[5], name .. ": colour")
+      equal(now.color, case[5], name .. ": color")
       equal(now.lamp, case[6], name .. ": lamp")
       equal(now.tags, 3, name .. ": threshold tags")
       equal(status(gauge), case[7], name .. ": status")
@@ -200,13 +200,13 @@ return function(env)
   end)
   at(2 * SETTLED, function()
     equal(shown(changing).lights, 100, "lights after rising")
-    equal(shown(changing).colour, "green", "colour after rising")
+    equal(shown(changing).color, "green", "color after rising")
     check(math.abs(shown(changing).slider - 1) < 0.005, "slider after rising")
     fill(changing_source, 1, 1, IRON, 400)
   end)
   at(3 * SETTLED, function()
     equal(shown(changing).lights, 40, "lights after falling")
-    equal(shown(changing).colour, "yellow", "colour after falling")
+    equal(shown(changing).color, "yellow", "color after falling")
     check(math.abs(shown(changing).slider - 0.4) < 0.005, "slider after falling")
     fill(changing_source, 1, 1, IRON, 405)
   end)
@@ -216,7 +216,7 @@ return function(env)
   end)
   at(3 * SETTLED + 24, function() equal(shown(changing).lights, 41, "a small step switches a light on") end)
 
-  -- The status dot has the colour the user chose, as far as the game has one ----------------------------------------------
+  -- The status dot has the color the user chose, as far as the game has one ----------------------------------------------
   local dots = { ["signal-red"] = "red", ["signal-yellow"] = "yellow", ["signal-green"] = "green", ["signal-cyan"] = "green", ["signal-pink"] = "red" }
   for name, dot in pairs(dots) do
     local gauge = rig(500)
@@ -242,7 +242,7 @@ return function(env)
   at(4 * SETTLED + 11, function()
     local now = shown(unseen)
     equal(now.lights, 100, "shows the right level as soon as somebody looks")
-    equal(now.colour, "green", "right colour as soon as somebody looks")
+    equal(now.color, "green", "right color as soon as somebody looks")
     equal(now.lamp, "lamp", "right lamp as soon as somebody looks")
     check(math.abs(now.slider - 1) < 0.001, "right slider as soon as somebody looks")
     equal(status(unseen), "mac-gauge.level-full 100", "right status as soon as somebody looks")
@@ -312,7 +312,7 @@ return function(env)
   at(SETTLED, function()
     equal(quiet.get_or_create_control_behavior().enabled, false, "switches itself off again")
     equal(quiet_source.get_signal(IRON, RED), 500, "the wire only carries the source's signal")
-    equal(quiet_source.get_signal({ type = "virtual", name = "signal-yellow" }, RED), 0, "colours stay off the wire")
+    equal(quiet_source.get_signal({ type = "virtual", name = "signal-yellow" }, RED), 0, "colors stay off the wire")
   end)
 
   -- Turning, cloning, mining --------------------------------------------------------------------------------------------
@@ -370,7 +370,7 @@ return function(env)
   equal(revived.get_or_create_control_behavior().enabled, false, "still sends nothing after a blueprint")
   at(5, function()
     equal(shown(revived).facing, "east", "a turned blueprint gives a lying gauge")
-    equal(shown(revived).tags, 2, "a threshold without a colour is left out")
+    equal(shown(revived).tags, 2, "a threshold without a color is left out")
   end)
 
   -- Copy and paste ----------------------------------------------------------------------------------------------------
@@ -407,8 +407,8 @@ return function(env)
       equal(content.levels.slider2.slider_value, 30, "window: start of a level")
       equal(content.levels.amount2.caption[2], "3,600", "window: start of a level as an amount")
       equal(content.levels.name2.caption[1], "mac-gauge.level-half-full", "window: name of a level")
-      equal(content.levels.swatch3.colour.style.color.g, 1, "window: colour")
-      equal(content.chooser.visible, false, "window: the colours to choose from open on a click")
+      equal(content.levels.swatch3.color.style.color.g, 1, "window: color")
+      equal(content.chooser.visible, false, "window: the colors to choose from open on a click")
       equal(panel.header.lines.amount.caption[3], "250", "window: measured amount")
       equal(player.opened, player.gui.screen.mac_gauge, "the window can be closed with E")
     end)
@@ -465,7 +465,7 @@ return function(env)
 
     send("click", content.add_level)
     equal(levels(), "0 red, 30 yellow, 50 custom, 70 green", "a new level goes where there is the most room")
-    equal(content.chooser.visible, true, "the colours of a new level are open")
+    equal(content.chooser.visible, true, "the colors of a new level are open")
     equal(content.chooser.tags.band, 3, "the new level is the chosen one")
     equal(content.chooser.palette.preset4.style.name, "mac_gauge_small_swatch_chosen", "lime comes between yellow and green")
     send("click", rows.insert1)
@@ -478,11 +478,11 @@ return function(env)
     equal(levels(), "0 red, 30 yellow, 70 green, 85 cyan", "levels can be removed")
     equal(content.chooser.tags.band, 4, "the chosen level stays chosen when others go")
     send("click", rows.move4.down)
-    equal(levels(), "0 red, 30 yellow, 70 cyan, 85 green", "moving a level swaps the colours")
+    equal(levels(), "0 red, 30 yellow, 70 cyan, 85 green", "moving a level swaps the colors")
     equal(content.chooser.tags.band, 3, "the chosen level stays chosen when it moves")
     send("click", rows.move3.up)
     send("click", rows.remove4)
-    equal(content.chooser.visible, false, "removing the chosen level closes its colours")
+    equal(content.chooser.visible, false, "removing the chosen level closes its colors")
 
     for _ = 1, 9 do
       send("click", content.add_level)
@@ -493,7 +493,7 @@ return function(env)
     equal(rows.insert1.enabled, false, "no more than ten levels in between")
     for index, band in ipairs(config.bands) do
       for other = index + 1, 10 do
-        check(not palette.same(band.colour, config.bands[other].colour), "new levels get colours of their own: " .. index .. " and " .. other)
+        check(not palette.same(band.color, config.bands[other].color), "new levels get colors of their own: " .. index .. " and " .. other)
       end
     end
     equal(edited.get_or_create_control_behavior().sections_count, 12, "one section for every level")

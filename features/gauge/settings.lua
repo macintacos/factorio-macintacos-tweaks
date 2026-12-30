@@ -2,8 +2,8 @@
 --
 --   section 1    measured signal = amount at the top of the scale
 --   section 2    measured signal = amount at the bottom of the scale
---   section 3+   one for each level, up to ten: colour signal = percentage from which this colour shows;
---                then, for a custom colour, the marker = red * 65536 + green * 256 + blue, which counts instead
+--   section 3+   one for each level, up to ten: color signal = percentage from which this color shows;
+--                then, for a custom color, the marker = red * 65536 + green * 256 + blue, which counts instead
 --
 -- Every section has its first slot filled, with the marker where there is no signal. The code calls the levels bands, to
 -- tell them from the level that the gauge shows.
@@ -27,10 +27,10 @@ function settings.is_wildcard(signal)
   return signal ~= nil and signal.type == "virtual" and WILDCARDS[signal.name] or false
 end
 
--- The colour a signal stands for, or nil if it has none. Fluids have a colour of their own.
-function settings.signal_colour(signal)
+-- The color a signal stands for, or nil if it has none. Fluids have a color of their own.
+function settings.signal_color(signal)
   if signal and signal.type == "virtual" then
-    return prototypes.mod_data[constants.colours].data[signal.name]
+    return prototypes.mod_data[constants.colors].data[signal.name]
   elseif signal and signal.type == "fluid" then
     local fluid = prototypes.fluid[signal.name]
     return fluid and fluid.base_color
@@ -38,16 +38,16 @@ function settings.signal_colour(signal)
   return nil
 end
 
--- Bands carry their colour along in `colour`, because looking it up is slow and the display needs it every tick.
-local function add_colours(config)
+-- Bands carry their color along in `color`, because looking it up is slow and the display needs it every tick.
+local function add_colors(config)
   for _, band in ipairs(config.bands) do
-    band.colour = band.custom or settings.signal_colour(band.signal)
+    band.color = band.custom or settings.signal_color(band.signal)
   end
   return config
 end
 
 function settings.defaults()
-  return add_colours({
+  return add_colors({
     signal = nil,
     empty = 0,
     full = 1000,
@@ -87,7 +87,7 @@ function settings.read(entity)
   local config = { signal = signal, empty = empty, full = full, bands = {} }
   for index = FIRST_BAND, math.min(control.sections_count, FIRST_BAND + constants.max_levels - 1) do
     local section = control.get_section(index)
-    local colour_signal, from = read_slot(section, 1)
+    local color_signal, from = read_slot(section, 1)
     local _, packed = read_slot(section, 2)
     local custom = nil
     if packed then
@@ -95,11 +95,11 @@ function settings.read(entity)
         r = bit32.extract(packed, 16, 8) / 255, g = bit32.extract(packed, 8, 8) / 255, b = bit32.extract(packed, 0, 8) / 255,
       }
     end
-    if colour_signal or custom then
-      config.bands[#config.bands + 1] = { signal = colour_signal, from = whole(from, 0, 100), custom = custom }
+    if color_signal or custom then
+      config.bands[#config.bands + 1] = { signal = color_signal, from = whole(from, 0, 100), custom = custom }
     end
   end
-  return add_colours(config)
+  return add_colors(config)
 end
 
 -- Writing ------------------------------------------------------------------------------------------------------------
@@ -131,7 +131,7 @@ function settings.write(entity, config)
   fill(control.get_section(1), { { signal = config.signal, count = whole(config.full, INT_MIN, INT_MAX) } })
   fill(control.get_section(2), { { signal = config.signal, count = whole(config.empty, INT_MIN, INT_MAX) } })
   for index, band in ipairs(config.bands) do
-    -- A section can't hold the marker twice, so a custom colour has some other signal in front of it.
+    -- A section can't hold the marker twice, so a custom color has some other signal in front of it.
     local slots = { { signal = band.signal or (band.custom and CUSTOM), count = whole(band.from, 0, 100) } }
     if band.custom then
       local function byte(value)
@@ -158,12 +158,12 @@ function settings.amount(config, percentage)
   return math.floor(config.empty + (config.full - config.empty) * percentage / 100 + 0.5)
 end
 
--- The colour that shows at a level: the highest threshold it has reached. Nil below all of them.
+-- The color that shows at a level: the highest threshold it has reached. Nil below all of them.
 function settings.band_at(config, level)
   local best = nil
   for index, band in ipairs(config.bands) do
     -- A hair of tolerance, so that a third of 300 counts as having reached a third.
-    if band.colour and level * 100 + 1e-6 >= band.from
+    if band.color and level * 100 + 1e-6 >= band.from
       and (not best or band.from >= config.bands[best].from) then
       best = index
     end

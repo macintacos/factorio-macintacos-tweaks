@@ -1,4 +1,4 @@
-"""Draws the small icons and the colour square in the window of the level gauge. Needs Pillow only.
+"""Draws the small icons and the color square in the window of the level gauge. Needs Pillow only.
 
 Usage: python3 gauge_icons.py [../graphics/gauge]
 """
@@ -20,7 +20,7 @@ def icon(name, draw):
     image.save(os.path.join(OUT, f"window-{name}.png"), optimize=True)
 
 
-def colour():
+def color():
     """White, so that the game can tint it. The same on all four sides, unlike the game's own progress bar."""
     image = Image.new("RGBA", (17, 17), (255, 255, 255, 255))
     pen = ImageDraw.Draw(image)
@@ -28,7 +28,7 @@ def colour():
     pen.rectangle((1, 1, 15, 15), outline=(215, 215, 215, 255))
     for x, y in ((0, 0), (16, 0), (0, 16), (16, 16)):
         image.putpixel((x, y), (150, 150, 150, 90))
-    image.save(os.path.join(OUT, "window-colour.png"), optimize=True)
+    image.save(os.path.join(OUT, "window-color.png"), optimize=True)
 
 
 def plus(pen, at):
@@ -40,4 +40,4 @@ def plus(pen, at):
 icon("up", lambda pen, at: pen.polygon(at(16, 6, 29, 24, 3, 24), fill=255))
 icon("down", lambda pen, at: pen.polygon(at(16, 26, 29, 8, 3, 8), fill=255))
 icon("add", plus)
-colour()
+color()

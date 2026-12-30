@@ -11,9 +11,9 @@ for _, name in pairs({ "up", "down", "add" }) do
   })
 end
 
--- A colour is a full progress bar, the one element that takes any colour. The game draws what is in a button 4 pixels
--- from its edge, so a colour that is 8 pixels smaller sits right in the middle.
-local function add_colour(name, size)
+-- A color is a full progress bar, the one element that takes any color. The game draws what is in a button 4 pixels
+-- from its edge, so a color that is 8 pixels smaller sits right in the middle.
+local function add_color(name, size)
   styles[name] = {
     type = "progressbar_style",
     minimal_width = size,
@@ -21,15 +21,15 @@ local function add_colour(name, size)
     maximal_width = size,
     bar_width = size,
     bar_background = {},
-    bar = { base = { filename = GRAPHICS .. "colour.png", position = { 0, 0 }, corner_size = 8 } },
+    bar = { base = { filename = GRAPHICS .. "color.png", position = { 0, 0 }, corner_size = 8 } },
   }
 end
 
-add_colour("mac_gauge_dot", 12)
+add_color("mac_gauge_dot", 12)
 for size, name in pairs({ [36] = "mac_gauge_swatch", [32] = "mac_gauge_small_swatch" }) do
   styles[name] = { type = "button_style", parent = "slot_button_in_shallow_frame", size = size, padding = 0 }
   styles[name .. "_chosen"] = { type = "button_style", parent = "yellow_slot_button", size = size, padding = 0 }
-  add_colour(name .. "_colour", size - 8)
+  add_color(name .. "_color", size - 8)
 end
 
 -- Up and down share the height of a swatch.

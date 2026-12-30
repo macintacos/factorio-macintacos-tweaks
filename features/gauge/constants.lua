@@ -11,8 +11,8 @@ return {
   -- Parts in the upper half of a standing gauge use copies of their sprite, each drawn this much further up than the
   -- last. display.lua explains why.
   copy_shift = 0.32,
-  -- Lamp colours of signals, collected from all lamps in data-final-fixes.
-  colours = "mac-level-gauge-colours",
+  -- Lamp colors of signals, collected from all lamps in data-final-fixes.
+  colors = "mac-level-gauge-colors",
   steam = "mac-level-gauge-steam",
   -- What draws the power, see power.lua.
   power = { upright = "mac-level-gauge-power-upright", lying = "mac-level-gauge-power-lying" },

@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.8.0
+Date: 2026-12-29
+  Features:
+    - The Railway tab of Mobile Factory Train Suite has all trains in it again when RecipeItemSorter is installed too. Rails, stops, signals, locomotives and wagons of the game come first, then the ones other mods add.
+    - The Cybersyn combinators are in the Circuit tab of Schall Circuit Group.
+    - Fuels and fuel cells are in the Transport tab of RecipeItemSorter or Schall Transport Group, together with their recipes. Coal, wood and coke stay where they are, like everything else that is an ingredient first.
+    - Each of these only happens when the mod that adds the tab is installed.
+  Changes:
+    - American spelling of "color" everywhere, also in the Cybersyn station blueprints.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.1
 Date: 2026-12-29
   Graphics:
@@ -7,15 +17,15 @@ Date: 2026-12-29
 Version: 0.7.0
 Date: 2026-12-29
   Features:
-    - Level gauges can have one to ten levels instead of three. Add them anywhere, remove them, and move their colours up and down.
+    - Level gauges can have one to ten levels instead of three. Add them anywhere, remove them, and move their colors up and down.
     - Levels have names that say how full things are, such as "Low", "Half full" and "Nearly full".
     - Number fields in the window of the gauge take formulas and short numbers, such as 12*480 or 12k.
-    - Lime and purple are new among the ready-made colours.
+    - Lime and purple are new among the ready-made colors.
   Changes:
     - The window of the gauge says which signal it measures and how much of it is in the circuit network.
     - An empty or invalid number field turns red and changes nothing, instead of counting as 0.
   Graphics:
-    - The colours in the window of the gauge sit in the middle of their buttons at every interface scale.
+    - The colors in the window of the gauge sit in the middle of their buttons at every interface scale.
   Bugfixes:
     - Fixed that a connected gauge claimed not to be connected to a circuit network when "Full at" and "Empty at" were the same.
     - Fixed that a level lost its percentage when it was set to orange.
@@ -23,8 +33,8 @@ Date: 2026-12-29
 Version: 0.6.0
 Date: 2026-12-29
   Features:
-    - Added the level gauge, a one by four tile display for the circuit network. A display of 100 large pixels and a brass slider show how full something is, and the colour changes at three thresholds you set.
-    - Pick a ready-made colour for each threshold, mix your own, or use the colour of a signal or fluid.
+    - Added the level gauge, a one by four tile display for the circuit network. A display of 100 large pixels and a brass slider show how full something is, and the color changes at three thresholds you set.
+    - Pick a ready-made color for each threshold, mix your own, or use the color of a signal or fluid.
     - The gauge needs 5 kW of power.
     - Gauges that nobody is looking at take no time to update.
     - The gauge works in blueprints with parameters, and stands upright or lies on its side.

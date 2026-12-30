@@ -43,19 +43,19 @@ If you use both, the outfall runs only when the latch is on and the **Enable if*
   <img src="docs/gauge-lying.webp" alt="The same on a gauge that lies on its side" width="440">
 </p>
 
-Shows how full something is, in a colour you can read from across the base. Connect it to a chest, a tank or a whole train station.
+Shows how full something is, in a color you can read from across the base. Connect it to a chest, a tank or a whole train station.
 
 - It takes up one by four tiles. It stands upright, or lies on its side if you rotate it before you place it, and always fills upwards or to the right.
 - Connect a red or green wire to the two terminals, at the foot of an upright gauge and next to the lamp of a lying one. If you connect both, the gauge adds them together.
 - The display has 100 large pixels, one for every percent. The brass slider rides along at the level, and the small tags on the rail mark where your levels start.
-- A new colour climbs the display row by row. While the level rises or falls, arrows run through the pixels in that direction. When the gauge fills up, a flash runs to the top and the relief valve lets off steam.
+- A new color climbs the display row by row. While the level rises or falls, arrows run through the pixels in that direction. When the gauge fills up, a flash runs to the top and the relief valve lets off steam.
 - The lamp on top turns like a warning light while the gauge shows its lowest level.
 - It needs 5 kW of power and goes dark without it. It glows at night, and it never sends anything to the circuit network.
 - It only does its work while it is on somebody's screen, and jumps to the right level just before it comes into view. So you can build as many as you like.
 - It unlocks together with the display panel, which is the Circuit network technology in the base game.
 - It costs 4 iron plates, 10 copper cables and 4 electronic circuits.
 
-![Gauges at different levels, by day and by night. The last two use other colours.](docs/gauges.jpg)
+![Gauges at different levels, by day and by night. The last two use other colors.](docs/gauges.jpg)
 
 ### Settings
 
@@ -63,10 +63,10 @@ Shows how full something is, in a colour you can read from across the base. Conn
 
 - The top line says what the gauge shows, and how much of the signal is in the circuit network at the moment.
 - **Reading** is the signal to measure, and the amounts at the top and the bottom of the scale. **Empty at** can be negative, for a wire that carries what is still missing. It can also be higher than **Full at**, to count backwards.
-- **Levels** are the colours, from the top of the gauge down. The whole gauge takes the colour of the highest level it has reached, and stays dark below all of them. Names like "Half full" come from the part of the scale that a level covers.
+- **Levels** are the colors, from the top of the gauge down. The whole gauge takes the color of the highest level it has reached, and stays dark below all of them. Names like "Half full" come from the part of the scale that a level covers.
 - **Add level** puts a new one where there is the most room, and the plus in a row adds one right above it. A gauge has one to ten levels.
-- The arrows move a colour up or down. You can also type a new percentage: when you press Enter, the level moves to where it belongs.
-- Click the square in a row to change its colour: take one of the ready-made colours, mix your own, or use the colour of a signal or fluid. The gauge changes as you go.
+- The arrows move a color up or down. You can also type a new percentage: when you press Enter, the level moves to where it belongs.
+- Click the square in a row to change its color: take one of the ready-made colors, mix your own, or use the color of a signal or fluid. The gauge changes as you go.
 - Number fields take formulas and short numbers, such as `12*480` or `12k`.
 
 Blueprints, copy and paste, and undo keep the settings. In a parametrised blueprint you can use a parameter for the signal and for both amounts.
@@ -85,6 +85,18 @@ Blueprints, copy and paste, and undo keep the settings. In a parametrised bluepr
 | `…-opposite.txt` | The boxes or tanks across the track from the train stop |
 
 Copy the text of a file, then use **Import string** in the game.
+
+## Tabs in the crafting menu
+
+Some mods add tabs to the crafting menu, and then other mods put things back where they were. This sorts them out. Each part only does something when the mod that adds the tab is installed.
+
+| Tab | Added by | What goes in |
+| --- | --- | --- |
+| Railway | [Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains) | Rails, train stops and signals, then the locomotives and wagons of the game, then trains from other mods, then the wagons of the suite |
+| Circuit | [Schall Circuit Group](https://mods.factorio.com/mod/SchallCircuitGroup) | The Cybersyn combinators, after the regular ones |
+| Transport | [RecipeItemSorter](https://mods.factorio.com/mod/RegularRecipeList-Compatible_with_AAI) or [Schall Transport Group](https://mods.factorio.com/mod/SchallTransportGroup) | Solid fuel, rocket fuel, fuel cells and the fuels of Krastorio 2, with all their recipes |
+
+Coal, wood, coke, biomass and other things that burn but are mostly ingredients stay where they are. The list of fuels is in `features/tabs/data-final-fixes.lua`.
 
 ## Install
 

@@ -102,12 +102,12 @@ local function read_amount(record)
   return amount
 end
 
--- The game has three status dots. This is the one that comes closest to the colour of the pixels.
-local function nearest_diode(colour)
-  if colour.r < 0.5 and colour.r <= colour.g then
+-- The game has three status dots. This is the one that comes closest to the color of the pixels.
+local function nearest_diode(color)
+  if color.r < 0.5 and color.r <= color.g then
     return DIODE.green
   end
-  return colour.g < 0.5 and DIODE.red or DIODE.yellow
+  return color.g < 0.5 and DIODE.red or DIODE.yellow
 end
 
 local function show_status(record, amount, level)
@@ -123,7 +123,7 @@ local function show_status(record, amount, level)
   if level then
     local word = percentage >= 100 and "full" or percentage <= 0 and "empty" or band and settings.name(record.config, band) or "none"
     record.entity.custom_status = {
-      diode = band and nearest_diode(record.config.bands[band].colour) or DIODE.red,
+      diode = band and nearest_diode(record.config.bands[band].color) or DIODE.red,
       label = { "mac-gauge.status", { "mac-gauge.level-" .. word }, percentage },
     }
   else

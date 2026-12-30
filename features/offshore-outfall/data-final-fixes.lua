@@ -79,8 +79,8 @@ local function lighten(color, amount)
   }
 end
 
--- Hand-picked colours for the fluids of the vanilla planets; anything else is derived from the fluid itself.
--- graphics.lua says what each tint colours.
+-- Hand-picked colors for the fluids of the vanilla planets; anything else is derived from the fluid itself.
+-- graphics.lua says what each tint colors.
 local NO_GLOW = { 0, 0, 0, 0 }
 local TINTS = {
   ["water"] = {

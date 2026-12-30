@@ -144,16 +144,16 @@ end
 
 local function add_swatch(parent, name, style, element_tags, tooltip)
   local button = parent.add({ type = "button", name = name, style = style, tooltip = tooltip, tags = element_tags })
-  button.add({ type = "progressbar", name = "colour", value = 1, style = style .. "_colour", ignored_by_interaction = true })
+  button.add({ type = "progressbar", name = "color", value = 1, style = style .. "_color", ignored_by_interaction = true })
 end
 
--- Colours the swatch, and puts a yellow frame around it if it is the chosen one.
-local function show_swatch(button, style, colour, is_chosen)
+-- Colors the swatch, and puts a yellow frame around it if it is the chosen one.
+local function show_swatch(button, style, color, is_chosen)
   style = is_chosen and style .. "_chosen" or style
   if button.style.name ~= style then
     button.style = style
   end
-  button.colour.style.color = colour or DARK
+  button.color.style.color = color or DARK
 end
 
 local function add_levels(parent)
@@ -168,7 +168,7 @@ local function add_levels(parent)
   parent.add({ type = "button", name = "add_level", tags = tags("add"), caption = { "", "[img=" .. constants.icons .. "add]", { "mac-gauge.add" } } })
 end
 
--- From the top down, like the gauge itself. One colour to a row, and that is the one the gauge shows.
+-- From the top down, like the gauge itself. One color to a row, and that is the one the gauge shows.
 local function build_rows(rows, count)
   rows.clear()
   rows.tags = { count = count }
@@ -204,7 +204,7 @@ local function build_rows(rows, count)
   end
 end
 
--- Opens below the rows when a swatch is clicked. All three ways to choose show the same colour at any time.
+-- Opens below the rows when a swatch is clicked. All three ways to choose show the same color at any time.
 local function add_chooser(parent)
   local chooser = parent.add({ type = "flow", name = "chooser", direction = "vertical", visible = false })
   chooser.style.vertical_spacing = 8
@@ -232,7 +232,7 @@ local function add_chooser(parent)
   same.add({ type = "label", caption = { "mac-gauge.same" } })
   same.add({
     type = "choose-elem-button", name = "signal", elem_type = "signal", style = "slot_button_in_shallow_frame",
-    tooltip = { "mac-gauge.same-tooltip" }, tags = tags("colour"),
+    tooltip = { "mac-gauge.same-tooltip" }, tags = tags("color"),
   })
 end
 
@@ -249,7 +249,7 @@ function gui.open(player, entity, config, record)
 
   local panel = body.add({ type = "frame", name = "panel", style = "inside_shallow_frame", direction = "vertical" })
   add_header(panel)
-  -- Ten levels and the colours need more height than a small screen has.
+  -- Ten levels and the colors need more height than a small screen has.
   local scroll = panel.add({ type = "scroll-pane", name = "scroll", style = "naked_scroll_pane", horizontal_scroll_policy = "never" })
   scroll.style.maximal_height = player.display_resolution.height / player.display_scale - 140 - body.tags.extra_height
   local content = scroll.add({ type = "flow", name = "content", direction = "vertical" })
@@ -300,11 +300,11 @@ function gui.show_level(player, record)
   local header = frame.body.panel.header
   local lines = header.lines
   local status, amount = record and record.entity.custom_status, record and record.amount
-  -- While the gauge shows something, the dot has the colour of its pixels.
+  -- While the gauge shows something, the dot has the color of its pixels.
   local band = record and record.level and settings.band_at(record.config, record.level)
   lines.dot.lit.visible, lines.dot.diode.visible = band ~= nil, band == nil
   if band then
-    lines.dot.lit.style.color = record.config.bands[band].colour
+    lines.dot.lit.style.color = record.config.bands[band].color
   end
   lines.dot.diode.sprite = status and not record.level and "utility/status_not_working" or "utility/status_inactive"
   if not status then
@@ -335,7 +335,7 @@ end
 local function show_levels(content, config, chosen, typing_in)
   local rows, count = content.levels, #config.bands
   for band, light in ipairs(config.bands) do
-    show_swatch(rows["swatch" .. band], SWATCH, light.colour, band == chosen)
+    show_swatch(rows["swatch" .. band], SWATCH, light.color, band == chosen)
     rows["name" .. band].caption = { "mac-gauge.level-" .. settings.name(config, band) }
     rows["slider" .. band].slider_value = light.from
     show_number(rows["from" .. band], light.from, typing_in)
@@ -355,17 +355,17 @@ local function show_chooser(chooser, config, chosen, typing_in)
     return
   end
   local light = config.bands[chosen]
-  local colour = light.colour or { r = 0, g = 0, b = 0 }
+  local color = light.color or { r = 0, g = 0, b = 0 }
   chooser.heading.caption = { "mac-gauge.chooser", { "mac-gauge.level-" .. settings.name(config, chosen) }, tostring(light.from) }
   local is_preset = false
   for index, entry in ipairs(palette.entries) do
-    local preset = palette.colour(entry)
-    local is_chosen = preset ~= nil and palette.same(preset, colour)
+    local preset = palette.color(entry)
+    local is_chosen = preset ~= nil and palette.same(preset, color)
     is_preset = is_preset or is_chosen
     show_swatch(chooser.palette["preset" .. index], SMALL_SWATCH, preset, is_chosen)
   end
   for _, channel in ipairs(CHANNELS) do
-    local value = math.floor((colour[channel] or 0) * 255 + 0.5)
+    local value = math.floor((color[channel] or 0) * 255 + 0.5)
     chooser.rows["slider_" .. channel].slider_value = value
     show_number(chooser.rows["field_" .. channel], value, typing_in)
   end
@@ -417,19 +417,19 @@ local function refuse(player, message)
   player.create_local_flying_text({ text = { message }, create_at_cursor = true })
 end
 
--- Adds a level above the one at index, with a colour that suits its place. Returns its index.
+-- Adds a level above the one at index, with a color that suits its place. Returns its index.
 local function add_level(config, index)
   local from = index and settings.gap(config, index)
   if not from then
     return nil
   end
   local entry = palette.pick(config, config.bands[index], config.bands[index + 1])
-  table.insert(config.bands, index + 1, { signal = entry.signal, custom = entry.custom, colour = palette.colour(entry), from = from })
+  table.insert(config.bands, index + 1, { signal = entry.signal, custom = entry.custom, color = palette.color(entry), from = from })
   return index + 1
 end
 
-local function swap_colours(config, a, b)
-  for _, key in ipairs({ "signal", "custom", "colour" }) do
+local function swap_colors(config, a, b)
+  for _, key in ipairs({ "signal", "custom", "color" }) do
     config.bands[a][key], config.bands[b][key] = config.bands[b][key], config.bands[a][key]
   end
 end
@@ -465,7 +465,7 @@ local BUTTONS = {
   end,
   up = function(config, band, chosen)
     if config.bands[band + 1] then
-      swap_colours(config, band, band + 1)
+      swap_colors(config, band, band + 1)
       return chosen == band and band + 1 or chosen == band + 1 and band or chosen
     end
     return chosen
@@ -531,10 +531,10 @@ function gui.edit(event, config)
     else
       config.signal = signal
     end
-  elseif action == "colour" then
+  elseif action == "color" then
     local signal, light = element.elem_value, config.bands[chosen or 0]
-    if signal and not settings.signal_colour(signal) then
-      refuse(player, "mac-gauge.no-colour")
+    if signal and not settings.signal_color(signal) then
+      refuse(player, "mac-gauge.no-color")
     elseif signal and light then
       light.signal, light.custom = signal, nil
     end
@@ -548,8 +548,8 @@ function gui.edit(event, config)
     end
   elseif number and action == "mix" and config.bands[chosen or 0] then
     local light = config.bands[chosen]
-    local colour = light.colour or { r = 0, g = 0, b = 0 }
-    light.custom = { r = colour.r or 0, g = colour.g or 0, b = colour.b or 0 }
+    local color = light.color or { r = 0, g = 0, b = 0 }
+    light.custom = { r = color.r or 0, g = color.g or 0, b = color.b or 0 }
     light.custom[channel] = math.max(0, math.min(255, number)) / 255
   end
   chooser.tags = { band = chosen, count = #config.bands }

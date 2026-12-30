@@ -3,6 +3,7 @@ if not script.test_arg then
 end
 
 local gauge_tests = require("gauge")
+local tab_tests = require("tabs")
 
 local OUTFALL = "mac-offshore-outfall"
 local DIRECTIONS = {
@@ -352,6 +353,7 @@ script.on_event(defines.events.on_tick, function(event)
     end
     player.teleport({ -245, -205 }, surface)
     player.force.create_ghost_on_entity_death = true
+    tab_tests({ check = check, equal = equal })
     tests()
     gauge_tests({ check = check, equal = equal, at = at, surface = surface, player = player })
   end

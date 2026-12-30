@@ -1,10 +1,10 @@
--- Colours to pick from in the window, and the one that suits a new level.
+-- Colors to pick from in the window, and the one that suits a new level.
 
 local settings = require("features.gauge.settings")
 
 local palette = {}
 
--- The game's colour signals where there is one, so that blueprints stay easy to read. Hues are in degrees.
+-- The game's color signals where there is one, so that blueprints stay easy to read. Hues are in degrees.
 palette.entries = {
   { hue = 0, signal = { type = "virtual", name = "signal-red" } },
   { hue = 30, custom = { r = 1, g = 128 / 255, b = 0 } },
@@ -18,8 +18,8 @@ palette.entries = {
   { signal = { type = "virtual", name = "signal-white" } },
 }
 
-function palette.colour(entry)
-  return entry.custom or settings.signal_colour(entry.signal)
+function palette.color(entry)
+  return entry.custom or settings.signal_color(entry.signal)
 end
 
 function palette.same(a, b)
@@ -32,8 +32,8 @@ function palette.same(a, b)
 end
 
 -- Nil for greys.
-local function hue(colour)
-  local r, g, b = colour.r or 0, colour.g or 0, colour.b or 0
+local function hue(color)
+  local r, g, b = color.r or 0, color.g or 0, color.b or 0
   local most, least = math.max(r, g, b), math.min(r, g, b)
   local span = most - least
   if span < 0.05 then
@@ -51,10 +51,10 @@ local function turn(from, to)
   return (to - from + 540) % 360 - 180
 end
 
--- An entry that no level uses yet. Between two levels it comes from between their colours, like orange between red and
--- yellow. At either end it carries on round the colour wheel.
+-- An entry that no level uses yet. Between two levels it comes from between their colors, like orange between red and
+-- yellow. At either end it carries on round the color wheel.
 function palette.pick(config, below, above)
-  below, above = below and below.colour and hue(below.colour), above and above.colour and hue(above.colour)
+  below, above = below and below.color and hue(below.color), above and above.color and hue(above.color)
   local wanted = 0
   if below and above then
     wanted = below + turn(below, above) / 2
@@ -63,12 +63,12 @@ function palette.pick(config, below, above)
   end
   local best, best_distance = nil, nil
   for _, entry in ipairs(palette.entries) do
-    local colour, is_used = palette.colour(entry), false
+    local color, is_used = palette.color(entry), false
     for _, band in ipairs(config.bands) do
-      is_used = is_used or (band.colour and colour and palette.same(band.colour, colour))
+      is_used = is_used or (band.color and color and palette.same(band.color, color))
     end
     local distance = entry.hue and math.abs(turn(entry.hue, wanted)) or 360
-    if colour and not is_used and (not best or distance < best_distance) then
+    if color and not is_used and (not best or distance < best_distance) then
       best, best_distance = entry, distance
     end
   end
