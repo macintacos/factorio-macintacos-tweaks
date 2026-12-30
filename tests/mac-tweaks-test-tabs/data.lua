@@ -38,3 +38,16 @@ for name, row in pairs({
     },
   })
 end
+
+-- Other ways to make the fuels of the game.
+data:extend({
+  {
+    type = "recipe",
+    name = "solid-fuel-without-main-product",
+    icon = icon,
+    subgroup = "fluid-recipes",
+    ingredients = { { type = "item", name = "coal", amount = 1 } },
+    results = { { type = "item", name = "solid-fuel", amount = 1 } },
+    main_product = "",
+  },
+})

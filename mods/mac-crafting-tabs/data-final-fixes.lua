@@ -20,7 +20,9 @@ end
 local recipes_for = {}
 for _, recipe in pairs(data.raw.recipe) do
   local results = recipe.results or {}
-  local product = recipe.main_product or (#results == 1 and results[1].name)
+  -- An empty one only changes how the game names the recipe.
+  local product = recipe.main_product ~= "" and recipe.main_product
+    or (#results == 1 and results[1].name)
   if product and items[product] and not recipe.hidden then
     recipes_for[product] = recipes_for[product] or {}
     table.insert(recipes_for[product], recipe)
