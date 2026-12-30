@@ -29,24 +29,27 @@ which installs every other tool.
    mise trust && mise install
    ```
 
-2. Build the mods and copy them into Factorio's mods folder:
+2. Build the mods and copy them into Factorio's mods folder. If you used 0.8.0 or older,
+   read [how to upgrade](#upgrading-from-080-or-older) first.
 
    ```sh
    mise run install
    ```
 
 3. Restart Factorio, and turn on **Mac's Tweaks** or only the mods you want. You can add
-   them to an existing save. If you used 0.8.0 or older, read
-   [how to upgrade](#upgrading-from-080-or-older) first.
+   them to an existing save.
 
 After a `git pull`, repeat steps 2 and 3. If Factorio isn't in its usual place, set the
 variables that [`scripts/factorio.sh`](scripts/factorio.sh) lists.
 
 ### Upgrading from 0.8.0 or older
 
-Up to 0.8.0, all of this was one mod. Before you start the game, remove
-`factorio-macintacos-tweaks` from the mods folder. On macOS that is
-`~/Library/Application Support/factorio/mods`, and on Linux `~/.factorio/mods`. The new
+Up to 0.8.0, all of this was one mod called `factorio-macintacos-tweaks`, and the new mods
+refuse to load next to it. `mise run install` asks whether to remove it. With a `y`, it
+installs the new mods, then deletes the old zip. If you had cloned the old mod into the
+mods folder, that folder moves next to the mods folder, so your own changes are safe. If
+something with the same name is already there, the task stops before it changes anything.
+Of a link to a clone, only the link is deleted. Any other answer changes nothing. The new
 mods take over what the old one built in your saves.
 
 Open and save each old game once with all the mods on, before you turn any of them off.

@@ -38,6 +38,8 @@ Version: 0.1.0
     - One entry.
 """
 
+OLD_ZIP: Final = "factorio-macintacos-tweaks_0.8.0.zip"
+
 
 def load_task(name: str) -> ModuleType:
     """Import a task, which has no .py at the end of its name."""
@@ -358,19 +360,27 @@ class Test(unittest.TestCase):
 class Install(unittest.TestCase):
     """What the install does to the mods folder."""
 
-    def install(self, root: Path) -> subprocess.CompletedProcess[str]:
-        """Run the task on root/mods."""
-        return subprocess.run(
-            [sys.executable, "install"],
-            cwd=root,
-            env={
-                **os.environ,
-                "FACTORIO_MODS": str(root / "mods"),
-                "PYTHONPATH": str(root),
-            },
-            capture_output=True,
-            text=True,
-        )
+    def install(self, root: Path, answer: str = "") -> subprocess.CompletedProcess[str]:
+        """Run the task on root/mods, at a terminal if there is an answer to type."""
+        keyboard, terminal = os.openpty()
+        try:
+            os.write(keyboard, answer.encode())
+            return subprocess.run(
+                [sys.executable, "install"],
+                cwd=root,
+                env={
+                    **os.environ,
+                    "FACTORIO_MODS": str(root / "mods"),
+                    "PYTHONPATH": str(root),
+                },
+                stdin=terminal if answer else subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+        finally:
+            os.close(keyboard)
+            os.close(terminal)
 
     def install_on_full_disk(self, root: Path) -> None:
         """Run the task in this process, and check that it ends with the message."""
@@ -391,6 +401,13 @@ class Install(unittest.TestCase):
             (root / "dist" / name).write_text("new")
         for name in installed:
             (root / "mods" / name).write_text("old")
+
+    def add_checkout(self, parent: Path) -> Path:
+        """Put a folder with work in it where the old mod could be."""
+        checkout = parent / "factorio-macintacos-tweaks"
+        checkout.mkdir(parents=True)
+        (checkout / "info.json").write_text("work")
+        return checkout
 
     def mods_folder_contents(self, root: Path) -> dict[str, str]:
         """Read the mods folder."""
@@ -452,16 +469,169 @@ class Install(unittest.TestCase):
                     self.mods_folder_contents(root), {"mac-core_0.1.0.zip": "old"}
                 )
 
-    def test_names_the_old_mod(self) -> None:
-        """The new ones refuse to load next to it, and only the player may remove it."""
+    def test_names_the_old_mod_when_nobody_can_answer(self) -> None:
+        """The new ones refuse to load next to it, but only a yes may remove it."""
         with TemporaryDirectory() as folder:
             root = Path(folder)
-            old = "factorio-macintacos-tweaks_0.8.0.zip"
-            self.prepare(root, old)
+            self.prepare(root, OLD_ZIP)
             task = self.install(root)
             self.assertEqual(task.returncode, 0)
-            self.assertIn(str(root / "mods" / old), task.stderr)
-            self.assertEqual(self.mods_folder_contents(root)[old], "old")
+            self.assertIn(str(root / "mods" / OLD_ZIP), task.stderr)
+            self.assertEqual(self.mods_folder_contents(root)[OLD_ZIP], "old")
+
+    def test_asks_nothing_without_an_old_mod(self) -> None:
+        """A question would take the no for an answer, and install nothing."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.prepare(root)
+            task = self.install(root, "n\n")
+            self.assertEqual(task.returncode, 0, task.stderr)
+            self.assertEqual(
+                self.mods_folder_contents(root),
+                {"mac-core_0.2.0.zip": "new", "mac-tweaks_0.2.0.zip": "new"},
+            )
+
+    def test_removes_the_old_mod_after_a_yes(self) -> None:
+        """A backup stays, because the game doesn't load it."""
+        backups = (f"{OLD_ZIP}.bak", "factorio-macintacos-tweaks_0.8.0-my-backup.zip")
+        for answer in ("y\n", "Yes\n"):
+            with self.subTest(answer), TemporaryDirectory() as folder:
+                root = Path(folder)
+                self.prepare(root, OLD_ZIP, *backups)
+                task = self.install(root, answer)
+                self.assertEqual(task.returncode, 0, task.stderr)
+                mods = root / "mods"
+                self.assertIn(
+                    f"\ninto {mods}.\ndeleted {mods / OLD_ZIP}\nRestart ", task.stdout
+                )
+                self.assertEqual(
+                    self.mods_folder_contents(root),
+                    {
+                        **dict.fromkeys(backups, "old"),
+                        "mac-core_0.2.0.zip": "new",
+                        "mac-tweaks_0.2.0.zip": "new",
+                    },
+                )
+
+    def test_changes_nothing_without_a_yes(self) -> None:
+        """Only a clear yes may delete something."""
+        for answer in (
+            "n\n",
+            "\n",
+            "what\n",
+            "\x04",  # Ctrl-D
+        ):
+            with self.subTest(answer), TemporaryDirectory() as folder:
+                root = Path(folder)
+                self.prepare(root, OLD_ZIP, "mac-core_0.1.0.zip")
+                task = self.install(root, answer)
+                self.assertEqual(task.returncode, 1)
+                self.assertNotIn("Traceback", task.stderr)
+                self.assertEqual(
+                    self.mods_folder_contents(root),
+                    {OLD_ZIP: "old", "mac-core_0.1.0.zip": "old"},
+                )
+
+    def test_moves_an_old_checkout_out_of_the_mods_folder(self) -> None:
+        """The mod used to be cloned there, so it may hold work."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.prepare(root)
+            checkout = self.add_checkout(root / "mods")
+
+            task = self.install(root, "y\n")
+
+            self.assertEqual(task.returncode, 0, task.stderr)
+            self.assertIn(f"moved {checkout} to {root / checkout.name}\n", task.stdout)
+            self.assertEqual((root / checkout.name / "info.json").read_text(), "work")
+            self.assertEqual(
+                self.mods_folder_contents(root),
+                {"mac-core_0.2.0.zip": "new", "mac-tweaks_0.2.0.zip": "new"},
+            )
+
+    def test_deletes_only_the_link_to_an_old_checkout(self) -> None:
+        """A relative link would point nowhere after a move."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.prepare(root)
+            checkout = self.add_checkout(root / "code")
+            link = root / "mods" / checkout.name
+            link.symlink_to(Path("..", "code", checkout.name))
+
+            task = self.install(root, "y\n")
+
+            self.assertEqual(task.returncode, 0, task.stderr)
+            self.assertIn(f"delete the link {link}", task.stdout)
+            self.assertEqual((checkout / "info.json").read_text(), "work")
+            self.assertFalse((root / checkout.name).is_symlink())
+            self.assertEqual(
+                self.mods_folder_contents(root),
+                {"mac-core_0.2.0.zip": "new", "mac-tweaks_0.2.0.zip": "new"},
+            )
+
+    def test_stops_when_an_old_checkout_has_nowhere_to_go(self) -> None:
+        """The new mods would end up next to the old one, and refuse to load."""
+        for in_the_way in ("folder", "dangling link"):
+            with self.subTest(in_the_way), TemporaryDirectory() as folder:
+                root = Path(folder)
+                self.prepare(root, OLD_ZIP)
+                checkout = self.add_checkout(root / "mods")
+                taken = root / checkout.name
+                if in_the_way == "folder":
+                    self.add_checkout(root)
+                else:
+                    taken.symlink_to("nowhere")
+
+                task = self.install(root, "y\n")
+
+                self.assertEqual(task.returncode, 1)
+                self.assertIn(f"{checkout} ", task.stderr)
+                self.assertIn(f"{taken} ", task.stderr)
+                self.assertTrue(taken.exists(follow_symlinks=False))
+                self.assertEqual((checkout / "info.json").read_text(), "work")
+                shutil.rmtree(checkout)
+                self.assertEqual(self.mods_folder_contents(root), {OLD_ZIP: "old"})
+
+    def test_installs_when_nobody_can_answer_and_a_checkout_cannot_move(self) -> None:
+        """Nothing moves then, so nothing is in the way."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.prepare(root)
+            checkout = self.add_checkout(root / "mods")
+            self.add_checkout(root)
+            task = self.install(root)
+            self.assertEqual(task.returncode, 0, task.stderr)
+            self.assertIn(str(checkout), task.stderr)
+            self.assertTrue((root / "mods" / "mac-core_0.2.0.zip").exists())
+
+    def test_says_what_is_left_when_the_removal_fails(self) -> None:
+        """The new mods are there by then, and refuse to load next to the old one."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.prepare(root)
+            checkout = self.add_checkout(root / "mods")
+            root.chmod(0o500)
+            try:
+                task = self.install(root, "y\n")
+            finally:
+                root.chmod(0o700)
+            self.assertEqual(task.returncode, 1)
+            self.assertIn("new mods are installed", task.stderr)
+            self.assertNotIn("Restart", task.stdout)
+            self.assertIn(str(checkout), task.stderr)
+            self.assertEqual((checkout / "info.json").read_text(), "work")
+            self.assertTrue((root / "mods" / "mac-core_0.2.0.zip").exists())
+
+    def test_keeps_the_old_mod_when_the_new_ones_fail(self) -> None:
+        """The player would be left with neither."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.prepare(root, OLD_ZIP)
+            unreadable = root / "dist" / "mac-tweaks_0.2.0.zip"
+            unreadable.unlink()
+            unreadable.mkdir()
+            self.assertEqual(self.install(root, "y\n").returncode, 1)
+            self.assertEqual(self.mods_folder_contents(root), {OLD_ZIP: "old"})
 
     def test_changes_nothing_when_a_copy_fails(self) -> None:
         """Such as on a full disk."""
