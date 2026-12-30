@@ -14,9 +14,7 @@ return function(env)
   local site, place, wired_signal = shore.site, shore.place, shore.wired_signal
   local DIRECTIONS, LAND, A = shore.DIRECTIONS, shore.LAND, shore.A
 
-  local rate = prototypes.entity["offshore-pump"].get_pumping_speed
-      and prototypes.entity["offshore-pump"].get_pumping_speed()
-    or 20
+  local rate = prototypes.entity["offshore-pump"].get_pumping_speed()
   -- How strongly the falling fluid is drawn -------------------------------------------------------------------------------
   for what, case in pairs({
     ["nothing at all without a flow"] = { flow = 0, idle = 0, strength = 0 },
