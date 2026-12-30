@@ -1,11 +1,15 @@
 """Tests of the tasks in .mise/tasks/, on scratch folders. Factorio isn't needed."""
 
 import importlib.util
+import json
 import sys
 import unittest
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
+from unittest import mock
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = ROOT / ".mise" / "tasks"
@@ -81,6 +85,41 @@ class Changelog(unittest.TestCase):
             with self.subTest(what):
                 problems = list(build.changelog_problems(text))
                 self.assertIn(line, [number for number, _ in problems])
+
+
+def write_mod(root: Path) -> Path:
+    """Make the smallest mod that the build takes."""
+    mod = root / "mods" / "mac-core"
+    mod.mkdir(parents=True)
+    (mod / "info.json").write_text(json.dumps({"name": mod.name, "version": "0.2.0"}))
+    (mod / "changelog.txt").write_text(CHANGELOG)
+    (root / "dist").mkdir()
+    return mod
+
+
+class Build(unittest.TestCase):
+    """What the build puts into dist/."""
+
+    def test_leaves_nothing_behind_when_it_fails(self) -> None:
+        """An unfinished zip has a name of its own, so nothing would clear it."""
+        with TemporaryDirectory() as folder:
+            mod, dist = write_mod(Path(folder)), Path(folder, "dist")
+            with (
+                mock.patch.object(ZipFile, "write", side_effect=OSError("disk full")),
+                self.assertRaises(OSError),
+            ):
+                load_build().pack(mod, dist)
+            self.assertEqual(list(dist.iterdir()), [])
+
+    def test_clears_old_zips_beside_another_build(self) -> None:
+        """The other build may delete one between the search and the deletion."""
+        with TemporaryDirectory() as folder:
+            dist = Path(folder)
+            old, new = dist / "mac-core_0.1.0.zip", dist / "mac-core_0.2.0.zip"
+            new.touch()
+            with mock.patch.object(Path, "glob", return_value=[old, new]):
+                load_build().clear_old(dist, [new])
+            self.assertEqual(list(dist.iterdir()), [new])
 
 
 if __name__ == "__main__":

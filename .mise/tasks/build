@@ -84,13 +84,23 @@ def pack(mod: Path, dist: Path) -> Path:
 
     target = dist / f"{info['name']}_{info['version']}.zip"
     unfinished = dist / f".{target.name}.{os.getpid()}"
-    with ZipFile(unfinished, "w", ZIP_DEFLATED) as archive:
-        for path in sorted(mod.rglob("*")):
-            inside = path.relative_to(mod)
-            if path.is_file() and not LEFT_OUT.intersection(inside.parts):
-                archive.write(path, Path(mod.name) / inside)
-    unfinished.replace(target)
+    try:
+        with ZipFile(unfinished, "w", ZIP_DEFLATED) as archive:
+            for path in sorted(mod.rglob("*")):
+                inside = path.relative_to(mod)
+                if path.is_file() and not LEFT_OUT.intersection(inside.parts):
+                    archive.write(path, Path(mod.name) / inside)
+        unfinished.replace(target)
+    finally:
+        unfinished.unlink(missing_ok=True)
     return target
+
+
+def clear_old(dist: Path, packed: list[Path]) -> None:
+    """Delete the zips that this build didn't make."""
+    for old in set(dist.glob("*.zip")).difference(packed):
+        # Another build may have been faster.
+        old.unlink(missing_ok=True)
 
 
 def main() -> None:
@@ -102,8 +112,7 @@ def main() -> None:
     dist = root / "dist"
     dist.mkdir(exist_ok=True)
     packed = [pack(info.parent, dist) for info in sorted(root.glob("mods/*/info.json"))]
-    for old in set(dist.glob("*.zip")).difference(packed):
-        old.unlink()
+    clear_old(dist, packed)
     for target in packed:
         print(target.relative_to(root))
 
