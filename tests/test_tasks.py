@@ -432,6 +432,37 @@ class Install(unittest.TestCase):
                 self.mods_folder_contents(root), {"mac-core_0.1.0.zip": "old"}
             )
 
+    def test_stops_at_an_unpacked_mod(self) -> None:
+        """The game may load it instead, and it may be somebody's work."""
+        for name in ("mac-tweaks", "mac-tweaks_0.1.0"):
+            with self.subTest(name), TemporaryDirectory() as folder:
+                root = Path(folder)
+                self.prepare(root, "mac-core_0.1.0.zip")
+                unpacked = root / "mods" / name
+                unpacked.mkdir()
+                (unpacked / "info.json").write_text("work")
+
+                task = self.install(root)
+
+                self.assertEqual(task.returncode, 1)
+                self.assertIn(f"{unpacked} ", task.stderr)
+                self.assertEqual((unpacked / "info.json").read_text(), "work")
+                shutil.rmtree(unpacked)
+                self.assertEqual(
+                    self.mods_folder_contents(root), {"mac-core_0.1.0.zip": "old"}
+                )
+
+    def test_names_the_old_mod(self) -> None:
+        """The new ones refuse to load next to it, and only the player may remove it."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            old = "factorio-macintacos-tweaks_0.8.0.zip"
+            self.prepare(root, old)
+            task = self.install(root)
+            self.assertEqual(task.returncode, 0)
+            self.assertIn(str(root / "mods" / old), task.stderr)
+            self.assertEqual(self.mods_folder_contents(root)[old], "old")
+
     def test_changes_nothing_when_a_copy_fails(self) -> None:
         """Such as on a full disk."""
         with TemporaryDirectory() as folder:
