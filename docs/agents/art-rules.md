@@ -1,0 +1,40 @@
+# Art rules
+
+Rules for `art/`, and for what its scripts write: `graphics/` and `prototypes/sprites.lua`
+in the gauge and the outfall, and `thumbnail.png` in `mods/mac-tweaks/`.
+
+## Rendering
+
+| Command | What it does |
+| --- | --- |
+| `mise run render` | Renders and packs everything. Takes about eight minutes, and downloads Blender (300 MB) the first time |
+| `mise run render gauge` | Only one building: `gauge` or `outfall` |
+| `WORK=<folder> mise run render` | Keeps the rendered frames, so that you can pack them again without rendering |
+
+`.mise/tasks/render` shows how to run a single script for a quick look. Small numbers for
+`--px` and `--samples` give a frame in seconds.
+
+## Changing sprites
+
+- **Only render again when the picture is meant to change.** The sprites in the repository
+  are the artwork, not a build product. They are older than the fixed seed of the dents,
+  so every new render differs a little from them.
+- **Look at the sprites before you commit them,** and show them to the person you work
+  for. No test covers how they look.
+- **Commit `graphics/` and `sprites.lua` together.** The sizes in one belong to the
+  pictures in the other.
+- **Some numbers are in the mods too.** `constants.lua` of the gauge repeats the length of
+  its scale, its rows and lights, and the number of frames. `scripts/display.lua` repeats
+  how fast its arrows move. Change both sides at once.
+
+## Changing scripts
+
+When only the code should change, prove that the pictures stay the same:
+
+- **Pack scripts:** pack the same frames with the old and the new code. The files have to
+  be identical.
+- **Models:** render a small frame with both, with `--threads 1`. The pixels have to be
+  identical. The files never are, because Blender writes the render time into them.
+
+The type checker skips calls into Blender, NumPy, Pillow and SciPy, so a wrong argument
+only shows when a script runs.
