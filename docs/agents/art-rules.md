@@ -23,9 +23,15 @@ in the gauge and the outfall, and `thumbnail.png` in `mods/mac-tweaks/`.
   for. No test covers how they look.
 - **Commit `graphics/` and `sprites.lua` together.** The sizes in one belong to the
   pictures in the other.
-- **Some numbers are in the mods too.** `constants.lua` of the gauge repeats the length of
-  its scale, its rows and lights, and the number of frames. `scripts/display.lua` repeats
-  how fast its arrows move. Change both sides at once.
+- **Some numbers are in the mods too.** Change both sides at once:
+  - `constants.lua` of the gauge repeats the length of its scale, its rows and lights, and
+    the number of frames.
+  - `scripts/display.lua` of the gauge repeats how fast its arrows move, and where its
+    valve is, for the steam (`_build_wiring` in `gauge.py`).
+  - `scripts/parts.lua` of the gauge repeats where its lamp is, for the light (`LAMP_Y` in
+    `gauge.py`).
+  - `prototypes/graphics.lua` of the outfall repeats the size of its reflection
+    (`reflection` in `pack.py`).
 
 ## Changing scripts
 
