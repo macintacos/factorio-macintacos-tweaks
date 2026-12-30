@@ -8,22 +8,28 @@ from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 from types import FrameType
-from typing import IO, NoReturn
+from typing import IO, Final, NoReturn
 
 Job = subprocess.Popen[bytes]
+
+# The jobs don't get these from the terminal, so the task has to end them.
+ENDINGS: Final = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 
 
 def _interrupt(_signal: int, _frame: FrameType | None) -> NoReturn:
     # A second Ctrl-C would cut the cleanup short.
-    for signal_number in (signal.SIGINT, signal.SIGTERM):
+    for signal_number in ENDINGS:
         signal.signal(signal_number, signal.SIG_IGN)
     raise KeyboardInterrupt
 
 
 def interrupt_once() -> None:
-    """Raise KeyboardInterrupt on the first Ctrl-C or SIGTERM, and ignore the next."""
-    for signal_number in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(signal_number, _interrupt)
+    """Raise KeyboardInterrupt on the first Ctrl-C, SIGTERM or hangup, ignore the next."""
+    # It ignores the hangup, so that a task outlives its terminal.
+    nohup = signal.getsignal(signal.SIGHUP) is signal.SIG_IGN
+    for signal_number in ENDINGS:
+        if not (nohup and signal_number == signal.SIGHUP):
+            signal.signal(signal_number, _interrupt)
 
 
 def start(

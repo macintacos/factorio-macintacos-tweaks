@@ -323,18 +323,36 @@ class Test(unittest.TestCase):
             output, _ = task.communicate(timeout=20)
             self.assertEqual(task.returncode, 0, output)
 
-    def test_ends_the_games_on_ctrl_c(self) -> None:
+    def test_ends_the_games_when_interrupted(self) -> None:
         """They run apart from the terminal, and leave nothing behind."""
+        for ending in (signal.SIGINT, signal.SIGHUP):
+            with self.subTest(ending.name), TemporaryDirectory() as folder:
+                root = Path(folder)
+                pids = root / "pids"
+                task = self.start(root, f"echo $$ >>'{pids}'; exec sleep 30")
+                wait_for_lines(pids, 7)
+                os.killpg(task.pid, ending)
+                output, _ = task.communicate(timeout=10)
+                assert_all_end(self, pids)
+                self.assertEqual((task.returncode, output), (130, ""))
+                self.assertEqual(list((root / "tmp").iterdir()), [])
+
+    def test_outlives_the_terminal_under_nohup(self) -> None:
+        """That starts a program with the hangup ignored."""
         with TemporaryDirectory() as folder:
             root = Path(folder)
             pids = root / "pids"
-            task = self.start(root, f"echo $$ >>'{pids}'; exec sleep 30")
+            before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+            try:
+                task = self.start(
+                    root, f"echo $$ >>'{pids}'; sleep 1; echo RESULT 1 checks"
+                )
+            finally:
+                signal.signal(signal.SIGHUP, before)
             wait_for_lines(pids, 7)
-            os.killpg(task.pid, signal.SIGINT)
-            output, _ = task.communicate(timeout=10)
-            self.assertEqual((task.returncode, output), (130, ""))
-            assert_all_end(self, pids)
-            self.assertEqual(list((root / "tmp").iterdir()), [])
+            os.killpg(task.pid, signal.SIGHUP)
+            output, _ = task.communicate(timeout=20)
+            self.assertEqual(task.returncode, 0, output)
 
 
 class Install(unittest.TestCase):
@@ -494,20 +512,23 @@ class Render(unittest.TestCase):
             start_new_session=True,
         )
 
-    def test_ends_its_jobs_on_ctrl_c(self) -> None:
+    def test_ends_its_jobs_when_interrupted(self) -> None:
         """They run apart from the terminal, so the task has to end them."""
-        with TemporaryDirectory() as folder:
-            root = Path(folder)
-            pids = root / "pids"
-            render = self.start(
-                root,
-                f"case $* in *mac_tweaks_art*) echo $$ >>'{pids}'; exec sleep 30 ;; esac",
-            )
-            wait_for_lines(pids, 5)
-            os.killpg(render.pid, signal.SIGINT)
-            render.communicate(timeout=10)
-            self.assertEqual(render.returncode, 130)
-            assert_all_end(self, pids)
+        for ending in (signal.SIGINT, signal.SIGHUP):
+            with self.subTest(ending.name), TemporaryDirectory() as folder:
+                root = Path(folder)
+                pids = root / "pids"
+                render = self.start(
+                    root,
+                    f"""case $* in
+                    *mac_tweaks_art*) echo $$ >>'{pids}'; exec sleep 30 ;;
+                    esac""",
+                )
+                wait_for_lines(pids, 5)
+                os.killpg(render.pid, ending)
+                render.communicate(timeout=10)
+                assert_all_end(self, pids)
+                self.assertEqual(render.returncode, 130)
 
     def test_says_where_the_log_is_when_a_job_fails(self) -> None:
         """It doesn't wait for the jobs before it. They end too, and nothing is packed."""
