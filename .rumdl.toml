@@ -1,13 +1,12 @@
-# rumdl config — scaffolded with `rumdl init`, then customized. rumdl lints AND
-# formats Markdown (one tool): `rumdl check` lints, `rumdl fmt` formats; hk drives
-# both via Builtins.rumdl_format and Builtins.rumdl. Reference: https://rumdl.dev
+# rumdl lints AND formats Markdown (one tool): `rumdl check` lints, `rumdl fmt`
+# formats; hk drives both via Builtins.rumdl_format and Builtins.rumdl.
+# Reference: https://rumdl.dev
 [global]
 # Baseline disables: MD033 (inline HTML), MD034 (bare URLs). MD013 (line length)
 # is kept ON with reflow — see [MD013]. Opt-in rules (MD060, …) stay off unless
 # added to extend-enable.
 disable = ["MD033", "MD034"]
 
-# Respect .gitignore when scanning directories (rumdl init default).
 respect-gitignore = true
 
 [MD013]

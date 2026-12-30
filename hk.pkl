@@ -99,13 +99,11 @@ hooks {
     }
   }
 
-  // `mise run format` — formatters only, in write mode.
   ["fix"] {
     fix = true
     steps = formatters
   }
 
-  // `mise run lint` — linters only (rule checks); read-only.
   ["check"] {
     steps = linters
   }
