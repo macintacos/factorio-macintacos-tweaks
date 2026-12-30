@@ -137,7 +137,7 @@ def prepare_save(save: Path, home: Path, data: str, mods: Path, root: Path) -> l
 def summarize(log: str, returncode: int) -> tuple[list[str], int]:
     """Pick the lines worth showing from the log of a game, and its exit status."""
     lines = re.findall(r"(?:FAIL|RESULT) .*", log)
-    status = 128 - returncode if returncode < 0 else returncode
+    status = jobs.exit_status(returncode)
     # Without a result it stopped halfway, and the end of the log says why.
     if not any(line.startswith("RESULT") for line in lines):
         lines += log.splitlines()[-30:]
@@ -227,8 +227,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    jobs.interrupt_once()
-    try:
-        sys.exit(main())
-    except KeyboardInterrupt:
-        sys.exit(130)
+    jobs.run_task(main)

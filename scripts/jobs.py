@@ -3,8 +3,9 @@
 import os
 import signal
 import subprocess
+import sys
 import time
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 from types import FrameType
@@ -30,6 +31,22 @@ def interrupt_once() -> None:
     for signal_number in ENDINGS:
         if not (nohup and signal_number == signal.SIGHUP):
             signal.signal(signal_number, _interrupt)
+
+
+def exit_status(returncode: int) -> int:
+    """Turn the return code of a program into the status that a shell would report."""
+    return 128 - returncode if returncode < 0 else returncode
+
+
+def run_task(main: Callable[[], int | None]) -> NoReturn:
+    """Run a task, and end with its status, that of a program that failed, or 130."""
+    interrupt_once()
+    try:
+        sys.exit(main())
+    except subprocess.CalledProcessError as error:
+        sys.exit(exit_status(error.returncode))
+    except KeyboardInterrupt:
+        sys.exit(130)
 
 
 def start(

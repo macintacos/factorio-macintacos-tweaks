@@ -530,6 +530,13 @@ class Render(unittest.TestCase):
                 assert_all_end(self, pids)
                 self.assertEqual(render.returncode, 130)
 
+    def test_ends_like_a_shell_when_a_program_is_killed(self) -> None:
+        """The status is 128 and the number of the signal."""
+        with TemporaryDirectory() as folder:
+            render = self.start(Path(folder), "kill -9 $$")
+            render.communicate(timeout=10)
+            self.assertEqual(render.returncode, 137)
+
     def test_says_where_the_log_is_when_a_job_fails(self) -> None:
         """It doesn't wait for the jobs before it. They end too, and nothing is packed."""
         with TemporaryDirectory() as folder:

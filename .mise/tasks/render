@@ -156,10 +156,4 @@ def main() -> None:
 if __name__ == "__main__":
     # It names the environment of this script, and uv would warn that art/ has another one.
     os.environ.pop("VIRTUAL_ENV", None)
-    jobs.interrupt_once()
-    try:
-        main()
-    except subprocess.CalledProcessError as error:
-        sys.exit(error.returncode)
-    except KeyboardInterrupt:
-        sys.exit(130)
+    jobs.run_task(main)

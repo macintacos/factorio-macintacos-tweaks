@@ -85,10 +85,7 @@ def main() -> None:
                 " Move it out of the mods folder first."
             )
 
-    try:
-        install(packages, mods)
-    except subprocess.CalledProcessError as error:
-        sys.exit(error.returncode)
+    install(packages, mods)
     print(f"into {mods}. Restart Factorio to load them.")
 
     for leftover in (mods / OLD_MOD, *sorted(mods.glob(f"{OLD_MOD}_[0-9]*"))):
@@ -100,8 +97,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    jobs.interrupt_once()
-    try:
-        main()
-    except KeyboardInterrupt:
-        sys.exit(130)
+    jobs.run_task(main)
