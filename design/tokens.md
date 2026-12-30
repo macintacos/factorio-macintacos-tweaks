@@ -12,9 +12,9 @@ yourself, so that a window follows the game when it changes, and any mod that re
 | --- | --- |
 | Window | `frame`, with the title in `frame_title` |
 | Drag handle and close button | `draggable_space_header`, `frame_action_button` |
-| Panel for settings | `inside_shallow_frame` |
+| Panel for settings | `inside_shallow_frame`, or `inside_shallow_frame_with_padding_and_vertical_spacing` in a panel beside the game's window |
 | Sunken panel for a picture | `inside_deep_frame` |
-| State at the top of a panel | `subheader_frame` |
+| State at the top | `subheader_frame` in a mod's own window, a plain row in a panel beside the game's window |
 | Section heading | `semibold_label` |
 | Checkbox that turns a section on | `caption_checkbox` |
 | Slot for a signal | `slot_button_in_shallow_frame`; `yellow_slot_button` for the chosen one |
