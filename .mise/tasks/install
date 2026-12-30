@@ -1,52 +1,105 @@
-#!/usr/bin/env bash
-#MISE description="Build the mods and put them into this machine's Factorio mods folder"
-#MISE depends=["build"]
+#!/usr/bin/env -S uv run --quiet --script
+# MISE description="Build the mods and put them into this machine's Factorio mods folder"
+# MISE depends=["build"]
+# MISE env={PYTHONPATH=".", _.source="scripts/factorio.sh"}
+# /// script
+# requires-python = ">=3.11"
+#
+# [tool.ty.environment]
+# root = ["../.."]
+# ///
+"""Puts the zips in dist/ into the mods folder, in place of every other version."""
 
-set -euo pipefail
-source scripts/factorio.sh
+import os
+import re
+import subprocess
+import sys
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Final
 
-if [ ! -d "$FACTORIO_MODS" ]; then
-	echo "No mods folder at $FACTORIO_MODS. Start Factorio once, or set FACTORIO_MODS." >&2
-	exit 1
-fi
-
-# Factorio prefers a folder over a zip of the same version. It may be somebody's work, so it isn't deleted here.
-for zip in dist/*.zip; do
-	name=$(basename "${zip%_*}")
-	for folder in "$FACTORIO_MODS/$name" "$FACTORIO_MODS/$name"_[0-9]*/; do
-		if [ -d "$folder" ]; then
-			echo "Factorio may load $folder instead of $zip. Move it out of the mods folder first." >&2
-			exit 1
-		fi
-	done
-done
-
-# Copy everything before anything is replaced, so that a full disk changes nothing. Factorio
-# ignores these names.
-trap 'for zip in dist/*.zip; do rm -f "$FACTORIO_MODS/.$(basename "$zip").new"; done' EXIT
-for zip in dist/*.zip; do
-	cp "$zip" "$FACTORIO_MODS/.$(basename "$zip").new"
-done
-
-for zip in dist/*.zip; do
-	file=$(basename "$zip")
-	name=${file%_*}
-	mv -f "$FACTORIO_MODS/.$file.new" "$FACTORIO_MODS/$file"
-	# Factorio loads the newest version it finds, so an older or a higher one must not stay behind.
-	for other in "$FACTORIO_MODS/$name"_*.zip; do
-		version=${other#"$FACTORIO_MODS/$name"_}
-		if [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+\.zip$ && $other != "$FACTORIO_MODS/$file" ]]; then
-			rm -f "$other"
-		fi
-	done
-	echo "installed $file"
-done
-echo "into $FACTORIO_MODS. Restart Factorio to load them."
+from scripts import jobs
 
 # Up to 0.8.0 all of this was one mod, and the new ones refuse to load next to it.
-old="factorio-macintacos-tweaks"
-for left in "$FACTORIO_MODS/$old" "$FACTORIO_MODS/$old"_[0-9]*; do
-	if [ -e "$left" ]; then
-		echo "Remove the old $old from the mods folder too: $left" >&2
-	fi
-done
+OLD_MOD: Final = "factorio-macintacos-tweaks"
+
+
+def mod_name(package: Path) -> str:
+    """Take the version off the name of a zip."""
+    return package.name.rpartition("_")[0]
+
+
+def unpacked(name: str, mods: Path) -> Iterator[Path]:
+    """Find folders that the game would take for this mod."""
+    for folder in (mods / name, *sorted(mods.glob(f"{name}_[0-9]*"))):
+        if folder.is_dir():
+            yield folder
+
+
+def other_versions(package: Path, mods: Path) -> Iterator[Path]:
+    """Find the zips of the same mod in other versions."""
+    version = re.compile(rf"{re.escape(mod_name(package))}_[0-9]+\.[0-9]+\.[0-9]+\.zip")
+    for path in mods.iterdir():
+        if version.fullmatch(path.name) and path.name != package.name:
+            yield path
+
+
+def install(packages: list[Path], mods: Path) -> None:
+    """Replace the mods, but only once all of them are copied.
+
+    A full disk then changes nothing.
+    """
+    # Factorio ignores these names.
+    copies = {package: mods / f".{package.name}.new" for package in packages}
+    try:
+        for package, copy in copies.items():
+            subprocess.run(["cp", package, copy], check=True)
+
+        for package, copy in copies.items():
+            subprocess.run(["mv", "-f", copy, mods / package.name], check=True)
+            # Factorio loads the newest version it finds, so an older or a higher one must
+            # not stay behind.
+            for other in list(other_versions(package, mods)):
+                other.unlink()
+            print(f"installed {package.name}")
+    finally:
+        for copy in copies.values():
+            copy.unlink(missing_ok=True)
+
+
+def main() -> None:
+    """Check the mods folder, install, and name what the player has to remove."""
+    mods = Path(os.environ["FACTORIO_MODS"])
+    if not mods.is_dir():
+        sys.exit(f"No mods folder at {mods}. Start Factorio once, or set FACTORIO_MODS.")
+
+    # Factorio prefers a folder over a zip of the same version. It may be somebody's work,
+    # so it isn't deleted here.
+    packages = sorted(Path("dist").glob("*.zip"))
+    for package in packages:
+        for folder in unpacked(mod_name(package), mods):
+            sys.exit(
+                f"Factorio may load {folder} instead of {package}."
+                " Move it out of the mods folder first."
+            )
+
+    try:
+        install(packages, mods)
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)
+    print(f"into {mods}. Restart Factorio to load them.")
+
+    for left in (mods / OLD_MOD, *sorted(mods.glob(f"{OLD_MOD}_[0-9]*"))):
+        if left.exists():
+            print(
+                f"Remove the old {OLD_MOD} from the mods folder too: {left}",
+                file=sys.stderr,
+            )
+
+
+if __name__ == "__main__":
+    jobs.interrupt_once()
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)

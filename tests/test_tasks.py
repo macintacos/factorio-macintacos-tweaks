@@ -343,12 +343,13 @@ class Install(unittest.TestCase):
     def install(self, root: Path) -> int:
         """Run the task on root/mods, with the commands in root/bin put first."""
         return subprocess.run(
-            ["bash", "install"],
+            [sys.executable, "install"],
             cwd=root,
             env={
                 **os.environ,
                 "PATH": f"{root / 'bin'}:{os.environ['PATH']}",
                 "FACTORIO_MODS": str(root / "mods"),
+                "PYTHONPATH": str(root),
             },
             capture_output=True,
         ).returncode
