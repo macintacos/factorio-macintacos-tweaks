@@ -25,7 +25,7 @@ local SPARKLE = 4
 local TICKS_PER_ROW = 1.5
 local FLASH_LENGTH = 10
 -- Once the flash has reached the top, the relief valve lets off some steam.
-local PUFFS, PUFF_EVERY = 5, 4
+local PUFFS, PUFF_EVERY = 6, 4
 -- While the level rises or falls, arrows run through the lit rows in that direction. They move on by one row every few
 -- frames, see art/pack_gauge.py. Otherwise the lights twinkle a little, each row in its own time.
 local FRAMES_PER_ROW, ARROW_SPEED = 4, 0.5
@@ -434,11 +434,10 @@ local function flash(shown, tick)
   show_rows(shown, old_low, shown.flash_low - 1)
 
   local after = since - ROWS * TICKS_PER_ROW
-  if after >= 0 and after % PUFF_EVERY == 0 then
-    let_off_steam(shown)
-  end
-  if after > PUFFS * PUFF_EVERY then
+  if after >= PUFFS * PUFF_EVERY then
     shown.flash = nil
+  elseif after >= 0 and after % PUFF_EVERY == 0 then
+    let_off_steam(shown)
   end
   return true
 end
