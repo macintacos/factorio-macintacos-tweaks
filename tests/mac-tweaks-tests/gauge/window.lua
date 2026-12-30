@@ -2,6 +2,7 @@
 
 local make_field = require("__mac-tweaks-tests__.gauge.field")
 local bands = require("__mac-level-gauge__.scripts.bands")
+local edit = require("__mac-level-gauge__.scripts.window.edit")
 local handlers = require("__mac-level-gauge__.scripts.gauge").events
 local colors = require("__mac-level-gauge__.scripts.colors")
 local settings = require("__mac-level-gauge__.scripts.settings")
@@ -45,6 +46,11 @@ return function(env)
         "window: the colors to choose from open on a click"
       )
       equal(panel.header.lines.detail.caption[3], "250", "window: measured amount")
+      equal(
+        panel.header.lines.detail.caption[2][1],
+        prototypes.item["iron-plate"].localised_name[1],
+        "window: name of what is measured"
+      )
       equal(
         panel.header.lines.status.caption[1],
         "mac-gauge.level-now",
@@ -101,6 +107,23 @@ return function(env)
     player.create_character()
   end)
 
+  -- Too far away to be on the screen ------------------------------------------------------------------------------------
+  local far, far_source = rig(100, 0, 1000, nil, { -230, -230 })
+  field.power_at(-232, -236)
+  at(180, function()
+    window_of(far)
+  end)
+  at(195, function()
+    fill(far_source, 1, 1, { type = "item", name = "iron-plate" }, 800)
+  end)
+  at(220, function()
+    local lines = player.gui.screen.mac_gauge.body.panel.header.lines
+    equal(lines.detail.caption[3], "800", "an open window follows its gauge")
+    local color = lines.dot.lit.style.color
+    check(color.g > color.r, "the dot of the window has the color of the level")
+    player.opened = nil
+  end)
+
   local unsorted = rig(500)
   fill(unsorted, 3, 1, { type = "virtual", name = "signal-red" }, 90)
   at(120, function()
@@ -112,6 +135,13 @@ return function(env)
     )
     player.opened = nil
   end)
+
+  local everything = { type = "virtual", name = "signal-everything" }
+  local _, refusal = edit.apply(
+    settings.defaults(),
+    { action = "measured", how = "picked", signal = everything }
+  )
+  equal(refusal, "no-wildcards", "says why it can't measure everything")
 
   -- Levels in the window ----------------------------------------------------------------------------------------------
   -- Mods can't send clicks to each other, so this calls the mod's own handlers, with the storage of the tests here. A
@@ -343,7 +373,14 @@ return function(env)
     equal(chooser.rows.slider_g.slider_value, 102, "the slider follows its field")
     send("pick", same, { type = "fluid", name = "water" })
     equal(config_of(edited).bands[chosen].custom, nil, "a signal replaces a mix")
-    player.opened = nil
+
+    local frame = player.gui.screen.mac_gauge
+    local low = player.display_resolution.height - 50
+    frame.location = { x = 20, y = low }
+    send("click", content.add_level)
+    check(frame.location.y < low, "a window that grows stays on the screen")
+    send("click", frame.children[1].children[3])
+    equal(player.gui.screen.mac_gauge, nil, "the close button closes the window")
     edited.destroy()
   end)
 

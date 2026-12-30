@@ -1,6 +1,8 @@
 -- Tests of a gauge as a building: placed, powered, turned, copied, moved, mined and wrecked.
 
 local make_field = require("__mac-tweaks-tests__.gauge.field")
+local handlers = require("__mac-level-gauge__.scripts.gauge").events
+
 local GAUGE = "mac-level-gauge"
 local RED = defines.wire_connector_id.circuit_red
 local IRON = { type = "item", name = "iron-plate" }
@@ -25,6 +27,29 @@ return function(env)
     equal(status(new), "mac-gauge.no-signal", "a new gauge asks for a signal")
     equal(shown(new).lights, 0, "a new gauge is dark")
   end)
+
+  at(20, function()
+    local from = player.position
+    player.teleport({ 285.5, 5 })
+    player.cursor_stack.set_stack({ name = GAUGE, count = 1 })
+    player.build_from_cursor({
+      position = { 285.5, 0 },
+      direction = defines.direction.north,
+    })
+    player.clear_cursor()
+    player.teleport(from)
+    local built =
+      surface.find_entities_filtered({ name = GAUGE, position = { 285.5, 0 } })[1]
+    equal(
+      built and built.get_or_create_control_behavior().sections_count,
+      5,
+      "a gauge that was built by hand gets its settings"
+    )
+  end)
+  -- Real robots and platforms would take too much to set up.
+  for _, event in pairs({ "on_robot_built_entity", "on_space_platform_built_entity" }) do
+    check(handlers[defines.events[event]], "listens to " .. event)
+  end
 
   -- Power --------------------------------------------------------------------------------------------------------------
   local powered = rig(800, 0, 1000, nil, ALONE)

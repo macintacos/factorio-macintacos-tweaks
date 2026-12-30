@@ -1,6 +1,8 @@
 -- Tests of where a gauge keeps its settings, and of how they get to another one.
 
 local make_field = require("__mac-tweaks-tests__.gauge.field")
+local settings = require("__mac-level-gauge__.scripts.settings")
+
 local IRON = { type = "item", name = "iron-plate" }
 
 return function(env)
@@ -116,6 +118,14 @@ return function(env)
     )
   end)
 
+  local off = source({ 285.5, 50.5 }, 66)
+  local kept_off = off.get_or_create_control_behavior().get_section(1)
+  kept_off.active, kept_off.multiplier = false, 3
+  off.copy_settings(original, player)
+  kept_off = off.get_or_create_control_behavior().get_section(1)
+  equal(kept_off.active, false, "a section of a combinator stays off")
+  equal(kept_off.multiplier, 3, "a section of a combinator keeps its multiplier")
+
   local undone = rig(500)
   at(140, function()
     undone.copy_settings(original, player)
@@ -131,6 +141,24 @@ return function(env)
   at(146, function()
     equal(shown(undone).tags, 2, "shows what was pasted when it is redone")
   end)
+
+  -- Slots -----------------------------------------------------------------------------------------------------------------
+  local written = rig(500)
+  local config = settings.defaults()
+  local quality = prototypes.quality["uncommon"] and "uncommon" or "normal"
+  config.signal = { type = "item", name = "iron-plate", quality = quality }
+  written.get_or_create_control_behavior().get_section(1).active = false
+  settings.write(written, config)
+  equal(
+    field.config_of(written).signal.quality,
+    quality,
+    "keeps the quality of the signal"
+  )
+  equal(
+    written.get_or_create_control_behavior().get_section(1).active,
+    true,
+    "a section that somebody switched off comes back on"
+  )
 
   -- The mod of the measured signal is removed ----------------------------------------------------------------------------
   local orphan = rig(500)

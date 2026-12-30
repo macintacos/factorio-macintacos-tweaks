@@ -68,4 +68,25 @@ return function(env)
   at(4 * SETTLED + 44, function()
     equal(shown(changing).lights, 90, "a gauge that was moved out of sight is left alone")
   end)
+
+  local distant, distant_source = rig(100)
+  at(4 * SETTLED + 45, function()
+    player.exit_remote_view()
+    player.teleport({ 0, 0 }, game.surfaces[1])
+  end)
+  at(4 * SETTLED + 60, function()
+    fill(distant_source, 1, 1, IRON, 700)
+  end)
+  at(4 * SETTLED + 75, function()
+    equal(shown(distant).lights, 10, "a gauge on another surface is left alone")
+    player.set_controller({
+      type = defines.controllers.remote,
+      position = FIELD,
+      surface = surface,
+    })
+    player.zoom = 0.3
+  end)
+  at(4 * SETTLED + 90, function()
+    equal(shown(distant).lights, 70, "until somebody looks there in the remote view")
+  end)
 end

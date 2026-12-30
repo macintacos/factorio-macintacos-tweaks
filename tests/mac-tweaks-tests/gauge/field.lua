@@ -105,6 +105,13 @@ return function(env)
     return gauge, combinator
   end
 
+  local function name_of_color(c)
+    return c.r > 0.5 and c.g > 0.5 and "yellow"
+      or c.r > c.g and c.r > c.b and "red"
+      or c.g > c.b and "green"
+      or "blue"
+  end
+
   local function shown(entity)
     local result = { lights = 0, tags = 0, objects = 0, white_rows = 0, tag_levels = {} }
     -- Sprites with a number at the end are drawn that many steps further up.
@@ -133,10 +140,7 @@ return function(env)
             if math.min(c.r, c.g, c.b) > 0.69 then
               result.white_rows = result.white_rows + 1
             end
-            result.color = c.r > 0.5 and c.g > 0.5 and "yellow"
-              or c.r > c.g and c.r > c.b and "red"
-              or c.g > c.b and "green"
-              or "blue"
+            result.color = name_of_color(c)
           end
         elseif name:find("-slider", 1, true) then
           result.slider = level_of(object, name)
@@ -149,6 +153,7 @@ return function(env)
           result.lamp = object.visible
               and (name:find("-alarm", 1, true) and "alarm" or "lamp")
             or "off"
+          result.lamp_color = name_of_color(object.color)
         end
       end
     end

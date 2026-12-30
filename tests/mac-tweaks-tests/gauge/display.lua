@@ -58,6 +58,9 @@ return function(env)
       equal(now.lights, case[4], name .. ": lights")
       equal(now.color, case[5], name .. ": color")
       equal(now.lamp, case[6], name .. ": lamp")
+      if case[5] then
+        equal(now.lamp_color, case[5], name .. ": color of the lamp")
+      end
       equal(now.tags, 3, name .. ": threshold tags")
       equal(status(gauge), case[7], name .. ": status")
       local level = math.max(0, math.min(1, (case[1] - case[2]) / (case[3] - case[2])))
@@ -207,6 +210,23 @@ return function(env)
     local now = shown(draining)
     equal(now.arrows, true, "arrows while the level falls")
     check(now.arrow_offsets[1] < now.arrow_offsets[2], "arrows that run downwards")
+  end)
+
+  -- One change in every other round of readings, as with a train that unloads now and then.
+  local bursts, bursts_source = rig(100)
+  local gaps = 0
+  for step = 0, 4 do
+    at(SETTLED + step * 80, function()
+      fill(bursts_source, 1, 1, IRON, 150 + step * 50)
+    end)
+  end
+  for tick = SETTLED + 81, SETTLED + 320, 10 do
+    at(tick, function()
+      gaps = gaps + (shown(bursts).arrows and 0 or 1)
+    end)
+  end
+  at(SETTLED + 321, function()
+    equal(gaps, 0, "the arrows keep running when things arrive in bursts")
   end)
 
   -- Names of levels -----------------------------------------------------------------------------------------------------
