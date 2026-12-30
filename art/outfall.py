@@ -2,6 +2,7 @@
 
 import argparse
 import math
+from collections.abc import Sequence
 from typing import Final
 
 import bpy
@@ -329,8 +330,8 @@ class PassDresser:
         return own
 
 
-def parse_arguments() -> argparse.Namespace:
-    """Reads the command line."""
+def parse_arguments(words: Sequence[str] | None = None) -> argparse.Namespace:
+    """Reads the command line, or these words instead."""
     parser = argument_parser(__doc__)
     parser.add_argument(
         "--frames",
@@ -340,24 +341,17 @@ def parse_arguments() -> argparse.Namespace:
     )
     parser.add_argument("--hide", default="", help="parts to leave out")
     parser.add_argument("--border", help="left,top,right,bottom to render, in tiles")
-    return parser.parse_args()
+    return parser.parse_args(words)
 
 
-def main() -> None:
-    """Renders the passes that the command line asks for."""
-    args = parse_arguments()
+def set_up(args: argparse.Namespace) -> tuple[Outfall, Studio]:
+    """Builds the machine that the options ask for, in front of the camera."""
     reset_blender()
     view = view_of(args)
     outfall = Outfall(view, icon=args.icon)
     studio = Studio(args)
-
-    hidden = set(args.hide.split(","))
     if args.wreck:
-        hidden |= {"trim", "fluid", "pile"}
         outfall.collapse()
-    if args.icon:
-        hidden |= {"trim", "pile", "gate", "motor", "feed"}
-    dresser = PassDresser(outfall, hidden)
 
     # the basin stands over the middle of the tile, but for an icon
     facing = turn(args)
@@ -366,6 +360,20 @@ def main() -> None:
         ahead = Vector((0, 0.5 * view.along, 0))
         outfall.root.location = Matrix.Rotation(facing, 3, "Z") @ ahead
     bpy.context.view_layer.update()
+    return outfall, studio
+
+
+def main() -> None:
+    """Renders the passes that the command line asks for."""
+    args = parse_arguments()
+    outfall, studio = set_up(args)
+
+    hidden = set(args.hide.split(","))
+    if args.wreck:
+        hidden |= {"trim", "fluid", "pile"}
+    if args.icon:
+        hidden |= {"trim", "pile", "gate", "motor", "feed"}
+    dresser = PassDresser(outfall, hidden)
 
     border = tuple(float(v) for v in args.border.split(",")) if args.border else None
     for name in args.passes.split(","):
