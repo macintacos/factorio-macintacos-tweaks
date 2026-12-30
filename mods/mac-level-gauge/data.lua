@@ -1,1 +1,1 @@
-require("prototypes.gauge")
+require("__mac-level-gauge__.prototypes.gauge")

@@ -5,35 +5,75 @@
 --   section 3+   one for each level, up to ten: color signal = percentage from which this color shows;
 --                then, for a custom color, the marker = red * 65536 + green * 256 + blue, which counts instead
 --
--- Every section has its first slot filled, with the marker where there is no signal. The code calls the levels bands, to
--- tell them from the level that the gauge shows.
+-- Every section has its first slot filled, with the marker where there is no signal.
 
 local signals = require("__mac-core__.scripts.signals")
-local constants = require("constants")
+local constants = require("__mac-level-gauge__.constants")
 
 local settings = {}
+
+---@class GaugeColor
+---@field r float
+---@field g float
+---@field b float
+
+---@class GaugeBand
+---@field signal? SignalID the color signal that gives it its color
+---@field custom? GaugeColor counts instead of the signal
+---@field color? GaugeColor what the two come to. Looking it up is slow, and the display needs it every tick.
+---@field from integer the percentage from which it shows
+---@field tint? Color of its lights, see display.lua
+---@field flash? Color of its lights while they flash
+
+---@class GaugeConfig
+---@field signal? SignalID the measured signal
+---@field empty number the amount at the bottom of the scale
+---@field full number the amount at the top
+---@field bands GaugeBand[]
 
 local MARKER = "signal-info"
 local CUSTOM = { type = "virtual", name = "signal-white" }
 local FIRST_BAND = 3
 
-local function whole(number, low, high)
-  number = tonumber(number) or 0
-  return math.max(low, math.min(high, math.floor(number + 0.5)))
+---@param color GaugeColor
+---@return integer
+local function pack_color(color)
+  local packed = 0
+  for _, channel in ipairs({ color.r, color.g, color.b }) do
+    packed = packed * 256 + math.max(0, math.min(255, math.floor(channel * 255 + 0.5)))
+  end
+  return packed
 end
 
--- The color a signal stands for, or nil if it has none. Fluids have a color of their own.
+---@param packed integer
+---@return GaugeColor
+local function unpack_color(packed)
+  return {
+    r = bit32.extract(packed, 16, 8) / 255,
+    g = bit32.extract(packed, 8, 8) / 255,
+    b = bit32.extract(packed, 0, 8) / 255,
+  }
+end
+
+---@param number? number
+---@return integer
+local function whole_percentage(number)
+  return math.max(0, math.min(100, math.floor((number or 0) + 0.5)))
+end
+
+--- The color a signal stands for, or nil if it has none. Fluids have a color of their own.
+---@param signal? SignalID
+---@return GaugeColor?
 function settings.signal_color(signal)
   if signal and signal.type == "virtual" then
     return prototypes.mod_data[constants.colors].data[signal.name]
   elseif signal and signal.type == "fluid" then
     local fluid = prototypes.fluid[signal.name]
-    return fluid and fluid.base_color
+    return fluid and fluid.base_color --[[@as GaugeColor]]
   end
   return nil
 end
 
--- Bands carry their color along in `color`, because looking it up is slow and the display needs it every tick.
 local function add_colors(config)
   for _, band in ipairs(config.bands) do
     band.color = band.custom or settings.signal_color(band.signal)
@@ -41,6 +81,8 @@ local function add_colors(config)
   return config
 end
 
+--- What a new gauge starts with.
+---@return GaugeConfig
 function settings.defaults()
   return add_colors({
     signal = nil,
@@ -56,6 +98,12 @@ end
 
 -- Reading ------------------------------------------------------------------------------------------------------------
 
+---@param entity LuaEntity
+---@return LuaConstantCombinatorControlBehavior
+local function slots_of(entity)
+  return entity.get_or_create_control_behavior() --[[@as LuaConstantCombinatorControlBehavior]]
+end
+
 local function read_slot(section, index)
   local filter = section and section.get_slot(index)
   local value = filter and filter.value
@@ -69,9 +117,11 @@ local function read_slot(section, index)
     filter.min
 end
 
--- Returns nil if the combinator holds no settings yet.
+--- The settings in the slots of a gauge or ghost, or nil if there are none yet.
+---@param entity LuaEntity
+---@return GaugeConfig?
 function settings.read(entity)
-  local control = entity.get_or_create_control_behavior()
+  local control = slots_of(entity)
   if control.sections_count < FIRST_BAND - 1 then
     return nil
   end
@@ -85,17 +135,10 @@ function settings.read(entity)
     local section = control.get_section(index)
     local color_signal, from = read_slot(section, 1)
     local _, packed = read_slot(section, 2)
-    local custom = nil
-    if packed then
-      custom = {
-        r = bit32.extract(packed, 16, 8) / 255,
-        g = bit32.extract(packed, 8, 8) / 255,
-        b = bit32.extract(packed, 0, 8) / 255,
-      }
-    end
+    local custom = packed and unpack_color(packed) or nil
     if color_signal or custom then
       config.bands[#config.bands + 1] =
-        { signal = color_signal, from = whole(from, 0, 100), custom = custom }
+        { signal = color_signal, from = whole_percentage(from), custom = custom }
     end
   end
   return add_colors(config)
@@ -122,8 +165,10 @@ local function fill(section, slots)
   end
 end
 
+---@param entity LuaEntity
+---@param config GaugeConfig
 function settings.write(entity, config)
-  local control = entity.get_or_create_control_behavior()
+  local control = slots_of(entity)
   control.enabled = false
   local count = FIRST_BAND - 1 + #config.bands
   while control.sections_count < count do
@@ -142,29 +187,23 @@ function settings.write(entity, config)
   )
   for index, band in ipairs(config.bands) do
     -- A section can't hold the marker twice, so a custom color has some other signal in front of it.
-    local slots = {
+    fill(control.get_section(FIRST_BAND + index - 1), {
       {
         signal = band.signal or (band.custom and CUSTOM),
-        count = whole(band.from, 0, 100),
+        count = whole_percentage(band.from),
       },
-    }
-    if band.custom then
-      local function byte(value)
-        return whole(value * 255, 0, 255)
-      end
-      slots[2] = {
-        count = byte(band.custom.r) * 65536 + byte(band.custom.g) * 256 + byte(
-          band.custom.b
-        ),
-      }
-    end
-    fill(control.get_section(FIRST_BAND + index - 1), slots)
+      band.custom and { count = pack_color(band.custom) } or nil,
+    })
   end
 end
 
--- Meaning ------------------------------------------------------------------------------------------------------------
+-- The scale ----------------------------------------------------------------------------------------------------------
 
--- Where an amount sits on the scale: 0 at the bottom, 1 at the top, and beyond that if it is off the scale.
+--- Where an amount sits on the scale: 0 at the bottom, 1 at the top, and beyond that if it is off the scale. Nil if there
+--- is nothing to measure or the scale has no length.
+---@param config GaugeConfig
+---@param amount number
+---@return number?
 function settings.level(config, amount)
   if not config.signal or config.full == config.empty then
     return nil
@@ -172,137 +211,12 @@ function settings.level(config, amount)
   return (amount - config.empty) / (config.full - config.empty)
 end
 
--- The amount at a percentage of the scale.
+--- The amount at a percentage of the scale.
+---@param config GaugeConfig
+---@param percentage number
+---@return integer
 function settings.amount(config, percentage)
   return math.floor(config.empty + (config.full - config.empty) * percentage / 100 + 0.5)
-end
-
--- The color that shows at a level: the highest threshold it has reached. Nil below all of them.
-function settings.band_at(config, level)
-  local best = nil
-  for index, band in ipairs(config.bands) do
-    -- A hair of tolerance, so that a third of 300 counts as having reached a third.
-    if
-      band.color
-      and level * 100 + 1e-6 >= band.from
-      and (not best or band.from >= config.bands[best].from)
-    then
-      best = index
-    end
-  end
-  return best
-end
-
--- Levels -------------------------------------------------------------------------------------------------------------
-
--- Of two levels at the same percentage the later one is on top, and the other one never shows.
-local function is_below(bands, a, b)
-  return bands[a].from < bands[b].from or (bands[a].from == bands[b].from and a < b)
-end
-
--- The next level below and the next one above, whatever order they are in.
-function settings.neighbours(config, index)
-  local bands, below, above = config.bands, nil, nil
-  for other in ipairs(bands) do
-    if other ~= index then
-      if is_below(bands, other, index) then
-        below = (not below or is_below(bands, below, other)) and other or below
-      else
-        above = (not above or is_below(bands, other, above)) and other or above
-      end
-    end
-  end
-  return below, above
-end
-
--- Puts the levels in order, lowest first. Returns the new place of each, and whether any of them moved.
-function settings.sort(config)
-  local bands, order, places, moved = config.bands, {}, {}, false
-  for index in ipairs(bands) do
-    order[index] = index
-  end
-  table.sort(order, function(a, b)
-    return is_below(bands, a, b)
-  end)
-  config.bands = {}
-  for place, index in ipairs(order) do
-    config.bands[place], places[index] = bands[index], place
-    moved = moved or place ~= index
-  end
-  return places, moved
-end
-
--- What to call a level: how full things are in the middle of it. A level that covers a lot gets one of the simpler names.
-local WIDE = 20
-local NAMES = {
-  wide = {
-    { 30, "low" },
-    { 45, "fairly-low" },
-    { 55, "half-full" },
-    { 70, "fairly-high" },
-    { 100, "high" },
-  },
-  narrow = {
-    { 10, "nearly-empty" },
-    { 20, "very-low" },
-    { 30, "low" },
-    { 42, "fairly-low" },
-    { 48, "under-half" },
-    { 53, "half-full" },
-    { 58, "over-half" },
-    { 70, "fairly-high" },
-    { 80, "high" },
-    { 90, "very-high" },
-    { 100, "nearly-full" },
-  },
-}
-
-function settings.name(config, index)
-  local _, above = settings.neighbours(config, index)
-  local from = config.bands[index].from
-  local to = above and config.bands[above].from or 100
-  if above and from == to then
-    return "never"
-  elseif to - from > 90 then
-    return "any"
-  end
-  for _, name in ipairs(NAMES[to - from > WIDE and "wide" or "narrow"]) do
-    if (from + to) / 2 < name[1] then
-      return name[2]
-    end
-  end
-  return "full"
-end
-
--- Where a new level goes right above this one, or below all of them for 0: the percentage, and how much room there is.
--- Nil if there is none. The levels have to be in order.
-function settings.gap(config, index)
-  local below, above = config.bands[index], config.bands[index + 1]
-  if #config.bands >= constants.max_levels then
-    return nil
-  elseif not below then
-    if above and above.from == 0 then
-      return nil
-    end
-    return 0, above and above.from or 100
-  end
-  local room = (above and above.from or 100) - below.from
-  if room < 2 then
-    return nil
-  end
-  return below.from + math.floor(room / 2), room
-end
-
--- The place with the most room, for settings.gap. Nil if there is no room anywhere.
-function settings.widest_gap(config)
-  local best, most = nil, 0
-  for index = #config.bands, 0, -1 do
-    local _, room = settings.gap(config, index)
-    if room and room > most then
-      best, most = index, room
-    end
-  end
-  return best
 end
 
 return settings

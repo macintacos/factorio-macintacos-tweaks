@@ -1,6 +1,6 @@
 -- Looks of the parts in the window that the game has nothing for.
 
-local constants = require("constants")
+local constants = require("__mac-level-gauge__.constants")
 
 local GRAPHICS = "__mac-level-gauge__/graphics/window-"
 local styles = data.raw["gui-style"].default

@@ -1,7 +1,7 @@
 local remnants = require("__mac-core__.prototypes.remnants")
 local sprites = require("__mac-core__.prototypes.sprites")
-local constants = require("constants")
-local sheets = require("prototypes.sprites")
+local constants = require("__mac-offshore-outfall__.constants")
+local sheets = require("__mac-offshore-outfall__.prototypes.sprites")
 
 local PATH = "__mac-offshore-outfall__/graphics/"
 
@@ -20,7 +20,7 @@ end
 
 -- Later entries are drawn over earlier ones.
 local order = 0
-local function visualisation(suffix, properties, extra)
+local function visualization(suffix, properties, extra)
   order = order + 1
   properties.secondary_draw_order = order
   for _, direction in pairs({ "north", "east", "south", "west" }) do
@@ -54,10 +54,10 @@ end
 state("draining-1", 3, "on-0", "draining-2")
 state("draining-2", 3, "on-0", "off")
 
-local visualisations = {}
+local visualizations = {}
 local function always(suffix, properties, extra)
   properties.always_draw = true
-  visualisations[#visualisations + 1] = visualisation(suffix, properties, extra)
+  visualizations[#visualizations + 1] = visualization(suffix, properties, extra)
 end
 
 -- Draws a still picture in steps of strength: { [1] = states at full strength, [2] = states at two thirds, [3] = ... }.
@@ -152,7 +152,7 @@ graphics.graphics_set = {
     disabled = { 1, 0.16, 0.1, 1 },
     no_power = NONE,
   },
-  working_visualisations = visualisations,
+  working_visualisations = visualizations,
 }
 
 -- The model has a mount for the connector in every direction: a cabinet between the domes, or a plate on the deck.

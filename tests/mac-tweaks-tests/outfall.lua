@@ -1,5 +1,8 @@
 -- Tests of the offshore outfall.
 
+local upgrade = require("__mac-offshore-outfall__.scripts.upgrade")
+local latches = require("__mac-offshore-outfall__.scripts.latches")
+
 local OUTFALL = "mac-offshore-outfall"
 local DIRECTIONS = {
   north = { defines.direction.north, 0, -1 },
@@ -102,8 +105,7 @@ return function(env)
     end
   end
 
-  local A, B =
-    { type = "virtual", name = "signal-A" }, { type = "virtual", name = "signal-B" }
+  local A = { type = "virtual", name = "signal-A" }
   local LATCH = {
     enabled = true,
     set = { signal = A, comparator = ">", constant = 100 },
@@ -264,14 +266,15 @@ return function(env)
   local probe = {
     name = OUTFALL,
     position = position,
-    direction = defines.direction.north,
+    direction = defines.direction.north --[[@as defines.direction]],
     force = "player",
   }
   equal(surface.can_place_entity(probe), false, "cannot be placed inland")
   position = site(tile_of["water"], "north")
   probe.position = { position.x, position.y - 4 }
   equal(surface.can_place_entity(probe), false, "cannot be placed out in the water")
-  probe.position, probe.direction = position, defines.direction.south
+  probe.position = position
+  probe.direction = defines.direction.south
   equal(surface.can_place_entity(probe), false, "cannot be placed facing land")
   probe.direction = defines.direction.north
   equal(surface.can_place_entity(probe), true, "can be placed on the shore")
@@ -442,7 +445,7 @@ return function(env)
   end)
 
   -- The circuit network's "Set recipe" can't get around the fluid lock --------------------------------------------------
-  local stubborn, sposition, sd = place(tile_of["water"], "north", "water")
+  local stubborn, sposition = place(tile_of["water"], "north", "water")
   local combinator = surface.create_entity({
     name = "constant-combinator",
     position = { sposition.x + 3, sposition.y + 3 },
@@ -520,4 +523,57 @@ return function(env)
     fresh.technologies[name].researched = true
   end
   equal(fresh.recipes[OUTFALL].enabled, true, "unlocked by research")
+
+  -- Outfalls from before 0.5.0 ------------------------------------------------------------------------------------------
+  -- No save is that old, so this moves new ones to where the old ones stood. The mod's code runs with the storage of the
+  -- tests here.
+  storage.latches, storage.latched, storage.waking = {}, {}, {}
+  for size, off_center in pairs({ ["two tiles"] = 0, ["one tile"] = 0.5 }) do
+    for direction in pairs(DIRECTIONS) do
+      local name = "an outfall on " .. size .. ", facing " .. direction .. ", "
+      local old, stand, facing = place(tile_of["water"], direction)
+      wired_signal(old, stand, facing)
+      latches.set(old, LATCH, true)
+      local function from_center(ahead, across)
+        return {
+          stand.x + ahead * facing[2] + across * math.abs(facing[3]),
+          stand.y + ahead * facing[3] + across * math.abs(facing[2]),
+        }
+      end
+      surface.create_entity({
+        name = "pipe",
+        position = from_center(-0.5, 0.5),
+        force = "player",
+      })
+      old.teleport(from_center(0.5, off_center), nil, false, false)
+
+      upgrade.enlarge(old)
+      equal(old.valid, false, name .. "makes room")
+      local corner, opposite = from_center(-2, -3), from_center(2, 3)
+      local area = {
+        { math.min(corner[1], opposite[1]), math.min(corner[2], opposite[2]) },
+        { math.max(corner[1], opposite[1]), math.max(corner[2], opposite[2]) },
+      }
+      local new = surface.find_entities_filtered({ name = OUTFALL, area = area })
+      equal(#new, 1, name .. "is rebuilt")
+      if new[1] then
+        local front = (new[1].position.x - stand.x) * facing[2]
+          + (new[1].position.y - stand.y) * facing[3]
+        equal(front, 0, name .. "keeps its front where it was")
+        equal(new[1].direction, facing[1], name .. "keeps its direction")
+        local wires = new[1].get_wire_connector(RED, true).connection_count
+        equal(wires, 1, name .. "keeps its wire")
+        equal(latches.config(new[1]).set.constant, 100, name .. "keeps its latch")
+        equal(latches.is_on(new[1]), true, name .. "keeps what the latch remembers")
+      end
+      equal(
+        #surface.find_entities_filtered({ type = "pipe", area = area }),
+        0,
+        name .. "takes the place of a pipe"
+      )
+      local dropped =
+        surface.find_entities_filtered({ type = "item-entity", area = area })
+      equal(dropped[1] and dropped[1].stack.name, "pipe", name .. "drops the pipe")
+    end
+  end
 end

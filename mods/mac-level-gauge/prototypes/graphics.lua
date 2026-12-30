@@ -1,7 +1,7 @@
 local remnants = require("__mac-core__.prototypes.remnants")
 local sprites = require("__mac-core__.prototypes.sprites")
-local constants = require("constants")
-local sheets = require("prototypes.sprites")
+local constants = require("__mac-level-gauge__.constants")
+local sheets = require("__mac-level-gauge__.prototypes.sprites")
 
 local PATH = "__mac-level-gauge__/graphics/"
 local graphics = { icon = PATH .. "icon.png" }

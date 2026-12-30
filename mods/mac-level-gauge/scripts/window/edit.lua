@@ -1,0 +1,172 @@
+-- What the elements of the window do to the settings of a gauge.
+
+local signals = require("__mac-core__.scripts.signals")
+local bands = require("__mac-level-gauge__.scripts.bands")
+local palette = require("__mac-level-gauge__.scripts.palette")
+local settings = require("__mac-level-gauge__.scripts.settings")
+
+local edit = {}
+
+---@class GaugeRequest
+---@field action string what the element is for, from its tags
+---@field band? integer the level it belongs to; for a preset, its place in the palette
+---@field channel? "r"|"g"|"b"
+---@field how "clicked"|"typed"|"slid"|"picked"|"confirmed"
+---@field number? number what was typed or slid to
+---@field signal? SignalID what was picked
+
+-- Adds a level above the one at index, with a color that suits its place. Returns its index.
+local function add_level(config, index)
+  local from = index and bands.gap(config, index)
+  if not from then
+    return nil
+  end
+  local entry = palette.pick(config, config.bands[index], config.bands[index + 1])
+  table.insert(config.bands, index + 1, {
+    signal = entry.signal,
+    custom = entry.custom,
+    color = palette.color(entry),
+    from = from,
+  })
+  return index + 1
+end
+
+local function swap_colors(config, a, b)
+  for _, key in ipairs({ "signal", "custom", "color" }) do
+    config.bands[a][key], config.bands[b][key] =
+      config.bands[b][key], config.bands[a][key]
+  end
+end
+
+-- What the buttons do. They get the level they belong to and the chosen one, and return the one to choose next.
+local BUTTONS = {
+  swatch = function(_, band, chosen)
+    return band ~= chosen and band or nil
+  end,
+  preset = function(config, index, chosen)
+    local light, entry = config.bands[chosen or 0], palette.entries[index]
+    if light then
+      light.signal, light.custom = entry.signal, entry.custom
+    end
+    return chosen
+  end,
+  add = function(config, _, chosen)
+    return add_level(config, bands.widest_gap(config)) or chosen
+  end,
+  insert = function(config, band, chosen)
+    return add_level(config, band) or chosen
+  end,
+  remove = function(config, band, chosen)
+    if #config.bands > 1 then
+      table.remove(config.bands, band)
+      if chosen == band then
+        return nil
+      elseif chosen and chosen > band then
+        return chosen - 1
+      end
+    end
+    return chosen
+  end,
+  up = function(config, band, chosen)
+    if config.bands[band + 1] then
+      swap_colors(config, band, band + 1)
+      return chosen == band and band + 1 or chosen == band + 1 and band or chosen
+    end
+    return chosen
+  end,
+}
+BUTTONS.down = function(config, band, chosen)
+  return BUTTONS.up(config, band - 1, chosen)
+end
+
+-- A slider stops at the levels above and below, so that rows don't change places while somebody drags.
+local function slide(config, band, value)
+  local below, above = bands.neighbors(config, band)
+  local low, high =
+    below and config.bands[below].from + 1 or 0,
+    above and config.bands[above].from - 1 or 100
+  if low <= high then
+    config.bands[band].from = math.max(low, math.min(high, value))
+  end
+end
+
+-- What the fields and sliders do.
+local NUMBERS = {
+  full = function(config, request)
+    config.full = request.number
+  end,
+  empty = function(config, request)
+    config.empty = request.number
+  end,
+  from = function(config, request)
+    if not config.bands[request.band] then
+      return
+    elseif request.how == "slid" then
+      slide(config, request.band, request.number)
+    else
+      config.bands[request.band].from = request.number
+    end
+  end,
+  mix = function(config, request, chosen)
+    local light = config.bands[chosen or 0]
+    if not light then
+      return
+    end
+    local color = light.color or { r = 0, g = 0, b = 0 }
+    light.custom = { r = color.r or 0, g = color.g or 0, b = color.b or 0 }
+    light.custom[request.channel] = math.max(0, math.min(255, request.number)) / 255
+  end,
+}
+
+-- What picking a signal does. Returns why it can't be used, if so.
+local SIGNALS = {
+  measured = function(config, signal)
+    if signals.is_wildcard(signal) then
+      return "no-wildcards"
+    end
+    config.signal = signal
+    return nil
+  end,
+  color = function(config, signal, chosen)
+    local light = config.bands[chosen or 0]
+    if signal and not settings.signal_color(signal) then
+      return "no-color"
+    elseif signal and light then
+      light.signal, light.custom = signal, nil
+    end
+    return nil
+  end,
+}
+
+--- Whether clicking an element with this action does anything.
+---@param action string
+---@return boolean
+function edit.is_button(action)
+  return BUTTONS[action] ~= nil
+end
+
+--- Changes the settings the way a player asked for. A signal that can't be used leaves them as they were.
+---@param config GaugeConfig
+---@param request GaugeRequest
+---@param chosen? integer the level whose color is being chosen
+---@return integer? chosen the one to choose next
+---@return string? refusal why the signal can't be used, as in the locale file
+function edit.apply(config, request, chosen)
+  if request.number then
+    NUMBERS[request.action](config, request, chosen)
+    return chosen
+  end
+
+  -- Typed numbers can put a level above or below another one. The rows follow once the player is done typing.
+  local places = bands.sort(config)
+  chosen = places[chosen or 0]
+  if request.how == "clicked" then
+    local index = request.action == "preset" and request.band or places[request.band or 0]
+    return BUTTONS[request.action](config, index, chosen)
+  elseif request.how == "picked" then
+    return chosen, SIGNALS[request.action](config, request.signal, chosen)
+  end
+  return chosen
+end
+
+return edit

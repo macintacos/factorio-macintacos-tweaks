@@ -17,5 +17,5 @@ return function(properties)
   for key, value in pairs(properties) do
     corpse[key] = value
   end
-  return corpse
+  return corpse --[[@as data.CorpsePrototype]]
 end

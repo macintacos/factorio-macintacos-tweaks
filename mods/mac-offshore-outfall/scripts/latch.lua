@@ -5,6 +5,17 @@ local signals = require("__mac-core__.scripts.signals")
 
 local latch = {}
 
+---@class LatchCondition
+---@field signal? SignalID
+---@field comparator string one of latch.comparators
+---@field constant int
+
+---@class LatchConfig
+---@field enabled boolean
+---@field set LatchCondition
+---@field reset LatchCondition
+
+--- In the order of the game's own list.
 latch.comparators = { ">", "<", "=", "≥", "≤", "≠" }
 
 local compare = {
@@ -28,6 +39,8 @@ local compare = {
   end,
 }
 
+--- The settings of an outfall that was given none.
+---@return LatchConfig
 function latch.default_config()
   return {
     enabled = false,
@@ -48,7 +61,11 @@ local function holds(entity, condition)
     )
 end
 
--- The state the latch moves to, given the signals on the outfall's wires.
+--- The state the latch moves to, given the signals on the outfall's wires.
+---@param entity LuaEntity
+---@param config LatchConfig
+---@param state boolean
+---@return boolean
 function latch.next_state(entity, config, state)
   return holds(entity, config.set) or (state and not holds(entity, config.reset))
 end
@@ -70,12 +87,14 @@ local function valid_condition(condition, default)
     signal = signal,
     comparator = compare[condition.comparator] and condition.comparator
       or default.comparator,
-    constant = tonumber(condition.constant) or default.constant,
+    constant = tonumber(condition.constant) --[[@as int]] or default.constant,
   }
 end
 
--- Settings from a blueprint or ghost, cleaned up so the rest of the code can trust them.
-function latch.sanitise(config)
+--- Settings from a blueprint or ghost, cleaned up so the rest of the code can trust them.
+---@param config any
+---@return LatchConfig
+function latch.sanitize(config)
   local default = latch.default_config()
   if type(config) ~= "table" then
     return default

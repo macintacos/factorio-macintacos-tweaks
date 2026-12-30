@@ -2,11 +2,11 @@
 -- flickers whenever the outfall gets less than its full flow. So measure how much it pumps and draw the fluid to match:
 -- less of it, and slower, the less there is.
 
-local constants = require("constants")
+local constants = require("__mac-offshore-outfall__.constants")
 
 local falling = {}
 
--- Ticks between looks at an outfall.
+--- Ticks between looks at an outfall.
 falling.INTERVAL = 5
 
 -- Frames per tick at full flow.
@@ -38,7 +38,8 @@ local function hide(record)
   record.parts, record.strength = nil, 0
 end
 
--- Starts watching an outfall, or starts over after it was turned or got another fluid.
+--- Starts watching an outfall, or starts over after it was turned or got another fluid.
+---@param entity LuaEntity
 function falling.watch(entity)
   -- Missing when the mod was updated while the game runs. It needs a restart before there is anything to draw.
   if not storage.falling then
@@ -68,7 +69,7 @@ function falling.watch(entity)
     or nil
 end
 
--- The mod's animations may have changed, so draw everything anew.
+--- Draws everything anew, as the mod's animations may have changed.
 function falling.reset()
   rendering.clear(script.mod_name)
   storage.falling = {}
@@ -103,6 +104,7 @@ local function draw(record, tick)
   -- Thin out while nothing more comes, unless waits this long are normal for the flow.
   local normal =
     math.min(10 + 2 * constants.batch_ticks / math.max(record.flow, 0.01), PATIENCE - 10)
+  ---@type number
   local left = math.max(0, math.min(1, (PATIENCE + 5 - idle) / (PATIENCE + 5 - normal)))
   local strength = flow > 0 and math.floor((0.4 + 0.6 * flow) * left * 10 + 0.5) / 10 or 0
   if strength == 0 then
@@ -150,6 +152,8 @@ local function draw(record, tick)
   end
 end
 
+--- Has to run every falling.INTERVAL ticks.
+---@param event NthTickEventData
 function falling.update(event)
   for unit_number, record in pairs(storage.falling or {}) do
     if record.entity.valid then

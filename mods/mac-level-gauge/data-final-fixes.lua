@@ -1,6 +1,6 @@
 local color = require("__mac-core__.color")
 local unlock = require("__mac-core__.prototypes.unlock")
-local constants = require("constants")
+local constants = require("__mac-level-gauge__.constants")
 
 unlock.together(constants.entity, "display-panel")
 

@@ -1,7 +1,7 @@
 local color = require("__mac-core__.color")
 local unlock = require("__mac-core__.prototypes.unlock")
-local constants = require("constants")
-local graphics = require("prototypes.graphics")
+local constants = require("__mac-offshore-outfall__.constants")
+local graphics = require("__mac-offshore-outfall__.prototypes.graphics")
 
 local offshore_pump = data.raw["offshore-pump"]["offshore-pump"]
 local outfall = data.raw["assembling-machine"][constants.entity]
@@ -9,7 +9,7 @@ local outfall = data.raw["assembling-machine"][constants.entity]
 -- Placement follows whatever other mods did to the offshore pump ------------------------------------------------------
 
 -- The pump stands on one tile and the outfall on two by two. Its front row is where the pump would stand, half a tile
--- ahead of its centre, so each rule moves there and widens to both tiles. A rule for the ground under the pump also
+-- ahead of its center, so each rule moves there and widens to both tiles. A rule for the ground under the pump also
 -- stretches back over the second row.
 local HALF_WIDTH, FRONT_ROW = 0.9, -0.5
 outfall.tile_buildability_rules = table.deepcopy(offshore_pump.tile_buildability_rules)

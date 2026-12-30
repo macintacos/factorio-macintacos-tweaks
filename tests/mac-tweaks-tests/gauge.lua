@@ -1,8 +1,9 @@
 -- Tests of the level gauge. What it shows is read back from the objects it draws.
 
-local gui = require("__mac-level-gauge__.scripts.gui")
+local bands = require("__mac-level-gauge__.scripts.bands")
 local palette = require("__mac-level-gauge__.scripts.palette")
 local settings = require("__mac-level-gauge__.scripts.settings")
+local window = require("__mac-level-gauge__.scripts.window")
 
 local GAUGE = "mac-level-gauge"
 local RED, GREEN =
@@ -472,12 +473,12 @@ return function(env)
     check(math.abs(shown(lying).slider - 0.5) < 0.005, "slider of a lying gauge")
     equal(status(cloned), "mac-gauge.no-wire", "a clone keeps the settings")
     equal(shown(cloned).tags, 3, "a clone draws itself")
-    local before = #rendering.get_all_objects(GAUGE)
+    local drawn = #rendering.get_all_objects(GAUGE)
     local own = shown(mined).objects
     mined.destroy({ raise_destroy = false })
     equal(
       #rendering.get_all_objects(GAUGE),
-      before - own,
+      drawn - own,
       "nothing is left of a mined gauge"
     )
   end)
@@ -642,6 +643,9 @@ return function(env)
   -- Levels in the window ----------------------------------------------------------------------------------------------
   -- Mods can't send clicks to each other, so this calls what the mod itself calls when they arrive.
   local edited, edited_source = rig(640, 0, 1000)
+  local function config_of(entity)
+    return settings.read(entity) --[[@as GaugeConfig]]
+  end
   at(125, function()
     local panel = window_of(edited)
     local content = panel.scroll.content
@@ -650,27 +654,30 @@ return function(env)
         element.text = value
       elseif name == "slide" then
         element.slider_value = value
+      elseif name == "pick" then
+        element.elem_value = value
       end
       local events = {
         click = defines.events.on_gui_click,
         text = defines.events.on_gui_text_changed,
         slide = defines.events.on_gui_value_changed,
         enter = defines.events.on_gui_confirmed,
+        pick = defines.events.on_gui_elem_changed,
       }
-      local config, typing_in = gui.edit(
+      local config, typing_in = window.edit(
         { name = events[name], element = element, player_index = player.index },
-        settings.read(edited)
+        config_of(edited)
       )
       if config then
         settings.write(edited, config)
-        gui.refresh(player, settings.read(edited), nil, typing_in)
+        window.refresh(player, config_of(edited), nil, typing_in)
       end
     end
     local function levels()
       local list = {}
-      for index, band in ipairs(settings.read(edited).bands) do
+      for index, band in ipairs(config_of(edited).bands) do
         list[index] = band.from
-          .. (band.custom and " custom" or " " .. band.signal.name:gsub("signal%-", ""))
+          .. (band.custom and " custom" or " " .. (band.signal.name:gsub("signal%-", "")))
       end
       return table.concat(list, ", ")
     end
@@ -725,14 +732,17 @@ return function(env)
     for _ = 1, 9 do
       send("click", content.add_level)
     end
-    local config = settings.read(edited)
+    local config = config_of(edited)
     equal(#config.bands, 10, "up to ten levels")
     equal(content.add_level.enabled, false, "no more than ten levels")
     equal(rows.insert1.enabled, false, "no more than ten levels in between")
     for index, band in ipairs(config.bands) do
       for other = index + 1, 10 do
         check(
-          not palette.same(band.color, config.bands[other].color),
+          not palette.same(
+            band.color --[[@as GaugeColor]],
+            config.bands[other].color --[[@as GaugeColor]]
+          ),
           "new levels get colors of their own: " .. index .. " and " .. other
         )
       end
@@ -745,10 +755,10 @@ return function(env)
     for _ = 1, 9 do
       send("click", rows.remove1)
     end
-    equal(#settings.read(edited).bands, 1, "down to one level")
+    equal(#config_of(edited).bands, 1, "down to one level")
     equal(rows.remove1.enabled, false, "the last level stays")
     send("click", rows.remove1)
-    equal(#settings.read(edited).bands, 1, "the last level can't be removed")
+    equal(#config_of(edited).bands, 1, "the last level can't be removed")
     equal(
       edited.get_or_create_control_behavior().sections_count,
       3,
@@ -757,7 +767,7 @@ return function(env)
 
     -- Numbers
     settings.write(edited, settings.defaults())
-    gui.refresh(player, settings.read(edited))
+    window.refresh(player, config_of(edited))
     send("slide", rows.slider2, 90)
     equal(levels(), "0 red, 69 yellow, 70 green", "a slider stops at the level above")
     send("slide", rows.slider3, 5)
@@ -768,7 +778,7 @@ return function(env)
     equal(rows.from2.text, "80", "a field is left alone while somebody types in it")
     equal(levels(), "0 red, 80 yellow, 70 green", "typed numbers count at once")
     equal(
-      settings.band_at(settings.read(edited), 0.9),
+      bands.at(config_of(edited), 0.9),
       2,
       "the highest level wins, whatever order they are in"
     )
@@ -776,7 +786,7 @@ return function(env)
     equal(levels(), "0 red, 70 green, 80 yellow", "the rows are put in order after that")
     equal(rows.from2.text .. " " .. rows.from3.text, "70 80", "and show that")
     local ends = content.reading.ends
-    for text, amount in pairs({
+    for formula, amount in pairs({
       ["12k"] = 12000,
       ["12*480"] = 5760,
       ["(1+2)*1.5K"] = 4500,
@@ -784,24 +794,28 @@ return function(env)
       ["2M"] = 2000000,
       ["10G"] = 2147483647,
     }) do
-      send("text", ends.full, text)
-      equal(settings.read(edited).full, amount, "formula " .. text)
-      equal(ends.full.text, text, "a formula stays while it is being typed: " .. text)
+      send("text", ends.full, formula)
+      equal(config_of(edited).full, amount, "formula " .. formula)
+      equal(ends.full.text, formula, "a formula stays while it is typed: " .. formula)
       send("enter", ends.full)
-      equal(ends.full.text, tostring(amount), "a formula turns into its result: " .. text)
+      equal(
+        ends.full.text,
+        tostring(amount),
+        "a formula turns into its result: " .. formula
+      )
     end
     send("text", ends.full, "750")
-    for _, text in pairs({ "", " ", "12*", "abc", "1/0", "0/0", "1e999" }) do
-      send("text", ends.full, text)
+    for _, invalid in pairs({ "", " ", "12*", "abc", "1/0", "0/0", "1e999" }) do
+      send("text", ends.full, invalid)
       equal(
-        settings.read(edited).full,
+        config_of(edited).full,
         750,
-        "no number, so nothing changes: '" .. text .. "'"
+        "no number, so nothing changes: '" .. invalid .. "'"
       )
       equal(
         ends.full.style.name,
         "invalid_value_textfield",
-        "no number, so the field is red: '" .. text .. "'"
+        "no number, so the field is red: '" .. invalid .. "'"
       )
     end
     send("enter", ends.full)
@@ -812,7 +826,22 @@ return function(env)
     equal(rows.from1.text, "13", "percentages take formulas and are rounded")
     send("text", rows.from1, "150")
     send("enter", rows.from3)
-    equal(settings.read(edited).bands[3].from, 100, "no more than 100%")
+    equal(config_of(edited).bands[3].from, 100, "no more than 100%")
+
+    local measured, same = content.reading.measured, content.chooser.same.signal
+    send("pick", measured, { type = "item", name = "copper-plate" })
+    equal(config_of(edited).signal.name, "copper-plate", "measures another signal")
+    send("pick", measured, { type = "virtual", name = "signal-everything" })
+    equal(config_of(edited).signal.name, "copper-plate", "can't measure everything")
+    equal(measured.elem_value.name, "copper-plate", "and the button shows that")
+    if not content.chooser.visible then
+      send("click", rows.swatch1)
+    end
+    local chosen = content.chooser.tags.band
+    send("pick", same, { type = "fluid", name = "water" })
+    equal(config_of(edited).bands[chosen].signal.name, "water", "the color of a fluid")
+    send("pick", same, { type = "item", name = "iron-plate" })
+    equal(config_of(edited).bands[chosen].signal.name, "water", "an item has no color")
     player.opened = nil
     edited_source.destroy()
     edited.destroy()
@@ -830,12 +859,15 @@ return function(env)
     ["0 40 40 100"] = "low never high full",
     ["0 10 20 30 40 50 60 70 80 90"] = "nearly-empty very-low low fairly-low under-half over-half fairly-high high very-high nearly-full",
   }) do
-    local config, found = { bands = {} }, {}
+    local config, found = settings.defaults(), {}
+    config.bands = {}
     for from in starts:gmatch("%d+") do
-      config.bands[#config.bands + 1] = { from = tonumber(from) }
+      config.bands[#config.bands + 1] = {
+        from = tonumber(from) --[[@as integer]],
+      }
     end
     for index in ipairs(config.bands) do
-      found[index] = settings.name(config, index)
+      found[index] = bands.name(config, index)
     end
     equal(table.concat(found, " "), names, "names of levels from " .. starts)
   end

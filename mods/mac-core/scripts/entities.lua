@@ -3,9 +3,9 @@
 local M = {}
 
 ---@class EntityKind
----@field is_built fun(entity?: LuaEntity): boolean
----@field is_ghost fun(entity?: LuaEntity): boolean
----@field is_either fun(entity?: LuaEntity): boolean
+---@field is_built fun(entity?: LuaEntity): TypeGuard<LuaEntity>
+---@field is_ghost fun(entity?: LuaEntity): TypeGuard<LuaEntity>
+---@field is_either fun(entity?: LuaEntity): TypeGuard<LuaEntity>
 
 --- Checks for the building with this name. All of them take nil and entities that are gone.
 ---@param name string

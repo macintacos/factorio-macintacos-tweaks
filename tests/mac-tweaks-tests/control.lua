@@ -7,7 +7,7 @@ end
 
 local suites = {}
 if script.test_arg == "upgrade" then
-  suites = { require("upgrade") }
+  suites = { require("__mac-tweaks-tests__.upgrade") }
 else
   for mod, suite in pairs({
     ["mac-crafting-tabs"] = "tabs",

@@ -8,13 +8,10 @@ local M = {}
 function M.together(name, companion)
   local unlocked_by_technology = false
   for _, technology in pairs(data.raw.technology) do
-    for index, effect in ipairs(technology.effects or {}) do
+    local effects = technology.effects or {}
+    for index, effect in ipairs(effects) do
       if effect.type == "unlock-recipe" and effect.recipe == companion then
-        table.insert(
-          technology.effects,
-          index + 1,
-          { type = "unlock-recipe", recipe = name }
-        )
+        table.insert(effects, index + 1, { type = "unlock-recipe", recipe = name })
         unlocked_by_technology = true
         break
       end

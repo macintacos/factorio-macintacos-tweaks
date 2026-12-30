@@ -13,7 +13,7 @@ local M = {}
 --- Returns a function that builds the sprite or animation for a sheet, with any extra properties on top.
 ---@param folder string where the sheets are, such as "__mac-level-gauge__/graphics/"
 ---@param sizes table<string, SheetSize>
----@param priority SpritePriority
+---@param priority data.SpritePriority
 ---@return fun(name: string, extra?: table): table
 function M.sheets(folder, sizes, priority)
   return function(name, extra)

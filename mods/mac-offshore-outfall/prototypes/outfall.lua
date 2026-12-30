@@ -1,8 +1,8 @@
 local item_sounds = require("__base__.prototypes.item_sounds")
 local hit_effects = require("__base__.prototypes.entity.hit-effects")
 local sounds = require("__base__.prototypes.entity.sounds")
-local constants = require("constants")
-local graphics = require("prototypes.graphics")
+local constants = require("__mac-offshore-outfall__.constants")
+local graphics = require("__mac-offshore-outfall__.prototypes.graphics")
 
 -- Placement and flow rate are copied from the offshore pump, and power and unlock from the regular pump, in
 -- data-final-fixes once other mods have finished changing them. The values here are the vanilla ones.

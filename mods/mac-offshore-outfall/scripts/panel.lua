@@ -2,10 +2,10 @@
 
 local feedback = require("__mac-core__.scripts.feedback")
 local signals = require("__mac-core__.scripts.signals")
-local constants = require("constants")
-local latch = require("scripts.latch")
+local constants = require("__mac-offshore-outfall__.constants")
+local latch = require("__mac-offshore-outfall__.scripts.latch")
 
-local gui = {}
+local panel = {}
 
 local FRAME = "mac_outfall_latch"
 
@@ -49,9 +49,16 @@ local function add_condition(parent, name)
   constant.style.horizontal_align = "center"
 end
 
-local function panel(player)
+local function content_of(player)
   local frame = player.gui.relative[FRAME]
   return frame and frame.valid and frame.content or nil
+end
+
+local function show_state(content, on)
+  content.latch_state.diode.sprite = on and "utility/status_working"
+    or "utility/status_not_working"
+  content.latch_state.status_text.caption =
+    { on and "mac-outfall.state-on" or "mac-outfall.state-off" }
 end
 
 local function show(content, config, on, keep_text)
@@ -68,14 +75,15 @@ local function show(content, config, on, keep_text)
     end
   end
   content.latch_state.visible = config.enabled
-  content.latch_state.diode.sprite = on and "utility/status_working"
-    or "utility/status_not_working"
-  content.latch_state.status_text.caption =
-    { on and "mac-outfall.state-on" or "mac-outfall.state-off" }
+  show_state(content, on)
 end
 
-function gui.open(player, entity, config, on)
-  gui.close(player)
+--- Shows the panel next to the window that is opening.
+---@param player LuaPlayer
+---@param config LatchConfig
+---@param on boolean
+function panel.open(player, config, on)
+  panel.close(player)
   local frame = player.gui.relative.add({
     type = "frame",
     name = FRAME,
@@ -116,8 +124,9 @@ function gui.open(player, entity, config, on)
   show(content, config, on)
 end
 
-function gui.close(player)
-  local frame = player and player.gui.relative[FRAME]
+---@param player LuaPlayer
+function panel.close(player)
+  local frame = player.gui.relative[FRAME]
   if frame then
     frame.destroy()
   end
@@ -127,7 +136,7 @@ end
 local function for_each_viewer(entity, callback)
   for _, player in pairs(game.connected_players) do
     if player.opened == entity then
-      local content = panel(player)
+      local content = content_of(player)
       if content then
         callback(content, player)
       end
@@ -135,38 +144,46 @@ local function for_each_viewer(entity, callback)
   end
 end
 
--- editor_index: the player who is typing, whose text fields are left alone.
-function gui.refresh(entity, config, on, editor_index)
+--- Shows new settings to everyone who has this outfall open.
+---@param entity LuaEntity
+---@param config LatchConfig
+---@param on boolean
+---@param editor_index? uint32 the player who is typing, whose text fields are left alone
+function panel.refresh(entity, config, on, editor_index)
   for_each_viewer(entity, function(content, player)
     show(content, config, on, player.index == editor_index)
   end)
 end
 
-function gui.show_state(entity, on)
+--- Shows everyone who has this outfall open that its latch switched.
+---@param entity LuaEntity
+---@param on boolean
+function panel.show_state(entity, on)
   for_each_viewer(entity, function(content)
-    content.latch_state.diode.sprite = on and "utility/status_working"
-      or "utility/status_not_working"
-    content.latch_state.status_text.caption =
-      { on and "mac-outfall.state-on" or "mac-outfall.state-off" }
+    show_state(content, on)
   end)
 end
 
+---@return LatchCondition
 local function read_condition(row)
   return {
     signal = row.watched_signal.elem_value,
-    comparator = latch.comparators[row.comparison.selected_index],
+    comparator = latch.comparators[row.comparison.selected_index] --[[@as string]],
     constant = signals.to_amount(tonumber(row.threshold.text) or 0),
   }
 end
 
--- If the event came from our panel, returns the open outfall (or ghost) and the settings now shown.
-function gui.edited_config(event)
+--- If the event came from our panel, returns the open outfall (or ghost) and the settings now shown.
+---@param event table
+---@return LuaEntity? entity
+---@return LatchConfig? config
+function panel.edited_config(event)
   local element = event.element
   if not (element and element.valid and element.tags.mac_outfall) then
     return nil
   end
-  local player = game.get_player(event.player_index)
-  local content, entity = panel(player), player.opened
+  local player = game.players[event.player_index]
+  local content, entity = content_of(player), player.opened
   if not (content and entity and entity.object_name == "LuaEntity") then
     return nil
   end
@@ -179,10 +196,10 @@ function gui.edited_config(event)
   end
   return entity,
     {
-      enabled = content.use_latch.state,
+      enabled = content.use_latch.state --[[@as boolean]],
       set = read_condition(content.conditions.set),
       reset = read_condition(content.conditions.reset),
     }
 end
 
-return gui
+return panel

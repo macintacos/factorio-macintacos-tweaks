@@ -2,19 +2,19 @@
 -- way the game does the rest: supply areas, statistics and the flashing icon without power. Lamps are what it handles
 -- fastest: thousands of them take no measurable time.
 
-local constants = require("constants")
+local constants = require("__mac-level-gauge__.constants")
+local facing = require("__mac-level-gauge__.scripts.facing")
 
 local power = {}
 
 local NAMES = constants.power
 local NO_POWER = defines.entity_status.no_power
 
--- Makes sure that the gauge has its lamp, in the right place.
+--- Makes sure that a gauge has its lamp, in the right place.
+---@param record GaugeRecord
 function power.connect(record)
   local entity, lamp = record.entity, record.power
-  local sideways = entity.direction == defines.direction.east
-    or entity.direction == defines.direction.west
-  local name = sideways and NAMES.lying or NAMES.upright
+  local name = facing.is_lying(entity) and NAMES.lying or NAMES.upright
   if lamp and lamp.valid then
     if lamp.name == name and lamp.surface_index == entity.surface_index then
       lamp.teleport(entity.position)
@@ -26,17 +26,20 @@ function power.connect(record)
     name = name,
     position = entity.position,
     force = entity.force,
-  })
+  }) --[[@as LuaEntity]]
   lamp.destructible = false
   record.power = lamp
 end
 
+---@param record GaugeRecord
 function power.disconnect(record)
   if record.power and record.power.valid then
     record.power.destroy()
   end
 end
 
+---@param record GaugeRecord
+---@return boolean
 function power.is_on(record)
   if not record.power.valid then
     power.connect(record)
@@ -44,11 +47,13 @@ function power.is_on(record)
   return record.power.status ~= NO_POWER
 end
 
+---@param entity LuaEntity
+---@return boolean
 function power.is_lamp(entity)
   return entity.name == NAMES.upright or entity.name == NAMES.lying
 end
 
--- Removes the lamps of all gauges.
+--- Removes the lamps of all gauges.
 function power.clear()
   for _, surface in pairs(game.surfaces) do
     for _, lamp in

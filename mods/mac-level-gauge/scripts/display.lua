@@ -4,8 +4,9 @@
 -- for gauges on somebody's screen, and only touches the parts that look different afterwards.
 
 local color = require("__mac-core__.color")
-local constants = require("constants")
-local settings = require("scripts.settings")
+local constants = require("__mac-level-gauge__.constants")
+local bands = require("__mac-level-gauge__.scripts.bands")
+local facing = require("__mac-level-gauge__.scripts.facing")
 
 local display = {}
 
@@ -58,18 +59,18 @@ end
 
 -- Names of the animations of every row, worked out once: ROW_NAMES[facing][arrows][row][lights]
 local ROW_NAMES = {}
-for _, facing in pairs({ "north", "east" }) do
-  ROW_NAMES[facing] = {}
+for _, side in pairs({ "north", "east" }) do
+  ROW_NAMES[side] = {}
   for arrows, part in pairs({ [false] = "glow", [true] = "arrow" }) do
     local rows = {}
     for index = 1, ROWS do
       rows[index] = {}
       for lit = 1, LIGHTS do
         rows[index][lit] =
-          place({ facing = facing }, part .. lit, (index - constants.drawn_row) * PITCH)
+          place({ facing = side }, part .. lit, (index - constants.drawn_row) * PITCH)
       end
     end
-    ROW_NAMES[facing][arrows] = rows
+    ROW_NAMES[side][arrows] = rows
   end
 end
 
@@ -108,6 +109,8 @@ local function tints(of)
   }
 end
 
+--- Removes everything that is drawn on a gauge.
+---@param record GaugeRecord
 function display.clear(record)
   for _, object in pairs(record.objects or {}) do
     if object.valid then
@@ -123,13 +126,13 @@ local function add(record, object)
   return object
 end
 
--- Draws all parts from scratch, at the position the gauge had. Needed when it is built, turned or set up differently.
+--- Draws all parts from scratch, at the position the gauge had. Needed when it is built, turned or set up differently.
+---@param record GaugeRecord
 function display.draw(record)
   display.clear(record)
   local entity, config = record.entity, record.config
   local surface = entity.surface
-  local sideways = entity.direction == defines.direction.east
-    or entity.direction == defines.direction.west
+  local sideways = facing.is_lying(entity)
   record.facing = sideways and "east" or "north"
   local function draw(method, part, along, options)
     local name, at = place(record, part, along)
@@ -313,15 +316,15 @@ end
 
 local function move_slider(record, position)
   -- What place() does, but this runs every tick while the slider moves.
-  local along, facing, copy, at =
+  local along, side, copy, at =
     (position - 0.5) * constants.scale_length, record.facing, 0, nil
-  if facing == "north" then
+  if side == "north" then
     copy = along > 0 and math.ceil(along / constants.copy_shift) or 0
     at = { 0, copy * constants.copy_shift - along + 0.01 }
   else
     at = { along, 0.01 }
   end
-  local name = SLIDER_NAMES[facing][copy]
+  local name = SLIDER_NAMES[side][copy]
   if record.slider_name ~= name then
     record.slider_name = name
     record.slider.sprite = name
@@ -330,7 +333,9 @@ local function move_slider(record, position)
   record.slider_at = position
 end
 
--- 1: rising, -1: falling, 0: steady.
+--- Which way the arrows run.
+---@param record GaugeRecord
+---@param wave integer 1: rising, -1: falling, 0: steady
 function display.set_wave(record, wave)
   if record.wave ~= wave then
     record.wave = wave
@@ -369,10 +374,15 @@ local function jump(record)
   end
 end
 
--- Sends the gauge to a level. Nil switches it off. Returns true if display.animate has to be called from now on.
+--- Sends a gauge to a level.
+---@param record GaugeRecord
+---@param level? number nil switches it off
+---@param tick uint32
+---@param with_show boolean without it, the gauge is at the level at once
+---@return boolean is_moving true if display.animate has to be called from now on
 function display.set_level(record, level, tick, with_show)
   local target = level and clamp(level, 0, 1) or 0
-  local band = level and settings.band_at(record.config, level) or nil
+  local band = level and bands.at(record.config, level) or nil
   local new_band = band ~= record.band or record.lamp_band == nil
   if new_band then
     record.band, record.lamp_band = band, band or 0
@@ -407,7 +417,8 @@ function display.set_level(record, level, tick, with_show)
   return false
 end
 
--- Without power everything goes dark, and the slider stays where it is.
+--- Without power everything goes dark, and the slider stays where it is.
+---@param record GaugeRecord
 function display.switch_off(record)
   record.band, record.lamp_band = nil, nil
   show_lamp(record, nil)
@@ -437,7 +448,10 @@ local function move_flash(record, tick)
   end
 end
 
--- One tick of movement. Returns false once everything has settled.
+--- One tick of movement.
+---@param record GaugeRecord
+---@param tick uint32
+---@return boolean is_moving false once everything has settled
 function display.animate(record, tick)
   local moving = false
 

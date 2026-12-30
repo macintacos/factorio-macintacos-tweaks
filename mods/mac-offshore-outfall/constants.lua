@@ -18,7 +18,11 @@ local constants = {
   },
 }
 
--- The animation of a part of the falling fluid.
+--- The animation of a part of the falling fluid.
+---@param part "jet"|"glow"|"foam"
+---@param fluid string
+---@param direction defines.direction
+---@return string
 function constants.falling(part, fluid, direction)
   return ("mac-outfall-%s-%s-%s"):format(part, constants.directions[direction], fluid)
 end
