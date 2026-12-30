@@ -3,7 +3,7 @@
 lockfile = true
 
 # HK_MISE routes hk's git-hook subprocesses through `mise x`, so each hook step
-# uses the versions pinned below — even for committers who never activated mise.
+# uses the versions pinned in mise.lock — even for committers who never activated mise.
 [env]
 HK_MISE = 1
 
