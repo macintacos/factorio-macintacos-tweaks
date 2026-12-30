@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --quiet --script
 # MISE description="Pack every mod into dist/, the way Factorio loads them"
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.13"
 # ///
 """Packs each folder in mods/ into dist/<name>_<version>.zip."""
 

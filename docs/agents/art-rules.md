@@ -23,8 +23,8 @@ uv run --no-sync python -m mac_tweaks_art.gauge --out <folder> --direction north
 ## Changing sprites
 
 - **Only render again when the picture is meant to change.** The sprites in the repository
-  are the artwork, not a build product. They are older than the fixed seed of the dents,
-  so every new render differs a little from them.
+  are the artwork, not a build product. They are older than the fixed seed of the dents
+  and than Blender 5, so every new render differs a little from them.
 - **Look at the sprites before you commit them,** and show them to the person you work
   for. No test covers how they look.
 - **Commit `graphics/` and `sprites.lua` together.** The sizes in one belong to the

@@ -32,7 +32,6 @@ class Graph:
     def __init__(self, name: str) -> None:
         """Creates a material without any nodes but its coordinates."""
         self.material = bpy.data.materials.new(name)
-        self.material.use_nodes = True
         self._tree = self.material.node_tree
         self._tree.nodes.clear()
         self.coordinates: Socket = self.node("ShaderNodeTexCoord").outputs["Object"]

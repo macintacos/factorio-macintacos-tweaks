@@ -3,7 +3,7 @@
 # MISE depends=["build"]
 # MISE env={PYTHONPATH=".", _.source="scripts/factorio.sh"}
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.13"
 #
 # [tool.ty.environment]
 # root = ["../.."]

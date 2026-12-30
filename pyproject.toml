@@ -3,7 +3,7 @@
 name    = "factorio-macintacos-tweaks"
 version = "0.0.0"
 # What art/ needs, because the workspace shares one environment.
-requires-python = "==3.11.*"
+requires-python = "==3.13.*"
 dependencies    = []
 
 [dependency-groups]
@@ -35,7 +35,7 @@ replace-imports-with-any = [
 
 [tool.ruff]
 line-length    = 90
-target-version = "py311"
+target-version = "py313"
 src            = ["art/src"]
 
 # E/W pycodestyle · F pyflakes · I isort · UP pyupgrade · B bugbear ·
