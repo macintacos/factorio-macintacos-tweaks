@@ -72,6 +72,7 @@ function dumping.add_recipes(pumping_speed)
 
   for name in pairs(fluids) do
     local fluid = data.raw.fluid[name]
+    local tint = tints(fluid)
     data:extend({
       {
         type = "recipe",
@@ -97,10 +98,10 @@ function dumping.add_recipes(pumping_speed)
         energy_required = constants.batch_ticks / 60,
         ingredients = { { type = "fluid", name = name, amount = batch } },
         results = {},
-        crafting_machine_tint = tints(fluid),
+        crafting_machine_tint = tint,
       },
     })
-    data:extend(graphics.falling_fluid(name, tints(fluid)))
+    data:extend(graphics.falling_fluid(name, tint))
   end
 
   return batch

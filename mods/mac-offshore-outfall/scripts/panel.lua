@@ -201,14 +201,11 @@ function panel.edited_config(event, view_of)
   if not (content and entity and entity.object_name == "LuaEntity") then
     return nil
   end
-  if element.type == "choose-elem-button" then
-    local signal = element.elem_value
-    if signals.is_wildcard(signal) then
-      element.elem_value = nil
-      feedback.refuse(player, { "mac-outfall.no-wildcards" })
-    end
-  end
   local before = view_of(entity).config
+  if element.type == "choose-elem-button" and signals.is_wildcard(element.elem_value) then
+    element.elem_value = before[element.parent.name].signal
+    feedback.refuse(player, { "mac-outfall.no-wildcards" })
+  end
   return entity,
     {
       enabled = content.use_latch.state --[[@as boolean]],

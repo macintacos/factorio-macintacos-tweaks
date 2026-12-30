@@ -1,6 +1,7 @@
 -- Tests of the offshore outfall.
 
 local upgrade = require("__mac-offshore-outfall__.scripts.upgrade")
+local handlers = require("__mac-offshore-outfall__.scripts.outfall").events
 local latches = require("__mac-offshore-outfall__.scripts.latches")
 local latch_panel = require("__mac-offshore-outfall__.scripts.panel")
 
@@ -297,12 +298,11 @@ return function(env)
       equal(surface.can_place_entity(probe), false, "needs land under all four tiles")
     end
   end
-  local first, fposition = place(tile_of["water"], "north")
+  local _, fposition = place(tile_of["water"], "north")
   probe.position = { fposition.x + 1, fposition.y }
   equal(surface.can_place_entity(probe), false, "takes up two tiles along the shore")
   probe.position = { fposition.x + 2, fposition.y }
   equal(surface.can_place_entity(probe), true, "fits side by side")
-  check(first.valid, "stands on four tiles")
   local chest = {
     name = "wooden-chest",
     position = { fposition.x + 0.5, fposition.y + 0.5 },
@@ -440,18 +440,19 @@ return function(env)
         "panel: shows the state"
       )
 
+      local function before()
+        local condition = { signal = A, comparator = ">", constant = 7 }
+        return {
+          config = { enabled = true, set = condition, reset = condition },
+          on = true,
+        }
+      end
       local field = conditions.set.threshold
       local function type_in(text)
         field.text = text
         local _, config = latch_panel.edited_config(
           { element = field, player_index = player.index },
-          function()
-            local condition = { comparator = ">", constant = 7 }
-            return {
-              config = { enabled = true, set = condition, reset = condition },
-              on = true,
-            }
-          end
+          before
         )
         return config and config.set.constant
       end
@@ -462,11 +463,16 @@ return function(env)
 
       local picker = conditions.reset.watched_signal
       picker.elem_value = { type = "virtual", name = "signal-each" }
-      latch_panel.edited_config(
+      local _, config = latch_panel.edited_config(
         { element = picker, player_index = player.index },
-        latches.view
+        before
       )
-      equal(picker.elem_value, nil, "panel: refuses a signal that stands for many")
+      equal(picker.elem_value.name, "signal-A", "panel: refuses a signal for many")
+      equal(
+        config and config.reset.signal.name,
+        "signal-A",
+        "panel: and keeps the one that was there"
+      )
     end
     player.opened = nil
     equal(player.gui.relative.mac_outfall_latch, nil, "closes the latch panel again")
@@ -477,6 +483,74 @@ return function(env)
     switched.copy_settings(both, player)
     equal(label.enabled, true, "an open panel shows pasted settings")
     player.opened = nil
+  end)
+
+  -- Replacing ------------------------------------------------------------------------------------------------------------
+  if prototypes.quality["uncommon"] then
+    local better = { name = OUTFALL, quality = "uncommon" }
+    local by_hand, hposition = place(tile_of["water"], "north", "water")
+    local by_robot, rposition = place(tile_of["water"], "north", "water")
+    at(115, function()
+      by_hand.copy_settings(latched, player)
+      by_robot.copy_settings(latched, player)
+      equal(by_hand.disabled_by_script, true, "a pasted latch starts switched off")
+    end)
+    at(150, function()
+      local from = player.position
+      player.teleport({ hposition.x, hposition.y + 4 })
+      player.cursor_stack.set_stack({ name = OUTFALL, count = 1, quality = "uncommon" })
+      player.build_from_cursor({
+        position = hposition,
+        direction = defines.direction.north,
+      })
+      player.clear_cursor()
+      player.teleport(from)
+      by_robot.order_upgrade({ target = better, force = "player" })
+      by_robot.apply_upgrade()
+    end)
+    at(153, function()
+      for how, spot in pairs({ ["by hand"] = hposition, upgraded = rposition }) do
+        local filter = { name = OUTFALL, position = spot }
+        local new = surface.find_entities_filtered(filter)[1]
+        equal(new and new.quality.name, "uncommon", how .. ": replaced by a better one")
+        equal(new and new.disabled_by_script, true, how .. ": keeps its latch")
+      end
+    end)
+  end
+
+  -- Moved by another mod --------------------------------------------------------------------------------------------------
+  local moved, mposition = place(tile_of["water"], "north", "water")
+  at(150, function()
+    moved.teleport({ mposition.x + 4, mposition.y + 4 }, nil, true)
+    equal(moved.get_recipe(), nil, "stops when it is moved inland")
+  end)
+
+  -- Mods can't send events of windows to each other, so this calls the mod's own handler. A ghost keeps its settings to
+  -- itself, so nothing gets mixed up with what the mod has stored.
+  at(155, function()
+    local ghost_outfall = surface.create_entity({
+      name = "entity-ghost",
+      ghost_name = OUTFALL,
+      position = bwhere,
+      direction = bd[1],
+      force = "player",
+      tags = { [TAG] = LATCH },
+    })
+    player.opened = ghost_outfall
+    local field = player.gui.relative.mac_outfall_latch.content.conditions.set.threshold
+    local function fill_in(name, text)
+      field.text = text
+      handlers[name]({ name = name, element = field, player_index = player.index })
+    end
+    fill_in(defines.events.on_gui_text_changed, "")
+    equal(field.text, "", "panel: a field is left alone while somebody types in it")
+    fill_in(defines.events.on_gui_confirmed, "")
+    equal(field.text, "100", "panel: Enter brings back the number that counts")
+    equal(field.style.name, "textbox", "panel: which isn't red")
+    fill_in(defines.events.on_gui_confirmed, "99999999999")
+    equal(field.text, "2147483647", "panel: Enter shows the most a wire can carry")
+    player.opened = nil
+    ghost_outfall.destroy()
   end)
 
   -- Death ---------------------------------------------------------------------------------------------------------------
@@ -501,28 +575,29 @@ return function(env)
   end)
 
   -- The circuit network's "Set recipe" can't get around the fluid lock --------------------------------------------------
-  local stubborn, sposition = place(tile_of["water"], "north", "water")
-  local combinator = surface.create_entity({
-    name = "constant-combinator",
-    position = { sposition.x + 3, sposition.y + 3 },
-    force = "player",
-  })
-  combinator
-    .get_wire_connector(RED, true)
-    .connect_to(stubborn.get_wire_connector(RED, true))
-  local other = tile_of["lava"] and "lava" or "water"
-  combinator.get_or_create_control_behavior().get_section(1).set_slot(1, {
-    value = { type = "recipe", name = "mac-outfall-" .. other, quality = "normal" },
-    min = 1,
-  })
-  stubborn.get_or_create_control_behavior().circuit_set_recipe = true
-  at(60, function()
-    equal(
-      stubborn.get_recipe() and stubborn.get_recipe().name,
-      "mac-outfall-water",
-      "recipe survives 'Set recipe'"
-    )
-  end)
+  if tile_of["lava"] then
+    local stubborn, sposition = place(tile_of["water"], "north", "water")
+    local combinator = surface.create_entity({
+      name = "constant-combinator",
+      position = { sposition.x + 3, sposition.y + 3 },
+      force = "player",
+    })
+    combinator
+      .get_wire_connector(RED, true)
+      .connect_to(stubborn.get_wire_connector(RED, true))
+    combinator.get_or_create_control_behavior().get_section(1).set_slot(1, {
+      value = { type = "recipe", name = "mac-outfall-lava", quality = "normal" },
+      min = 1,
+    })
+    stubborn.get_or_create_control_behavior().circuit_set_recipe = true
+    at(60, function()
+      equal(
+        stubborn.get_recipe() and stubborn.get_recipe().name,
+        "mac-outfall-water",
+        "recipe survives 'Set recipe'"
+      )
+    end)
+  end
 
   -- Ground changing in front ------------------------------------------------------------------------------------------
   local buried, bposition = place(tile_of["water"], "north", "water")

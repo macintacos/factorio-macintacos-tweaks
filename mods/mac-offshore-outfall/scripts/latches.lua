@@ -12,6 +12,8 @@ local latches = {}
 
 ---@class LatchRecord: LatchView
 ---@field entity LuaEntity
+---@field surface_index uint32 where it stands, to know after it is gone
+---@field position MapPosition
 
 -- storage.latches[unit_number] = record    every outfall that has settings
 -- storage.latched[unit_number] = record    the same records, only those with the latch switched on
@@ -34,11 +36,14 @@ function latches.has_config(entity)
   return storage.latches[entity.unit_number] ~= nil
 end
 
---- Makes the machine follow its latch.
+--- Makes the machine follow its latch. Has to be called again when the outfall moves.
 ---@param entity LuaEntity
 function latches.apply(entity)
-  local record = storage.latched[entity.unit_number]
-  machine.set_held_off(entity, record ~= nil and not record.on)
+  local record = storage.latches[entity.unit_number]
+  if record then
+    record.surface_index, record.position = entity.surface_index, entity.position
+  end
+  machine.set_held_off(entity, record ~= nil and record.config.enabled and not record.on)
 end
 
 --- Gives an outfall or ghost new settings.
@@ -58,8 +63,8 @@ function latches.set(entity, config, on)
   if not record then
     record = { entity = entity, on = false }
     storage.latches[unit_number] = record
-    script.register_on_object_destroyed(entity)
   end
+  script.register_on_object_destroyed(entity)
   record.config = config
   if on ~= nil then
     record.on = on
@@ -73,9 +78,12 @@ end
 
 --- Drops what was kept about an outfall that is gone.
 ---@param unit_number uint64
+---@return LatchRecord? record what was kept
 function latches.forget(unit_number)
+  local record = storage.latches[unit_number]
   storage.latches[unit_number] = nil
   storage.latched[unit_number] = nil
+  return record
 end
 
 --- Moves every latch to the state its signals ask for.

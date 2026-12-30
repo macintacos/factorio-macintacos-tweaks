@@ -1,5 +1,4 @@
-require("util") -- table.deepcopy
-
+local util = require("__core__.lualib.util")
 local entities = require("__mac-core__.scripts.entities")
 local events = require("__mac-core__.scripts.events")
 local constants = require("__mac-offshore-outfall__.constants")
@@ -38,7 +37,7 @@ local function on_built(event)
   refresh(entity)
 end
 
-local function on_turned(event)
+local function on_moved(event)
   if outfall.is_built(event.entity) then
     refresh(event.entity)
   end
@@ -48,19 +47,19 @@ local function on_cloned(event)
   if outfall.is_built(event.destination) then
     if outfall.is_built(event.source) and latches.has_config(event.source) then
       local view = latches.view(event.source)
-      latches.set(event.destination, table.deepcopy(view.config), view.on)
+      latches.set(event.destination, util.table.deepcopy(view.config), view.on)
     end
     refresh(event.destination)
   end
 end
 
-local function on_settings_pasted(event)
+local function on_pasted(event)
   local source, destination = event.source, event.destination
   if not outfall.is_either(destination) then
     return
   end
   if outfall.is_either(source) then
-    latches.set(destination, table.deepcopy(latches.view(source).config))
+    latches.set(destination, util.table.deepcopy(latches.view(source).config))
     panel.refresh(destination, latches.view(destination))
   end
   if outfall.is_built(destination) then
@@ -118,9 +117,18 @@ local function on_undo(event)
   end
 end
 
-local function on_object_destroyed(event)
-  if event.type == defines.target_type.entity then
-    latches.forget(event.useful_id)
+-- When an outfall was replaced by another, such as one of a better quality, that one takes over its latch.
+local function on_destroyed(event)
+  local record = event.type == defines.target_type.entity
+    and latches.forget(event.useful_id)
+  local surface = record and game.get_surface(record.surface_index)
+  if not (record and surface) then
+    return
+  end
+  local filter = { name = ENTITY, position = record.position }
+  local heir = surface.find_entities_filtered(filter)[1]
+  if heir and not latches.has_config(heir) then
+    latches.set(heir, record.config, record.on)
   end
 end
 
@@ -160,7 +168,8 @@ local function on_gui_changed(event)
   local entity, config = panel.edited_config(event, latches.view)
   if entity and config then
     latches.set(entity, config)
-    panel.refresh(entity, latches.view(entity), event.player_index)
+    local is_typing = event.name == defines.events.on_gui_text_changed
+    panel.refresh(entity, latches.view(entity), is_typing and event.player_index or nil)
   end
 end
 
@@ -171,8 +180,16 @@ local function on_configuration_changed()
     storage[key] = storage[key] or {}
   end
   falling.reset()
-  for _, record in pairs(storage.latches) do
-    record.config = latch.sanitize(record.config)
+  for unit_number, record in pairs(storage.latches) do
+    if record.entity.valid then
+      latches.set(record.entity, latch.sanitize(record.config), record.on)
+    else
+      latches.forget(unit_number)
+    end
+  end
+  -- A panel that was open when the game was saved may have been built by another version.
+  for _, player in pairs(game.players) do
+    panel.close(player)
   end
   for _, surface in pairs(game.surfaces) do
     for _, entity in pairs(surface.find_entities_filtered({ name = ENTITY })) do
@@ -186,10 +203,11 @@ end
 
 local handlers = {
   [defines.events.on_tick] = on_tick,
-  [defines.events.on_player_rotated_entity] = on_turned,
-  [defines.events.on_player_flipped_entity] = on_turned,
+  [defines.events.on_player_rotated_entity] = on_moved,
+  [defines.events.on_player_flipped_entity] = on_moved,
+  [defines.events.script_raised_teleported] = on_moved,
   [defines.events.on_entity_cloned] = on_cloned,
-  [defines.events.on_entity_settings_pasted] = on_settings_pasted,
+  [defines.events.on_entity_settings_pasted] = on_pasted,
   [defines.events.on_blueprint_settings_pasted] = on_blueprint_pasted,
   [defines.events.on_player_setup_blueprint] = on_setup_blueprint,
   [defines.events.on_post_entity_died] = on_died,
@@ -197,7 +215,7 @@ local handlers = {
   [defines.events.on_robot_mined_entity] = on_mined,
   [defines.events.on_undo_applied] = on_undo,
   [defines.events.on_redo_applied] = on_undo,
-  [defines.events.on_object_destroyed] = on_object_destroyed,
+  [defines.events.on_object_destroyed] = on_destroyed,
   [defines.events.on_player_built_tile] = on_tiles_changed,
   [defines.events.on_robot_built_tile] = on_tiles_changed,
   [defines.events.on_player_mined_tile] = on_tiles_changed,
@@ -206,6 +224,7 @@ local handlers = {
   [defines.events.on_gui_opened] = on_gui_opened,
   [defines.events.on_gui_closed] = on_gui_closed,
   [defines.events.on_gui_checked_state_changed] = on_gui_changed,
+  [defines.events.on_gui_confirmed] = on_gui_changed,
   [defines.events.on_gui_elem_changed] = on_gui_changed,
   [defines.events.on_gui_selection_state_changed] = on_gui_changed,
   [defines.events.on_gui_text_changed] = on_gui_changed,
