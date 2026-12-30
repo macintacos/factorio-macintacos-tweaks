@@ -1,7 +1,10 @@
 #!/usr/bin/env -S uv run --quiet --script
 # MISE description="Build the mods and put them into this machine's Factorio mods folder"
 # MISE depends=["build"]
+# MISE raw=true
 # MISE env={PYTHONPATH=".", _.source="scripts/factorio.sh"}
+# raw connects the task to the terminal. Without it, some output modes of mise never show
+# the question.
 # /// script
 # requires-python = ">=3.13"
 #
@@ -36,14 +39,10 @@ def unpacked(name: str, mods: Path) -> Iterator[Path]:
             yield folder
 
 
-def other_versions(package: Path, mods: Path) -> Iterator[Path]:
-    """Find the zips of the same mod in other versions."""
-    any_version = re.compile(
-        rf"{re.escape(mod_name(package))}_[0-9]+\.[0-9]+\.[0-9]+\.zip"
-    )
-    for path in mods.iterdir():
-        if any_version.fullmatch(path.name) and path.name != package.name:
-            yield path
+def zips(name: str, mods: Path) -> list[Path]:
+    """Find the zips of a mod, in every version."""
+    any_version = re.compile(rf"{re.escape(name)}_[0-9]+\.[0-9]+\.[0-9]+\.zip")
+    return sorted(path for path in mods.iterdir() if any_version.fullmatch(path.name))
 
 
 def install(packages: list[Path], mods: Path) -> None:
@@ -61,16 +60,63 @@ def install(packages: list[Path], mods: Path) -> None:
             copy.replace(mods / package.name)
             # Factorio loads the newest version it finds, so an older or a higher one must
             # not stay behind.
-            for other in list(other_versions(package, mods)):
-                other.unlink()
+            for path in zips(mod_name(package), mods):
+                if path.name != package.name:
+                    path.unlink()
             print(f"installed {package.name}")
     finally:
         for copy in copies.values():
             copy.unlink(missing_ok=True)
 
 
+def old_mods(mods: Path) -> list[Path]:
+    """Find the old mod, in every version and form that the game loads."""
+    return [*unpacked(OLD_MOD, mods), *zips(OLD_MOD, mods)]
+
+
+def new_home(path: Path, mods: Path) -> Path | None:
+    """Say where a part of the old mod goes, or None if it is deleted.
+
+    The mod used to be cloned into the mods folder, so a folder may be somebody's
+    checkout. Deleting a link leaves the checkout behind it alone.
+    """
+    if path.is_dir() and not path.is_symlink():
+        return mods.parent / path.name
+    return None
+
+
+def confirm_removal(old_paths: list[Path], mods: Path) -> bool:
+    """Say what happens to the old mod, and ask the player for a yes."""
+    print(f"The new mods refuse to load next to the old {OLD_MOD}. Removing it will")
+    for path in old_paths:
+        if home := new_home(path, mods):
+            print(f"  move {path} to {home}, as it may hold work of yours")
+        elif path.is_symlink():
+            print(f"  delete the link {path}, but not what it points to")
+        else:
+            print(f"  delete {path}")
+
+    try:
+        answer = input("Remove the old mod and install the new ones? [y/N] ")
+    except EOFError:
+        print()
+        return False
+    return answer.strip().lower() in ("y", "yes")
+
+
+def remove(old_paths: list[Path], mods: Path) -> None:
+    """Take the old mod out of the mods folder."""
+    for path in old_paths:
+        if home := new_home(path, mods):
+            path.rename(home)
+            print(f"moved {path} to {home}")
+        else:
+            path.unlink()
+            print(f"deleted {path}")
+
+
 def main() -> None:
-    """Check the mods folder, install, and name what the player has to remove."""
+    """Check the mods folder, install, and remove the old mod if the player agrees."""
     mods = Path(os.environ["FACTORIO_MODS"])
     if not mods.is_dir():
         sys.exit(f"No mods folder at {mods}. Start Factorio once, or set FACTORIO_MODS.")
@@ -88,16 +134,39 @@ def main() -> None:
                 " Move it out of the mods folder first."
             )
 
+    old_paths = old_mods(mods)
+    removing = bool(old_paths) and sys.stdin.isatty()
+    if removing:
+        for path in old_paths:
+            home = new_home(path, mods)
+            if home and home.exists(follow_symlinks=False):
+                sys.exit(
+                    f"{path} has to move out of the mods folder,"
+                    f" but {home} is in the way. Move one of them somewhere else first."
+                )
+        if not confirm_removal(old_paths, mods):
+            sys.exit("Nothing was installed or removed.")
+
     try:
         install(packages, mods)
     except OSError as error:
         sys.exit(str(error))
-    print(f"into {mods}. Restart Factorio to load them.")
+    print(f"into {mods}.")
 
-    for leftover in (mods / OLD_MOD, *sorted(mods.glob(f"{OLD_MOD}_[0-9]*"))):
-        if leftover.exists():
+    if removing:
+        try:
+            remove(old_paths, mods)
+        except OSError as error:
+            sys.exit(
+                f"The new mods are installed, but the old {OLD_MOD} is still there."
+                f" Remove it from {mods} yourself: {error}"
+            )
+    print("Restart Factorio to load them.")
+
+    if not removing:
+        for path in old_paths:
             print(
-                f"Remove the old {OLD_MOD} from the mods folder too: {leftover}",
+                f"Remove the old {OLD_MOD} from the mods folder too: {path}",
                 file=sys.stderr,
             )
 
