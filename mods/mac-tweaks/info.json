@@ -4,7 +4,7 @@
   "title": "Mac's Tweaks",
   "author": "macintacos",
   "homepage": "https://github.com/macintacos/factorio-macintacos-tweaks",
-  "description": "All of Mac's mods in one download: the offshore outfall, the level gauge and the crafting tabs.",
+  "description": "Turns on all of Mac's mods: the offshore outfall, the level gauge and the crafting tabs.",
   "factorio_version": "2.1",
   "dependencies": [
     "mac-crafting-tabs >= 0.9.0",
