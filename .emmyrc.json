@@ -9,7 +9,8 @@
     ],
     "ignoreDir": [
       ".types",
-      "dist"
+      "dist",
+      ".claude"
     ],
     "moduleMap": [
       {
