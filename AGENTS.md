@@ -10,6 +10,7 @@ builds them and copies them into this machine's Factorio.
 | --- | --- |
 | `mods/<name>/` | One mod per folder, laid out as Factorio loads it |
 | `tests/mac-tweaks-tests/` | The test mod, with one suite per mod and one for old saves |
+| `tests/mac-tweaks-test-tabs/` | A stand-in for the mods that add crafting tabs |
 | `tests/saves/` | Saves from released versions, for the upgrade test |
 | `art/` | Python scripts that render and pack the sprites with Blender |
 | `blueprints/` | Blueprint strings, exactly as the game exported them |
