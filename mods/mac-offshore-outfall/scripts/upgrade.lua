@@ -1,7 +1,9 @@
 -- What it takes to go on with a save from an older version.
 
+local util = require("__core__.lualib.util")
 local latches = require("__mac-offshore-outfall__.scripts.latches")
 local machine = require("__mac-offshore-outfall__.scripts.machine")
+local undo = require("__mac-offshore-outfall__.scripts.undo")
 local constants = require("__mac-offshore-outfall__.constants")
 
 local upgrade = {}
@@ -30,6 +32,14 @@ function upgrade.adopt_predecessor()
       end
     end
   end
+end
+
+--- Moves the settings of mined outfalls into the undo actions. Up to 0.8.0 they were kept in storage.mined, by place.
+function upgrade.tag_mined()
+  for _, player in pairs(game.players) do
+    undo.tag(player, util.table.deepcopy(storage.mined or {}))
+  end
+  storage.mined = nil
 end
 
 local BEHAVIOR_FIELDS = {

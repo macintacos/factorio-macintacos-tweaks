@@ -14,6 +14,7 @@ local SUITES = {
     "outfall.machine",
     "outfall.latch",
     "outfall.settings",
+    "outfall.undo",
     "outfall.old_saves",
   },
   gauge = {

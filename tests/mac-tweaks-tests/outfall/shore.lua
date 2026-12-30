@@ -84,9 +84,9 @@ return function(env)
     return outfall, position, d
   end
 
-  -- An outfall on water that starts with these latch settings, built from a ghost.
-  local function latched(config)
-    local ghost, position, d = place("water", "north", nil, {
+  -- An outfall on water that starts with these latch settings, built from a ghost. It faces north unless told otherwise.
+  local function latched(config, direction)
+    local ghost, position, d = place("water", direction or "north", nil, {
       name = "entity-ghost",
       inner_name = OUTFALL,
       tags = { [TAG] = config },

@@ -369,7 +369,6 @@ return function(env)
   for _, event in pairs({
     "on_robot_built_entity",
     "on_space_platform_built_entity",
-    "on_robot_mined_entity",
     "on_robot_built_tile",
     "on_robot_mined_tile",
   }) do

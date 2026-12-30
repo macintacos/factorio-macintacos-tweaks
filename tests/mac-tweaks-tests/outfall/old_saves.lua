@@ -41,6 +41,25 @@ return function(env)
     storage.latches, storage.latched = {}, {}
   end)
 
+  -- Outfalls that were mined before the undo history held their settings ------------------------------------------------------
+  local mined, mined_position = place(WATER, "north")
+  at(134, function()
+    player.mine_entity(mined, true)
+  end)
+  at(136, function()
+    storage.mined = {
+      [surface.index .. ":" .. mined_position.x .. ":" .. mined_position.y] = LATCH,
+      ["99:0:0"] = LATCH,
+    }
+    upgrade.tag_mined()
+    equal(storage.mined, nil, "empties the old store of mined outfalls")
+    player.undo_redo_stack.undo()
+    local filter = { ghost_name = OUTFALL, position = mined_position }
+    local ghost = surface.find_entities_filtered(filter)[1]
+    local tags = ghost and ghost.tags and ghost.tags[shore.TAG]
+    equal(tags and tags.set.constant, 100, "undo still brings back their latch")
+  end)
+
   -- Outfalls from before 0.5.0 ------------------------------------------------------------------------------------------
   -- No save is that old, so this moves new ones to where the old ones stood. The mod's code runs with the storage of the
   -- tests here.

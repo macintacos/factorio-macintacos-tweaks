@@ -29,10 +29,13 @@ function latches.view(entity)
     or { config = latch.default_config(), on = false }
 end
 
---- Whether an outfall was ever given settings.
+--- Whether an outfall or ghost was ever given settings.
 ---@param entity LuaEntity
 ---@return boolean
 function latches.has_config(entity)
+  if entity.type == "entity-ghost" then
+    return (entity.tags or {})[constants.tag] ~= nil
+  end
   return storage.latches[entity.unit_number] ~= nil
 end
 

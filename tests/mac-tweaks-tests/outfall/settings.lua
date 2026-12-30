@@ -1,4 +1,4 @@
--- Tests of how the settings of a latch get to another outfall, or back to the same place.
+-- Tests of how the settings of a latch get to another outfall.
 
 local make_shore = require("__mac-tweaks-tests__.outfall.shore")
 local handlers = require("__mac-offshore-outfall__.scripts.outfall").events
@@ -8,8 +8,7 @@ local OUTFALL = "mac-offshore-outfall"
 local WATER = "water"
 
 return function(env)
-  local check, equal, at, surface, player =
-    env.check, env.equal, env.at, env.surface, env.player
+  local equal, at, surface, player = env.equal, env.at, env.surface, env.player
   local shore = make_shore(env)
   local place, latched, wired_signal = shore.place, shore.latched, shore.wired_signal
   local LATCH, TAG = shore.LATCH, shore.TAG
@@ -87,38 +86,4 @@ return function(env)
   })
   equal(sanitized.set.signal, nil, "a signal whose mod is gone is left out")
   equal(sanitized.set.constant, 3, "and the rest of its condition stays")
-
-  -- Undo ----------------------------------------------------------------------------------------------------------------
-  local first, place_of_both = latched(LATCH)
-  local function outfall_there()
-    return surface.find_entities_filtered({ name = OUTFALL, position = place_of_both })[1]
-  end
-  at(5, function()
-    player.mine_entity(first, true)
-  end)
-  at(10, function()
-    surface.create_entity({
-      name = OUTFALL,
-      position = place_of_both,
-      direction = defines.direction.north,
-      force = "player",
-      raise_built = true,
-    })
-  end)
-  at(15, function()
-    player.mine_entity(outfall_there(), true)
-  end)
-  at(20, function()
-    player.undo_redo_stack.undo()
-    local ghost = surface.find_entities_filtered({
-      ghost_name = OUTFALL,
-      position = place_of_both,
-    })[1]
-    check(ghost, "undoing a removal brings back a ghost")
-    equal(
-      ghost and ghost.tags and ghost.tags[TAG],
-      nil,
-      "without the latch of an outfall that stood there before"
-    )
-  end)
 end

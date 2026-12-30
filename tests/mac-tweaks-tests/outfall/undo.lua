@@ -1,0 +1,249 @@
+-- Tests that undo brings back the latch of the outfall it brings back. The game undoes the newest step first, so each
+-- scenario finishes before the next one starts.
+
+local make_shore = require("__mac-tweaks-tests__.outfall.shore")
+local undo = require("__mac-offshore-outfall__.scripts.undo")
+
+local OUTFALL = "mac-offshore-outfall"
+local WATER = "water"
+
+return function(env)
+  local check, equal, at, surface, player =
+    env.check, env.equal, env.at, env.surface, env.player
+  local shore = make_shore(env)
+  local place, latched, TAG = shore.place, shore.latched, shore.TAG
+
+  -- Settings that are told apart by the number in Set.
+  local function latch(constant)
+    return {
+      enabled = true,
+      set = { signal = shore.A, comparator = ">", constant = constant },
+      reset = { signal = shore.A, comparator = "<", constant = 0 },
+    }
+  end
+  local function find(filter, position)
+    filter.position = position
+    return surface.find_entities_filtered(filter)[1]
+  end
+  local function ghost_at(position)
+    return find({ ghost_name = OUTFALL }, position)
+  end
+  local function constant_of(ghost)
+    local config = ghost and ghost.tags and ghost.tags[TAG]
+    return config and config.set.constant
+  end
+  -- What the latch panel shows for an outfall, whose settings only its mod knows.
+  local function shown_constant(outfall)
+    player.opened = outfall
+    local content = player.gui.relative.mac_outfall_latch.content
+    local text = content.use_latch.state and content.conditions.set.threshold.text
+    player.opened = nil
+    return text
+  end
+  local function undo_step()
+    check(player.undo_redo_stack.undo(), "there is a step to undo")
+  end
+  local function build_by_hand(position, d)
+    player.teleport({ position.x, position.y + 6 })
+    player.cursor_stack.set_stack({ name = OUTFALL, count = 1 })
+    player.build_from_cursor({ position = position, direction = d[1] })
+    player.clear_cursor()
+    return find({ name = OUTFALL }, position)
+  end
+
+  -- Another outfall was built where the mined one stood ---------------------------------------------------------------
+  local first, position, d = latched(latch(100))
+  at(10, function()
+    player.mine_entity(first, true)
+  end)
+  at(12, function()
+    check(build_by_hand(position, d), "builds another one there")
+  end)
+  at(14, function()
+    undo_step()
+    find({ name = OUTFALL }, position).mine()
+  end)
+  at(16, function()
+    undo_step()
+    equal(constant_of(ghost_at(position)), 100, "undoing twice brings back the latch")
+  end)
+
+  local plain, plain_position, plain_d = place(WATER, "north")
+  local source = latched(latch(300))
+  at(20, function()
+    player.mine_entity(plain, true)
+  end)
+  at(22, function()
+    source.copy_settings(source, player)
+    local second = build_by_hand(plain_position, plain_d)
+    second.copy_settings(source, player)
+    equal(shown_constant(second), "300", "the second one has a latch")
+  end)
+  at(24, function()
+    undo_step()
+  end)
+  at(26, function()
+    find({ name = OUTFALL }, plain_position).mine()
+    undo_step()
+    local ghost = ghost_at(plain_position)
+    check(ghost, "undoing twice brings back the plain outfall")
+    equal(constant_of(ghost), nil, "which gets no latch from the one after it")
+  end)
+
+  local before, shared_position, shared_d = latched(latch(100))
+  at(90, function()
+    player.mine_entity(before, true)
+  end)
+  at(92, function()
+    build_by_hand(shared_position, shared_d)
+  end)
+  at(94, function()
+    player.mine_entity(find({ name = OUTFALL }, shared_position), true)
+  end)
+  at(96, function()
+    undo_step()
+    local ghost = ghost_at(shared_position)
+    check(ghost, "undoing a removal brings back a ghost")
+    equal(
+      constant_of(ghost),
+      nil,
+      "without the latch of an outfall that stood there before"
+    )
+  end)
+
+  -- A ghost with settings of its own ------------------------------------------------------------------------------------
+  local mined, ghost_position, ghost_d = latched(latch(100))
+  at(30, function()
+    player.mine_entity(mined, true)
+  end)
+  at(32, function()
+    local ghost = surface.create_entity({
+      name = "entity-ghost",
+      ghost_name = OUTFALL,
+      position = ghost_position,
+      direction = ghost_d[1],
+      force = "player",
+      tags = { [TAG] = latch(777) },
+    })
+    player.mine_entity(ghost, true)
+  end)
+  at(34, function()
+    undo_step()
+    local ghost = ghost_at(ghost_position)
+    equal(constant_of(ghost), 777, "a ghost that comes back has its own latch")
+    ghost.destroy()
+  end)
+  at(36, function()
+    undo_step()
+    local ghost = ghost_at(ghost_position)
+    equal(constant_of(ghost), 100, "and the outfall from before has the other")
+    ghost.tags = { [TAG] = latch(555) }
+  end)
+  at(38, function()
+    check(player.undo_redo_stack.redo(), "there is a step to redo")
+    equal(ghost_at(ghost_position), nil, "redoing the removal removes the ghost")
+  end)
+  at(40, function()
+    undo_step()
+    equal(
+      constant_of(ghost_at(ghost_position)),
+      555,
+      "undo after redo brings back what the ghost was last set to"
+    )
+  end)
+
+  -- Many at once, with a deconstruction planner ---------------------------------------------------------------------------
+  ---@type { outfall: LuaEntity, position: MapPosition.struct }[]
+  local many = {}
+  for index = 1, 3 do
+    local outfall, where = latched(latch(index))
+    many[index] = { outfall = outfall, position = where }
+  end
+  at(50, function()
+    local from, to = many[1].position, many[3].position
+    player.cursor_stack.set_stack("deconstruction-planner")
+    player.cursor_stack.deconstruct_area({
+      surface = surface,
+      force = "player",
+      area = { { from.x - 1, from.y - 1 }, { to.x + 1, to.y + 1 } },
+      by_player = player,
+    })
+    player.clear_cursor()
+  end)
+  at(52, function()
+    for _, case in pairs(many) do
+      check(case.outfall.to_be_deconstructed(), "the planner marks every outfall")
+      case.outfall.mine()
+    end
+  end)
+  at(54, function()
+    undo_step()
+    for index, case in pairs(many) do
+      equal(constant_of(ghost_at(case.position)), index, "each gets its own latch back")
+    end
+  end)
+
+  -- Marked, but still there -----------------------------------------------------------------------------------------------
+  local standing = latched(latch(100))
+  at(60, function()
+    standing.order_deconstruction("player", player)
+  end)
+  at(62, function()
+    standing.copy_settings(source, player)
+    undo_step()
+    equal(standing.to_be_deconstructed(), false, "undo takes the mark away")
+    equal(shown_constant(standing), "300", "and leaves the latch as it is now")
+  end)
+
+  -- Marked by a script, for no player. A handler that needs one would stop the game ------------------------------------------------------------------------
+  local by_script = latched(latch(100))
+  at(66, function()
+    by_script.order_deconstruction("player")
+  end)
+
+  -- A player or a surface that is gone a tick later -------------------------------------------------------------------------
+  at(70, function()
+    -- The code runs with the storage of the tests here.
+    storage.removed = { [99] = { ["1:0:0"] = latch(100) } }
+    undo.update()
+    equal(next(storage.removed), nil, "forgets the removals of a player who left")
+  end)
+  local doomed = game.create_surface("mac-tweaks-tests-doomed")
+  doomed.request_to_generate_chunks({ 0, 0 }, 1)
+  doomed.force_generate_chunk_requests()
+  at(72, function()
+    local tiles = {}
+    for x = -4, 3 do
+      for y = -4, 3 do
+        tiles[#tiles + 1] = { name = y < 0 and WATER or shore.LAND, position = { x, y } }
+      end
+    end
+    doomed.set_tiles(tiles)
+    local outfall = doomed.create_entity({
+      name = OUTFALL,
+      position = { 0, 1 },
+      direction = defines.direction.north,
+      force = "player",
+      raise_built = true,
+    })
+    outfall.copy_settings(source, player)
+    player.mine_entity(outfall, true)
+    game.delete_surface(doomed)
+  end)
+
+  -- In the map editor, undo builds at once --------------------------------------------------------------------------------
+  local edited, edited_position = latched(latch(100))
+  at(80, function()
+    player.toggle_map_editor()
+    game.tick_paused = false
+    player.mine_entity(edited, true)
+  end)
+  at(82, function()
+    undo_step()
+    local outfall = find({ name = OUTFALL }, edited_position)
+    check(outfall, "undo in the map editor builds the outfall")
+    equal(outfall and shown_constant(outfall), "100", "with its latch")
+    player.toggle_map_editor()
+    game.tick_paused = false
+  end)
+end

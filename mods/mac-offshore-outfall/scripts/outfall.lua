@@ -6,8 +6,8 @@ local falling = require("__mac-offshore-outfall__.scripts.falling")
 local latch = require("__mac-offshore-outfall__.scripts.latch")
 local latches = require("__mac-offshore-outfall__.scripts.latches")
 local machine = require("__mac-offshore-outfall__.scripts.machine")
-local mined = require("__mac-offshore-outfall__.scripts.mined")
 local panel = require("__mac-offshore-outfall__.scripts.panel")
+local undo = require("__mac-offshore-outfall__.scripts.undo")
 local upgrade = require("__mac-offshore-outfall__.scripts.upgrade")
 
 local ENTITY = constants.entity
@@ -21,6 +21,7 @@ end
 
 local function on_tick()
   machine.wake()
+  undo.update()
   latches.update(panel.show_state)
 end
 
@@ -29,7 +30,6 @@ local function on_built(event)
   if not outfall.is_built(entity) then
     return
   end
-  mined.forget(entity)
   local config = event.tags and event.tags[constants.tag]
   if config then
     latches.set(entity, latch.sanitize(config))
@@ -105,15 +105,9 @@ local function on_died(event)
   end
 end
 
-local function on_mined(event)
-  if outfall.is_built(event.entity) then
-    mined.remember(event.entity)
-  end
-end
-
-local function on_undo(event)
-  for _, action in pairs(event.actions) do
-    mined.restore(action)
+local function on_removed(event)
+  if event.player_index and outfall.is_built(event.entity) then
+    undo.remember(event.entity, event.player_index)
   end
 end
 
@@ -176,9 +170,10 @@ end
 -- Runs when the mod is added to a save and whenever the mod list changes.
 local function on_configuration_changed()
   upgrade.adopt_predecessor()
-  for _, key in pairs({ "latches", "latched", "waking", "mined" }) do
+  for _, key in pairs({ "latches", "latched", "waking", "removed" }) do
     storage[key] = storage[key] or {}
   end
+  upgrade.tag_mined()
   falling.reset()
   for unit_number, record in pairs(storage.latches) do
     if record.entity.valid then
@@ -211,10 +206,9 @@ local handlers = {
   [defines.events.on_blueprint_settings_pasted] = on_blueprint_pasted,
   [defines.events.on_player_setup_blueprint] = on_setup_blueprint,
   [defines.events.on_post_entity_died] = on_died,
-  [defines.events.on_player_mined_entity] = on_mined,
-  [defines.events.on_robot_mined_entity] = on_mined,
-  [defines.events.on_undo_applied] = on_undo,
-  [defines.events.on_redo_applied] = on_undo,
+  [defines.events.on_player_mined_entity] = on_removed,
+  [defines.events.on_marked_for_deconstruction] = on_removed,
+  [defines.events.on_undo_applied] = undo.apply,
   [defines.events.on_object_destroyed] = on_destroyed,
   [defines.events.on_player_built_tile] = on_tiles_changed,
   [defines.events.on_robot_built_tile] = on_tiles_changed,

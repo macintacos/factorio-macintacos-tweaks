@@ -315,23 +315,4 @@ return function(env)
     local tags = ghosts[1] and ghosts[1].tags and ghosts[1].tags[TAG]
     equal(tags and tags.set.constant, 100, "ghost keeps the latch settings")
   end)
-
-  -- Undo ----------------------------------------------------------------------------------------------------------------
-  local removed, rposition = place(WATER, "north", "water")
-  removed.copy_settings(both, player)
-  at(100, function()
-    player.mine_entity(removed, true)
-  end)
-  at(102, function()
-    player.undo_redo_stack.undo()
-    local restored = surface.find_entities_filtered({
-      ghost_name = OUTFALL,
-      position = rposition,
-    })[1]
-    local tags = restored and restored.tags and restored.tags[TAG]
-    equal(tags and tags.enabled, true, "undoing a removal brings back the latch")
-    if restored then
-      restored.destroy()
-    end
-  end)
 end
