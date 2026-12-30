@@ -147,7 +147,13 @@ class SheetWriter:
             frames: The frames, as large as a rendered one.
             visible: What to keep; what is opaque in any frame, unless given.
             line: Frames in a line.
+
+        Raises:
+            ValueError: If a frame has another size.
         """
+        if any(frame.size != (SIZE, SIZE) for frame in frames):
+            raise ValueError(f"{name}: render it with --px {2 * SPRITE_PIXELS}")
+
         left, top, right, bottom = bounds(opaque(frames) if visible is None else visible)
         left, top = max(0, left - 2), max(0, top - 2)
         right, bottom = min(SIZE, right + 2), min(SIZE, bottom + 2)

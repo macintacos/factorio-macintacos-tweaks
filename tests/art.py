@@ -3,17 +3,20 @@
 import math
 from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import bpy
 import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
+from PIL import Image
 
 import outfall
 from gauge import Gauge
 from layout import DIRECTIONS, TILES, View
 from outfall import FALLS, Outfall
+from sheets import SheetWriter
 from studio import Studio, reset_blender
 
 
@@ -83,6 +86,19 @@ def test_no_mesh_is_there_twice() -> None:
                 shapes = Counter(shape(item) for item in machine.meshes)
                 twice = [part for (part, _), count in shapes.items() if count > 1]
                 assert not twice, f"{model.__name__}, {direction}: {twice} built twice"
+
+
+def test_frames_of_a_wrong_size_are_refused() -> None:
+    """A quick look with a small --px must not end up in the sprites."""
+    with TemporaryDirectory() as folder:
+        small = Image.new("RGBA", (TILES * 32, TILES * 32), "white")
+        try:
+            SheetWriter(Path(folder)).save("body", [small])
+        except ValueError as e:
+            assert "--px 128" in str(e), e
+        else:
+            raise AssertionError("a frame of 32 pixels per tile was packed")
+        assert not list(Path(folder).iterdir()), "a sheet was written"
 
 
 def main() -> None:
