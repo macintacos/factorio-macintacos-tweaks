@@ -13,9 +13,13 @@ if [ ! -f "$docs/runtime-api.json" ]; then
 	exit 1
 fi
 
-rm -rf .types
-mise x -- fmtk luals-addon --docs "$docs/runtime-api.json" --protos "$docs/prototype-api.json" .types
+# The old types stay until the new ones are complete.
+trap 'rm -rf .types.new' EXIT
+rm -rf .types.new
+mise x -- fmtk luals-addon --docs "$docs/runtime-api.json" --protos "$docs/prototype-api.json" .types.new
 # So that require("__base__.prototypes...") and require("__core__.lualib...") resolve as they do in the game.
-mkdir -p .types/__base__ .types/__core__
-ln -s "$FACTORIO_DATA/base/prototypes" .types/__base__/prototypes
-ln -s "$FACTORIO_DATA/core/lualib" .types/__core__/lualib
+mkdir -p .types.new/__base__ .types.new/__core__
+ln -s "$FACTORIO_DATA/base/prototypes" .types.new/__base__/prototypes
+ln -s "$FACTORIO_DATA/core/lualib" .types.new/__core__/lualib
+rm -rf .types
+mv .types.new .types

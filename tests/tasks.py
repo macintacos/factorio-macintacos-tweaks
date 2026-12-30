@@ -240,5 +240,53 @@ class Install(unittest.TestCase):
             )
 
 
+class Setup(unittest.TestCase):
+    """How the setup replaces the types of Factorio."""
+
+    def setup_types(self, root: Path, generator: str) -> int:
+        """Run the task with a script in place of fmtk. Its $1 is the target."""
+        copy_task("setup", root)
+        (root / "game" / "data").mkdir(parents=True)
+        (root / "game" / "doc-html").mkdir()
+        (root / "game" / "doc-html" / "runtime-api.json").touch()
+        write_command(
+            root / "bin",
+            "mise",
+            f'case "$*" in *fmtk*) shift 8; {generator} ;; esac',
+        )
+        return subprocess.run(
+            ["bash", "setup"],
+            cwd=root,
+            env={
+                **os.environ,
+                "PATH": f"{root / 'bin'}:{os.environ['PATH']}",
+                "FACTORIO_DATA": str(root / "game" / "data"),
+            },
+            capture_output=True,
+        ).returncode
+
+    def test_replaces_the_types(self) -> None:
+        """Nothing of an older game may stay."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / ".types").mkdir()
+            (root / ".types" / "old").touch()
+            self.assertEqual(self.setup_types(root, 'mkdir "$1"; touch "$1/new"'), 0)
+            self.assertEqual(
+                sorted(path.name for path in (root / ".types").iterdir()),
+                ["__base__", "__core__", "new"],
+            )
+
+    def test_keeps_the_types_when_it_fails(self) -> None:
+        """Half of them would fail the type check with hundreds of errors."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / ".types").mkdir()
+            (root / ".types" / "old").touch()
+            self.assertNotEqual(self.setup_types(root, 'mkdir "$1"; exit 1'), 0)
+            self.assertEqual([path.name for path in root.glob(".types*/*")], ["old"])
+            self.assertEqual([path.name for path in root.glob(".types*")], [".types"])
+
+
 if __name__ == "__main__":
     unittest.main()
