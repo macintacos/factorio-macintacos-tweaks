@@ -358,7 +358,7 @@ class Test(unittest.TestCase):
 class Install(unittest.TestCase):
     """What the install does to the mods folder."""
 
-    def install(self, root: Path) -> int:
+    def install(self, root: Path) -> subprocess.CompletedProcess[str]:
         """Run the task on root/mods."""
         return subprocess.run(
             [sys.executable, "install"],
@@ -369,7 +369,8 @@ class Install(unittest.TestCase):
                 "PYTHONPATH": str(root),
             },
             capture_output=True,
-        ).returncode
+            text=True,
+        )
 
     def install_on_full_disk(self, root: Path) -> None:
         """Run the task in this process, and check that it ends with the message."""
@@ -407,7 +408,7 @@ class Install(unittest.TestCase):
             )
             versions = ("mac-core_0.1.0.zip", "mac-core_0.2.0.zip", "mac-core_10.0.0.zip")
             self.prepare(root, *others, *versions)
-            self.assertEqual(self.install(root), 0)
+            self.assertEqual(self.install(root).returncode, 0)
             self.assertEqual(
                 self.mods_folder_contents(root),
                 {
@@ -415,6 +416,20 @@ class Install(unittest.TestCase):
                     "mac-core_0.2.0.zip": "new",
                     "mac-tweaks_0.2.0.zip": "new",
                 },
+            )
+
+    def test_fails_when_nothing_is_built(self) -> None:
+        """Success would say that the mods are there."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            self.prepare(root, "mac-core_0.1.0.zip")
+            for package in (root / "dist").iterdir():
+                package.unlink()
+            task = self.install(root)
+            self.assertEqual(task.returncode, 1)
+            self.assertIn("dist/", task.stderr)
+            self.assertEqual(
+                self.mods_folder_contents(root), {"mac-core_0.1.0.zip": "old"}
             )
 
     def test_changes_nothing_when_a_copy_fails(self) -> None:

@@ -75,9 +75,12 @@ def main() -> None:
     if not mods.is_dir():
         sys.exit(f"No mods folder at {mods}. Start Factorio once, or set FACTORIO_MODS.")
 
+    packages = sorted(Path("dist").glob("*.zip"))
+    if not packages:
+        sys.exit("Nothing in dist/. Run: mise run build")
+
     # Factorio prefers a folder over a zip of the same version. It may be somebody's work,
     # so it isn't deleted here.
-    packages = sorted(Path("dist").glob("*.zip"))
     for package in packages:
         for folder in unpacked(mod_name(package), mods):
             sys.exit(
