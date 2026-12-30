@@ -7,7 +7,7 @@
   "description": "Pump excess water, lava, heavy oil and other natural fluids back where they came from, with circuit control and a built-in SR latch.",
   "factorio_version": "2.1",
   "dependencies": [
-    "base >= 2.1",
+    "base >= 2.1.18",
     "mac-core >= 0.9.0",
     "? space-age",
     "? aai-industry",
