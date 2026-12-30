@@ -16,9 +16,9 @@ local function place_of(surface_index, position)
   return surface_index .. ":" .. position.x .. ":" .. position.y
 end
 
-local function removes_outfall(action)
+local function is_about_outfall(action, type)
   -- An action on a surface that was deleted has no target.
-  return action.type == "removed-entity"
+  return action.type == type
     and action.target ~= nil
     and action.target.name == constants.entity
 end
@@ -36,7 +36,7 @@ end
 
 --- Adds settings to the latest removal at each place that the player can undo.
 ---@param player LuaPlayer
----@param configs table<string, LatchConfig> by place; loses those that found their removal
+---@param configs table<string, LatchConfig> by place; loses those that are dealt with
 function undo.tag(player, configs)
   local stack = player.undo_redo_stack
   for item_index = 1, stack.get_undo_item_count() do
@@ -44,12 +44,15 @@ function undo.tag(player, configs)
       return
     end
     for action_index, action in pairs(stack.get_undo_item(item_index)) do
-      if removes_outfall(action) then
+      if is_about_outfall(action, "removed-entity") then
         local place = place_of(action.surface_index, action.target.position)
         if configs[place] then
           stack.set_undo_tag(item_index, action_index, constants.tag, configs[place])
           configs[place] = nil
         end
+      elseif is_about_outfall(action, "upgraded-entity") then
+        -- The map editor upgrades at once, and says that the player mined the old one. Its settings went to the new one.
+        configs[place_of(action.surface_index, action.target.position)] = nil
       end
     end
   end
@@ -88,7 +91,7 @@ function undo.apply(event)
   -- Undoing the building of an outfall removes it as well, but that can't be undone, only redone.
   storage.removed[event.player_index] = nil
   for _, action in pairs(event.actions) do
-    if removes_outfall(action) then
+    if is_about_outfall(action, "removed-entity") then
       restore(action)
     end
   end

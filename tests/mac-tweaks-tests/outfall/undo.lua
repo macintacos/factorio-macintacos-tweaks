@@ -43,9 +43,9 @@ return function(env)
   local function undo_step()
     check(player.undo_redo_stack.undo(), "there is a step to undo")
   end
-  local function build_by_hand(position, d)
+  local function build_by_hand(position, d, quality)
     player.teleport({ position.x, position.y + 6 })
-    player.cursor_stack.set_stack({ name = OUTFALL, count = 1 })
+    player.cursor_stack.set_stack({ name = OUTFALL, count = 1, quality = quality })
     player.build_from_cursor({ position = position, direction = d[1] })
     player.clear_cursor()
     return find({ name = OUTFALL }, position)
@@ -246,4 +246,69 @@ return function(env)
     player.toggle_map_editor()
     game.tick_paused = false
   end)
+
+  if prototypes.quality["uncommon"] then
+    -- Replaced by a better one, after another had been mined there ----------------------------------------------------------
+    local by_hand, hand_position, hand_d = latched(latch(100))
+    at(100, function()
+      player.mine_entity(by_hand, true)
+    end)
+    at(102, function()
+      build_by_hand(hand_position, hand_d).copy_settings(source, player)
+    end)
+    at(104, function()
+      local better = build_by_hand(hand_position, hand_d, "uncommon")
+      equal(better.quality.name, "uncommon", "a better one replaces it")
+    end)
+    at(106, function()
+      undo_step()
+      equal(constant_of(ghost_at(hand_position)), 300, "the replaced one has its latch")
+      ghost_at(hand_position).destroy()
+    end)
+    at(108, function()
+      undo_step()
+      find({ name = OUTFALL }, hand_position).mine()
+    end)
+    at(110, function()
+      undo_step()
+      equal(constant_of(ghost_at(hand_position)), 100, "and the one before it, too")
+    end)
+
+    -- In the map editor an upgrade happens at once, as if the player had mined the old one.
+    local in_editor, editor_position, editor_d = latched(latch(100))
+    at(120, function()
+      player.mine_entity(in_editor, true)
+    end)
+    at(122, function()
+      build_by_hand(editor_position, editor_d).copy_settings(source, player)
+      player.toggle_map_editor()
+      game.tick_paused = false
+    end)
+    at(124, function()
+      find({ name = OUTFALL }, editor_position).order_upgrade({
+        target = { name = OUTFALL, quality = "uncommon" },
+        force = "player",
+        player = player,
+      })
+      local better = find({ name = OUTFALL }, editor_position)
+      equal(better.quality.name, "uncommon", "the map editor upgrades at once")
+    end)
+    at(126, function()
+      local better = find({ name = OUTFALL }, editor_position)
+      equal(shown_constant(better), "300", "and the latch stays")
+      undo_step()
+    end)
+    at(128, undo_step)
+    at(130, function()
+      undo_step()
+      local outfall = find({ name = OUTFALL }, editor_position)
+      equal(
+        outfall and shown_constant(outfall),
+        "100",
+        "the one that was mined before the upgrade gets its own latch back"
+      )
+      player.toggle_map_editor()
+      game.tick_paused = false
+    end)
+  end
 end
