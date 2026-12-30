@@ -60,10 +60,10 @@ local linters = new Mapping<String, Step> {
     fix = "uv run ruff check --force-exclude --fix {{ files }}"
   }
   // ty via uv's preview `uv check`. It checks the whole project too, so it has no
-  // {{ files }} and no glob either.
+  // {{ files }} and no glob either, but it only finds files that end in .py.
   ["Python(Type)      [[builtins.ty]]"] = (Builtins.ty) {
     glob = null
-    check = "uv check"
+    check = "uv check && uv run ty check .mise/tasks/build"
     env { ["UV_PREVIEW"] = "1" }
   }
 
