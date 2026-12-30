@@ -3,7 +3,8 @@
 """Packs each folder in mods/ into dist/<name>_<version>.zip."""
 
 import json
-import shutil
+import os
+import re
 import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -11,30 +12,54 @@ from zipfile import ZIP_DEFLATED, ZipFile
 # Only for people who read the repository.
 LEFT_OUT = {"README.md", "docs", ".DS_Store"}
 
+# How a version starts in a changelog. The game wants this exact number of dashes, and
+# doesn't say so when there are more or less.
+VERSION = re.compile(r"^-{99}\nVersion: (\S+)\n", re.MULTILINE)
+
+
+def check_changelog(mod: Path, version: str) -> None:
+    """Stop if the game couldn't read the changelog, or if this version isn't in it."""
+    text = (mod / "changelog.txt").read_text()
+    versions = VERSION.findall(text)
+    if len(versions) != text.count("Version: "):
+        sys.exit(f"{mod}/changelog.txt: every version needs a line of 99 dashes above it")
+    if versions[0] != version:
+        sys.exit(
+            f"{mod}/changelog.txt starts with {versions[0]}, info.json has {version}"
+        )
+
 
 def pack(mod: Path, dist: Path) -> Path:
     """Zip a mod under the name that Factorio asks for."""
     info = json.loads((mod / "info.json").read_text())
     if info["name"] != mod.name:
         sys.exit(f"{mod}: the folder has to be called {info['name']}, like the mod")
+    check_changelog(mod, info["version"])
 
     target = dist / f"{info['name']}_{info['version']}.zip"
-    with ZipFile(target, "w", ZIP_DEFLATED) as archive:
+    unfinished = dist / f".{target.name}.{os.getpid()}"
+    with ZipFile(unfinished, "w", ZIP_DEFLATED) as archive:
         for path in sorted(mod.rglob("*")):
             inside = path.relative_to(mod)
             if path.is_file() and not LEFT_OUT.intersection(inside.parts):
                 archive.write(path, Path(mod.name) / inside)
+    unfinished.replace(target)
     return target
 
 
 def main() -> None:
-    """Pack all mods, after clearing what older builds left."""
+    """Pack all mods, then clear what older builds left.
+
+    A zip is replaced in one go, because a test may be loading it.
+    """
     root = Path(__file__).resolve().parents[2]
     dist = root / "dist"
-    shutil.rmtree(dist, ignore_errors=True)
-    dist.mkdir()
-    for info in sorted(root.glob("mods/*/info.json")):
-        print(pack(info.parent, dist).relative_to(root))
+    dist.mkdir(exist_ok=True)
+    packed = [pack(info.parent, dist) for info in sorted(root.glob("mods/*/info.json"))]
+    for old in set(dist.glob("*.zip")).difference(packed):
+        old.unlink()
+    for target in packed:
+        print(target.relative_to(root))
 
 
 if __name__ == "__main__":

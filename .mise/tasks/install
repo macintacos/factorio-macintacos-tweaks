@@ -10,6 +10,17 @@ if [ ! -d "$FACTORIO_MODS" ]; then
 	exit 1
 fi
 
+# Factorio prefers a folder over a zip of the same version. It may be somebody's work, so it isn't deleted here.
+for zip in dist/*.zip; do
+	name=$(basename "${zip%_*}")
+	for folder in "$FACTORIO_MODS/$name" "$FACTORIO_MODS/$name"_[0-9]*/; do
+		if [ -d "$folder" ]; then
+			echo "Factorio may load $folder instead of $zip. Move it out of the mods folder first." >&2
+			exit 1
+		fi
+	done
+done
+
 for zip in dist/*.zip; do
 	file=$(basename "$zip")
 	name=${file%_*}
@@ -20,9 +31,9 @@ for zip in dist/*.zip; do
 done
 echo "into $FACTORIO_MODS. Restart Factorio to load them."
 
-# Up to 0.8.0 all of this was one mod. mac-core refuses to load next to it.
+# Up to 0.8.0 all of this was one mod, and the new ones refuse to load next to it.
 old="factorio-macintacos-tweaks"
-for left in "$FACTORIO_MODS/$old/info.json" "$FACTORIO_MODS/$old"_*.zip; do
+for left in "$FACTORIO_MODS/$old" "$FACTORIO_MODS/$old"_[0-9]*; do
 	if [ -e "$left" ]; then
 		echo "Remove the old $old from the mods folder too: $left" >&2
 	fi
