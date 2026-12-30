@@ -114,6 +114,7 @@ local NUMBERS = {
       return
     end
     local color = light.color or { r = 0, g = 0, b = 0 }
+    light.signal = nil
     light.custom = { r = color.r, g = color.g, b = color.b }
     light.custom[request.channel] = math.max(0, math.min(255, request.number)) / 255
   end,

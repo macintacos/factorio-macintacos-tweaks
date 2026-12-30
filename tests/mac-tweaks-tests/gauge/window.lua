@@ -379,6 +379,12 @@ return function(env)
     equal(chooser.rows.slider_g.slider_value, 102, "the slider follows its field")
     send("pick", same, { type = "fluid", name = "water" })
     equal(config_of(edited).bands[chosen].custom, nil, "a signal replaces a mix")
+    send("slide", chooser.rows.slider_r, 51)
+    equal(
+      config_of(edited).bands[chosen].signal.name,
+      "signal-white",
+      "a mix doesn't need the signal it was made from, whose mod may go"
+    )
 
     local frame = player.gui.screen.mac_gauge
     local low = player.display_resolution.height - 50

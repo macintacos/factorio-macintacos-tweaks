@@ -13,6 +13,7 @@ Date: 2026-12-29
     - Fixed that a gauge kept showing pasted settings after the paste was undone.
     - Fixed that the window stayed open for good when the player died.
     - Fixed that a gauge lost all its levels when the mod of the measured signal was removed.
+    - Fixed that a mixed color lost its percentage when the mod of the fluid it was mixed from was removed.
     - Fixed that picking the info signal cleared the measured signal without a word. The gauge now says that it can't measure it.
     - Fixed that another player's change rewrote the number field somebody was typing in.
     - Fixed that the window of another player could mix up the levels when somebody opened the same gauge.
