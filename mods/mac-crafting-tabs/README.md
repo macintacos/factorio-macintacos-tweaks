@@ -9,7 +9,7 @@ from this repository.
 | --- | --- | --- |
 | Railway | [Mobile Factory Train Suite](https://mods.factorio.com/mod/mobile-factory-trains) | Rails, train stops and signals, then the locomotives and wagons of the game, then trains from other mods, then the wagons of the suite |
 | Circuit | [Schall Circuit Group](https://mods.factorio.com/mod/SchallCircuitGroup) | The Cybersyn combinators, after the regular ones |
-| Transport | [RecipeItemSorter](https://mods.factorio.com/mod/RegularRecipeList-Compatible_with_AAI) or [Schall Transport Group](https://mods.factorio.com/mod/SchallTransportGroup) | Solid fuel, rocket fuel, fuel cells and the fuels of Krastorio 2, with all their recipes |
+| Transport | [RecipeItemSorter](https://mods.factorio.com/mod/RegularRecipeList-Compatible_with_AAI) or [Schall Transport Group](https://mods.factorio.com/mod/SchallTransportGroup) | Solid fuel, rocket fuel, nuclear fuel, fuel cells and the fuels of Krastorio 2, with all their recipes |
 
 Coal, wood, coke, biomass and other things that burn but are mostly ingredients stay where
 they are. [`data-final-fixes.lua`](data-final-fixes.lua) has the list of fuels.
