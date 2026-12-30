@@ -295,6 +295,30 @@ return function(env)
     player.opened = nil
   end)
 
+  -- Cloning -------------------------------------------------------------------------------------------------------------
+  local _, over = shore.latched(LATCH)
+  local _, model_position = place(WATER, "north")
+  at(130, function()
+    surface.clone_area({
+      source_area = {
+        { model_position.x - 1, model_position.y - 1 },
+        { model_position.x + 1, model_position.y + 1 },
+      },
+      destination_area = { { over.x - 1, over.y - 1 }, { over.x + 1, over.y + 1 } },
+      clear_destination_entities = true,
+    })
+  end)
+  at(133, function()
+    local filter = { name = OUTFALL, position = over }
+    local clones = surface.find_entities_filtered(filter)
+    equal(#clones, 1, "a clone replaces the outfall that was there")
+    equal(
+      clones[1] and clones[1].disabled_by_script,
+      false,
+      "a clone without a latch doesn't take over the one from before"
+    )
+  end)
+
   -- Death ---------------------------------------------------------------------------------------------------------------
   at(110, function()
     local copy = latched.clone({ position = { lwhere.x + 4, lwhere.y } })

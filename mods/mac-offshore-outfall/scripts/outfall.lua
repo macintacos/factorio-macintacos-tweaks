@@ -45,7 +45,7 @@ end
 
 local function on_cloned(event)
   if outfall.is_built(event.destination) then
-    if outfall.is_built(event.source) and latches.has_config(event.source) then
+    if outfall.is_built(event.source) then
       local view = latches.view(event.source)
       latches.set(event.destination, util.table.deepcopy(view.config), view.on)
     end
