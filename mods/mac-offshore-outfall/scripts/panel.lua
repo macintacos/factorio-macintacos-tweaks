@@ -9,6 +9,8 @@ local latch = require("__mac-offshore-outfall__.scripts.latch")
 local panel = {}
 
 local FRAME = "mac_outfall_latch"
+-- What shows of the 40 pixels of a slot: its art has an empty pixel at every edge, and that of a dropdown doesn't.
+local SLOT_HEIGHT = 38
 
 local comparator_index = {}
 for index, comparator in ipairs(latch.comparators) do
@@ -38,7 +40,8 @@ local function add_condition(parent, name)
     items = latch.comparators,
     style = "circuit_condition_comparator_dropdown",
     tags = tags,
-  })
+  }).style.height =
+    SLOT_HEIGHT
   row.add({
     type = "textfield",
     name = "threshold",
