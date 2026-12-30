@@ -23,12 +23,11 @@ local function refresh_viewers(entity, done)
   for player_index, open in pairs(storage.viewers) do
     local player = open == entity and game.get_player(player_index)
     if player then
-      window.refresh(
-        player,
-        settings.read(entity) or settings.defaults(),
-        records.of(entity),
-        player_index ~= done
-      )
+      local show = player_index == done and window.write_out or window.refresh
+      show(player, {
+        config = settings.read(entity) or settings.defaults(),
+        record = records.of(entity),
+      })
     end
   end
 end
@@ -160,7 +159,11 @@ local function on_gui_opened(event)
     record = record and records.refresh(entity)
     refresh_viewers(entity)
   end
-  window.open(game.players[event.player_index], entity, config, record)
+  window.open(
+    game.players[event.player_index],
+    entity,
+    { config = config, record = record }
+  )
 end
 
 local function on_gui_closed(event)

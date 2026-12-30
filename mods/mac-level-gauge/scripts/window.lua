@@ -37,15 +37,18 @@ local function show_swatch(button, style, color, is_chosen)
   button.color.style.color = color or DARK
 end
 
+---@class GaugeView
+---@field config GaugeConfig
+---@field record? GaugeRecord nil for a ghost
+
 --- Opens the window of a gauge or ghost.
 ---@param player LuaPlayer
 ---@param entity LuaEntity
----@param config GaugeConfig
----@param record? GaugeRecord nil for a ghost
-function window.open(player, entity, config, record)
+---@param view GaugeView
+function window.open(player, entity, view)
   window.close(player)
   local frame = layout.build(player, entity)
-  window.refresh(player, config, record, false)
+  window.write_out(player, view)
   player.opened = frame
 end
 
@@ -127,29 +130,34 @@ local ROUND = {
   mix = whole_channel,
 }
 
----@param is_typing boolean leaves alone what somebody may still be typing
-local function show_number(field, number, is_typing)
-  local function read(text)
+-- Whether to leave the text of a field alone, because somebody may still be typing it.
+local function is_draft(field, number)
+  return number_field.is_draft(field, number, function(text)
     local typed = numbers.parse(text)
     return typed and ROUND[field.tags.mac_gauge](typed)
-  end
-  if not (is_typing and number_field.is_draft(field, number, read)) then
+  end)
+end
+
+-- In what follows, keeps_text(field, number) says whether to leave the text of a field alone. Without it, none is.
+
+local function show_number(field, number, keeps_text)
+  if not (keeps_text and keeps_text(field, number)) then
     number_field.show(field, number)
   end
 end
 
-local function show_levels(content, config, chosen, is_typing)
-  local rows, count = content.levels, #config.bands
+local function show_levels(content, config, keeps_text)
+  local rows, count, chosen = content.levels, #config.bands, content.chooser.tags.band
   if rows.tags.count ~= count then
     layout.build_rows(rows, count)
     -- Nobody is typing in fields that are new.
-    is_typing = false
+    keeps_text = nil
   end
   for band, light in ipairs(config.bands) do
     show_swatch(rows["swatch" .. band], layout.SWATCH, light.color, band == chosen)
     rows["name" .. band].caption = { "mac-gauge.level-" .. bands.name(config, band) }
     rows["slider" .. band].slider_value = light.from
-    show_number(rows["from" .. band], light.from, is_typing)
+    show_number(rows["from" .. band], light.from, keeps_text)
     rows["amount" .. band].caption =
       { "mac-gauge.amount", util.format_number(scale.amount(config, light.from)) }
     local insert, has_room = rows["insert" .. band], bands.gap(config, band) ~= nil
@@ -163,7 +171,8 @@ local function show_levels(content, config, chosen, is_typing)
     or { "mac-gauge.add-full-tooltip", tostring(constants.max_levels) }
 end
 
-local function show_chooser(chooser, config, chosen, is_typing)
+local function show_chooser(chooser, config, keeps_text)
+  local chosen = chooser.tags.band
   chooser.visible = chosen ~= nil
   if not chosen then
     return
@@ -190,7 +199,7 @@ local function show_chooser(chooser, config, chosen, is_typing)
   for _, name in ipairs(layout.CHANNELS) do
     local value = whole_channel(color[name] * 255)
     chooser.rows["slider_" .. name].slider_value = value
-    show_number(chooser.rows["field_" .. name], value, is_typing)
+    show_number(chooser.rows["field_" .. name], value, keeps_text)
   end
   chooser.same.signal.elem_value = not is_preset and not light.custom and light.signal
     or nil
@@ -206,23 +215,21 @@ local function keep_on_screen(player, frame, height)
   end
 end
 
---- Shows the settings of a gauge.
 ---@param player LuaPlayer
----@param config GaugeConfig
----@param record? GaugeRecord nil for a ghost
----@param is_typing boolean leaves alone what the player may still be typing
-function window.refresh(player, config, record, is_typing)
+---@param view GaugeView
+---@param keeps_text? fun(field: LuaGuiElement, number: number): boolean
+local function show(player, view, keeps_text)
   local frame = frame_of(player)
   if not frame then
     return
   end
-  local content = content_of(frame)
+  local config, content = view.config, content_of(frame)
   local chooser, count = content.chooser, #config.bands
   content.reading.measured.elem_value = config.signal
   for _, name in ipairs(layout.ENDS) do
     local field, result =
       content.reading.ends[name], content.reading.ends[name .. "_result"]
-    show_number(field, config[name], is_typing)
+    show_number(field, config[name], keeps_text)
     result.caption = tonumber(field.text) == config[name] and ""
       or { "mac-gauge.in-effect", util.format_number(config[name]) }
   end
@@ -231,14 +238,28 @@ function window.refresh(player, config, record, is_typing)
     chooser.tags = {}
   end
   local has_grown = frame.tags.count ~= count or (chosen ~= nil and not chooser.visible)
-  show_levels(content, config, chosen, is_typing)
-  show_chooser(chooser, config, chosen, is_typing)
+  show_levels(content, config, keeps_text)
+  show_chooser(chooser, config, keeps_text)
   if has_grown then
     frame.tags = { mac_gauge = "window", count = count }
     local height = layout.height(count, chosen ~= nil, frame.body.tags.extra_height)
     keep_on_screen(player, frame, height)
   end
-  window.show_level(player, record)
+  window.show_level(player, view.record)
+end
+
+--- Shows the settings of a gauge, but leaves alone what the player may still be typing.
+---@param player LuaPlayer
+---@param view GaugeView
+function window.refresh(player, view)
+  show(player, view, is_draft)
+end
+
+--- Shows the settings of a gauge to a player who is done typing, with every number written out.
+---@param player LuaPlayer
+---@param view GaugeView
+function window.write_out(player, view)
+  show(player, view)
 end
 
 -- Editing ------------------------------------------------------------------------------------------------------------
