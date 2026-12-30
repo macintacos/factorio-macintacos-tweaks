@@ -24,6 +24,8 @@ Factorio 2.1.24 or newer.
 - To open a window, set `player.opened`. To paste settings, call
   `target.copy_settings(source, player)`. To undo, call `player.undo_redo_stack.undo()` a
   tick or more later. All of them raise the events that a real player does.
+- The map editor pauses the game. A test that opens it has to set
+  `game.tick_paused = false`, or the run hangs until its time limit.
 - `tests/mac-tweaks-test-tabs/` is the stand-in for other people's mods. What
   `mac-crafting-tabs` should sort goes in there.
 - Checks describe the behavior in words, because the message is all that a failure shows.
@@ -42,6 +44,8 @@ Factorio 2.1.24 or newer.
 
 - Mods can't send GUI clicks. The suites `require` the mod's own files and call its
   handlers instead. That code then uses the `storage` of the test mod, not the mod's.
+- The map. Without a window, `player.render_mode` always says that the player sees the
+  game.
 - How something looks. Start the game for that, or ask the person you work for.
 
 ## The upgrade test
