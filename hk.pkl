@@ -64,7 +64,8 @@ local linters = new Mapping<String, Step> {
   // Not `uv check`: it reads only the root of the workspace, and passes without a word on art/.
   ["Python(Type)      [[builtins.ty]]"] = (Builtins.ty) {
     glob = null
-    check = "uv run ty check . .mise/tasks/build"
+    check =
+      "uv run ty check . .mise/tasks/build .mise/tasks/install .mise/tasks/render .mise/tasks/test"
   }
 
   ["Shell(Lint)       [[builtins.shellcheck]]"] = Builtins.shellcheck
