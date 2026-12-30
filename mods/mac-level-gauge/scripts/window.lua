@@ -47,7 +47,7 @@ end
 function window.open(player, entity, config, record)
   window.close(player)
   local frame = layout.build(player, entity)
-  window.refresh(player, config, record)
+  window.refresh(player, config, record, false)
   player.opened = frame
 end
 
@@ -116,8 +116,24 @@ function window.show_level(player, record)
     or { "mac-gauge.fix-" .. (status and record.status or "ghost") }
 end
 
-local function show_number(field, number, typing_in)
-  if field == typing_in then
+-- The nearest number that a color can have in one channel.
+local function whole_channel(number)
+  return math.max(0, math.min(255, math.floor(number + 0.5)))
+end
+
+-- Whether somebody may still be typing in a field: it is red, or holds the number in other words, such as 12*480.
+local function is_draft(field, number, round)
+  local typed = numbers.parse(field.text)
+  if typed then
+    return round(typed) == number
+  end
+  return field.style.name == "invalid_value_textfield"
+end
+
+---@param is_typing boolean leaves alone what somebody may still be typing
+---@param round fun(number: number): integer what becomes of a typed number
+local function show_number(field, number, is_typing, round)
+  if is_typing and is_draft(field, number, round) then
     return
   end
   local text = string.format("%.0f", number)
@@ -127,13 +143,13 @@ local function show_number(field, number, typing_in)
   number_field.mark(field, true)
 end
 
-local function show_levels(content, config, chosen, typing_in)
+local function show_levels(content, config, chosen, is_typing)
   local rows, count = content.levels, #config.bands
   for band, light in ipairs(config.bands) do
     show_swatch(rows["swatch" .. band], layout.SWATCH, light.color, band == chosen)
     rows["name" .. band].caption = { "mac-gauge.level-" .. bands.name(config, band) }
     rows["slider" .. band].slider_value = light.from
-    show_number(rows["from" .. band], light.from, typing_in)
+    show_number(rows["from" .. band], light.from, is_typing, bands.percentage)
     rows["amount" .. band].caption =
       { "mac-gauge.amount", util.format_number(scale.amount(config, light.from)) }
     local insert, has_room = rows["insert" .. band], bands.gap(config, band) ~= nil
@@ -147,7 +163,7 @@ local function show_levels(content, config, chosen, typing_in)
     or { "mac-gauge.add-full-tooltip", tostring(constants.max_levels) }
 end
 
-local function show_chooser(chooser, config, chosen, typing_in)
+local function show_chooser(chooser, config, chosen, is_typing)
   chooser.visible = chosen ~= nil
   if not chosen then
     return
@@ -171,10 +187,10 @@ local function show_chooser(chooser, config, chosen, typing_in)
       is_chosen
     )
   end
-  for _, channel in ipairs(layout.CHANNELS) do
-    local value = math.floor(color[channel] * 255 + 0.5)
-    chooser.rows["slider_" .. channel].slider_value = value
-    show_number(chooser.rows["field_" .. channel], value, typing_in)
+  for _, name in ipairs(layout.CHANNELS) do
+    local value = whole_channel(color[name] * 255)
+    chooser.rows["slider_" .. name].slider_value = value
+    show_number(chooser.rows["field_" .. name], value, is_typing, whole_channel)
   end
   chooser.same.signal.elem_value = not is_preset and not light.custom and light.signal
     or nil
@@ -197,8 +213,8 @@ end
 ---@param player LuaPlayer
 ---@param config GaugeConfig
 ---@param record? GaugeRecord nil for a ghost
----@param typing_in? LuaGuiElement the text field somebody is typing in at the moment, which is left alone
-function window.refresh(player, config, record, typing_in)
+---@param is_typing boolean leaves alone what the player may still be typing
+function window.refresh(player, config, record, is_typing)
   local frame = frame_of(player)
   if not frame then
     return
@@ -209,7 +225,7 @@ function window.refresh(player, config, record, typing_in)
   for _, name in ipairs(layout.ENDS) do
     local field, result =
       content.reading.ends[name], content.reading.ends[name .. "_result"]
-    show_number(field, config[name], typing_in)
+    show_number(field, config[name], is_typing, signals.to_amount)
     result.caption = tonumber(field.text) == config[name] and ""
       or { "mac-gauge.in-effect", util.format_number(config[name]) }
   end
@@ -228,8 +244,8 @@ function window.refresh(player, config, record, typing_in)
     chooser.tags = {}
   end
   local has_grown = frame.tags.count ~= count or (chosen ~= nil and not chooser.visible)
-  show_levels(content, config, chosen, typing_in)
-  show_chooser(chooser, config, chosen, typing_in)
+  show_levels(content, config, chosen, is_typing)
+  show_chooser(chooser, config, chosen, is_typing)
   if has_grown then
     frame.tags = { mac_gauge = "window", count = count }
     keep_on_screen(player, frame, count, chosen ~= nil)
@@ -273,23 +289,23 @@ end
 ---@param event table
 ---@param config GaugeConfig
 ---@return GaugeConfig? config nil if there is nothing to apply
----@return LuaGuiElement? typing_in the text field the player is typing in, if any
+---@return boolean is_typing
 function window.edit(event, config)
   local player = game.players[event.player_index]
   local frame = frame_of(player)
   if not frame then
-    return nil
+    return nil, false
   elseif
     event.name == defines.events.on_gui_click
     and event.element.tags.mac_gauge == "close"
   then
     player.opened = nil
-    return nil
+    return nil, false
   end
 
   local request = request_of(event)
   if not request then
-    return nil
+    return nil, false
   end
   local chooser = content_of(frame).chooser
   local chosen, refusal = edit.apply(config, request, chooser.tags.band)
@@ -302,7 +318,7 @@ function window.edit(event, config)
     from = chosen and config.bands[chosen].from,
     count = #config.bands,
   }
-  return config, request.how == "typed" and event.element or nil
+  return config, request.how == "typed"
 end
 
 return window

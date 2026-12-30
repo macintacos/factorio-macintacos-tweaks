@@ -131,8 +131,8 @@ local function refresh(entity)
 end
 
 ---@param entity LuaEntity a gauge or ghost
----@param typing_in? LuaGuiElement the text field somebody is typing in at the moment, which is left alone
-local function refresh_viewers(entity, typing_in)
+---@param done? uint32 the player whose window can write its numbers out, because they are done typing
+local function refresh_viewers(entity, done)
   for player_index, open in pairs(storage.viewers) do
     local player = open == entity and game.get_player(player_index)
     if player then
@@ -142,7 +142,7 @@ local function refresh_viewers(entity, typing_in)
         player,
         settings.read(entity) or settings.defaults(),
         record,
-        typing_in
+        player_index ~= done
       )
     end
   end
@@ -263,6 +263,15 @@ end
 
 -- Window -------------------------------------------------------------------------------------------------------------
 
+local function is_open_for_others(entity, player_index)
+  for other, open in pairs(storage.viewers) do
+    if other ~= player_index and open == entity then
+      return true
+    end
+  end
+  return false
+end
+
 local function on_gui_opened(event)
   local entity = event.entity
   if event.gui_type ~= defines.gui_type.entity or not gauge.is_either(entity) then
@@ -273,7 +282,11 @@ local function on_gui_opened(event)
     or nil
   storage.viewers[event.player_index] = entity
   local config = settings.read(entity) or settings.defaults()
-  local _, moved = bands.sort(config)
+  -- Somebody else may be typing a percentage, and their rows would change places.
+  local moved = false
+  if not is_open_for_others(entity, event.player_index) then
+    moved = select(2, bands.sort(config))
+  end
   if moved then
     settings.write(entity, config)
     record = record and refresh(entity)
@@ -294,14 +307,14 @@ local function on_gui_changed(event)
   if not (window.is_ours(event.element) and gauge.is_either(entity)) then
     return
   end
-  local config, typing_in =
+  local config, is_typing =
     window.edit(event, settings.read(entity) or settings.defaults())
   if config then
     settings.write(entity, config)
     if gauge.is_built(entity) then
       refresh(entity)
     end
-    refresh_viewers(entity, typing_in)
+    refresh_viewers(entity, not is_typing and event.player_index or nil)
   end
 end
 

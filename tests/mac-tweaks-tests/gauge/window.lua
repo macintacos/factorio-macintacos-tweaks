@@ -432,6 +432,39 @@ return function(env)
       levels[3], levels[4] = levels[4], levels[3]
     end)
     equal(content.chooser.visible, false, "closes the colors of a level that moved")
+
+    local ends = content.reading.ends
+    local function lower(levels)
+      levels[4].from = levels[4].from - 1
+    end
+    for name, text in pairs({ full = "12*", empty = "0*480" }) do
+      ends[name].text = text
+      send(defines.events.on_gui_text_changed, ends[name])
+      somebody(lower)
+      equal(ends[name].text, text, "somebody else's change leaves what is being typed")
+    end
+    send(defines.events.on_gui_confirmed, ends.full)
+    equal(ends.full.text .. " " .. ends.empty.text, "500 0", "Enter writes numbers out")
+    player.opened = nil
+  end)
+  -- Somebody else types a percentage that puts a level above the next one, when this player opens the same gauge.
+  at(149, function()
+    local config = settings.defaults()
+    config.bands[2].from = 80
+    settings.write(shared, config)
+    local before = slots(shared)
+    storage.viewers = { [player.index + 1] = shared }
+    handlers[defines.events.on_gui_opened]({
+      gui_type = defines.gui_type.entity,
+      entity = shared,
+      player_index = player.index,
+    })
+    equal(slots(shared), before, "the levels keep their places while somebody edits them")
+    equal(
+      player.gui.screen.mac_gauge.body.panel.scroll.content.levels.from2.text,
+      "80",
+      "and a second window shows them the same way"
+    )
     player.opened = nil
   end)
   -- Undoing a paste onto a ghost, with its window open.
