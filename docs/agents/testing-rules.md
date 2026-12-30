@@ -1,13 +1,14 @@
 # Testing rules
 
 The tests run in the real game, without a window, on data folders of their own. They never
-touch your saves or mods. Nothing runs them for you: no hook and no server does.
+touch your saves or mods. Nothing runs them for you: no hook and no server does. They need
+Factorio 2.1.24 or newer.
 
 ## Running them
 
 | Command | What it covers |
 | --- | --- |
-| `mise run test` | All mods together, each mod alone without Space Age, and a save from 0.8.0. Takes a few seconds |
+| `mise run test` | All mods together, each mod alone without Space Age, the crafting tabs next to a stand-in for the mods that add them, and a save from 0.8.0. Takes a few seconds |
 | `mise run test <save.zip>` | The mods' suites on a copy of that save, with the mods you have turned on in the game |
 
 ## Writing them
@@ -18,6 +19,8 @@ touch your saves or mods. Nothing runs them for you: no hook and no server does.
 - To open a window, set `player.opened`. To paste settings, call
   `target.copy_settings(source, player)`. To undo, call `player.undo_redo_stack.undo()` a
   tick or more later. All of them raise the events that a real player does.
+- `tests/mac-tweaks-test-tabs/` is the stand-in for other people's mods. What
+  `mac-crafting-tabs` should sort goes in there.
 - Suites share one surface, so build in a spot that no other suite uses.
 - Checks describe the behavior in words, because the message is all that a failure shows.
 - A bug fix starts with a check that fails.

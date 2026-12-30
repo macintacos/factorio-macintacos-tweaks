@@ -11,8 +11,11 @@ if [ ! -x "$FACTORIO_BINARY" ]; then
 	exit 1
 fi
 
+TIME_LIMIT=300 # seconds for each run
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# Runs are in the background, where Ctrl-C doesn't reach them.
+trap 'pkill -KILL -f "$work"; exit 130' INT TERM
 
 # Every run gets a data folder of its own, so your saves and settings are left alone and runs don't meet.
 #   prepare RUN MOD...
@@ -37,9 +40,14 @@ without_space_age() {
 run() {
 	local home="$work/$1" name=$1 status=0
 	shift
-	SteamAppId=427520 "$FACTORIO_BINARY" --config "$home/config.ini" --mod-directory "$home/mods" \
+	# The alarm ends a game that hangs. macOS has no `timeout`.
+	SteamAppId=427520 perl -e 'alarm shift; exec @ARGV' "$TIME_LIMIT" \
+		"$FACTORIO_BINARY" --config "$home/config.ini" --mod-directory "$home/mods" \
 		--disable-audio "$@" >"$home/log" 2>&1 || status=$?
-	grep -aoE '(FAIL|RESULT) .*' "$home/log" >"$home/results" || tail -n 30 "$home/log" >"$home/results"
+	grep -aoE '(FAIL|RESULT) .*' "$home/log" >"$home/results" || true
+	# Without a result it stopped halfway, and the end of the log says why.
+	grep -q '^RESULT' "$home/results" || tail -n 30 "$home/log" >>"$home/results"
+	[ "$status" -ne 142 ] || echo "stopped after $TIME_LIMIT seconds" >>"$home/results"
 	sed "s/^/$(printf '%-22s' "$name") /" "$home/results"
 	return "$status"
 }
@@ -47,15 +55,17 @@ run() {
 if [ -n "${usage_save:-}" ]; then
 	prepare save
 	for file in "$FACTORIO_MODS"/*; do
-		case "$(basename "$file")" in
-		mod-list.json | mod-settings.dat | factorio-macintacos-tweaks* | mac-tweaks-tests) ;;
-		*) [ -e "dist/$(basename "$file")" ] || ln -s "$file" "$work/save/mods/" ;;
+		mod=$(basename "$file" .zip)
+		mod=${mod%_[0-9]*}
+		case "$mod" in
+		mod-list.json | mod-settings.dat | factorio-macintacos-tweaks | mac-tweaks-tests) ;;
+		*) [ -d "mods/$mod" ] || ln -s "$file" "$work/save/mods/" ;;
 		esac
 	done
 	ln -s "$PWD"/dist/*.zip "$work/save/mods/"
 	cp "$FACTORIO_MODS/mod-list.json" "$work/save/mods/"
 	[ ! -f "$FACTORIO_MODS/mod-settings.dat" ] || cp "$FACTORIO_MODS/mod-settings.dat" "$work/save/mods/"
-	cp "$usage_save" "$work/save/save.zip"
+	(cd "${MISE_ORIGINAL_CWD:-.}" && cp "$usage_save" "$work/save/save.zip")
 	run save --test-save "$work/save/save.zip" --test-arg mods
 	exit
 fi
@@ -77,6 +87,13 @@ for mod in mac-level-gauge mac-offshore-outfall mac-crafting-tabs; do
 	run "$mod" "${scenario[@]}" &
 	runs+=($!)
 done
+
+# Nothing in the game itself has the tabs that this mod sorts things into.
+prepare tabs mac-crafting-tabs
+ln -s "$PWD/tests/mac-tweaks-test-tabs" "$work/tabs/mods/"
+without_space_age tabs
+run tabs "${scenario[@]}" &
+runs+=($!)
 
 prepare upgrade mac-core mac-level-gauge mac-offshore-outfall mac-crafting-tabs mac-tweaks
 without_space_age upgrade

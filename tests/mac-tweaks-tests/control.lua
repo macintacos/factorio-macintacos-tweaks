@@ -39,8 +39,10 @@ end
 
 -- What the suites want to do later, by the number of ticks after the start.
 local steps, last_step = {}, 0
+local planned, done = 0, 0
 
 local function at(tick, step)
+  planned = planned + 1
   steps[tick] = steps[tick] or {}
   table.insert(steps[tick], step)
   last_step = math.max(last_step, tick)
@@ -76,8 +78,11 @@ script.on_event(defines.events.on_tick, function(event)
   local now = event.tick - start
   for _, step in ipairs(steps[now] or {}) do
     step()
+    done = done + 1
   end
   if now > last_step then
+    -- Half a tick never comes, and neither does one that has passed.
+    equal(done, planned, "steps that ran")
     log(("RESULT %d checks, %d failed"):format(checks, failures))
     script.finish_test(checks > 0 and failures == 0)
   end
