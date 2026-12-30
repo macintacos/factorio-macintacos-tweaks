@@ -18,7 +18,7 @@ repository.
 
 ## Install
 
-You need Factorio 2.1.18 or newer on macOS or Linux, and [mise](https://mise.jdx.dev),
+You need Factorio 2.1.25 or newer on macOS or Linux, and [mise](https://mise.jdx.dev),
 which installs every other tool.
 
 1. Get the repository:

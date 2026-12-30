@@ -3,6 +3,7 @@ Version: 0.9.0
 Date: 2026-12-29
   Changes:
     - The offshore outfall is a mod of its own. Up to 0.8.0 it was part of Mac's Tweaks. Outfalls in existing saves keep their settings.
+    - Needs Factorio 2.1.25 or newer.
     - The Set and Reset conditions gray out completely while the SR latch is off.
     - The SR latch panel shows the state of the latch at the top, also while the latch is off. A number that can't be read turns red and changes nothing, instead of counting as 0.
     - The comparison in the SR latch panel is exactly as high as the signal next to it.

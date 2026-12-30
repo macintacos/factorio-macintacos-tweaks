@@ -2,7 +2,7 @@
 
 The tests run in the real game, without a window, on data folders of their own. They never
 touch your saves or mods. Nothing runs them for you: no hook and no server does. They need
-Factorio 2.1.24 or newer.
+Factorio 2.1.28 or newer.
 
 ## Running them
 
