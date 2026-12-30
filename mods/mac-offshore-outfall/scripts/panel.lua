@@ -17,6 +17,7 @@ end
 local function add_condition(parent, name)
   parent.add({
     type = "label",
+    name = name .. "_label",
     caption = { "mac-outfall." .. name },
     tooltip = { "mac-outfall." .. name .. "-tooltip" },
   })
@@ -70,6 +71,7 @@ local function show(content, config, on, keep_text)
     if not keep_text then
       row.threshold.text = tostring(condition.constant)
     end
+    content.conditions[name .. "_label"].enabled = config.enabled
     for _, element in pairs(row.children) do
       element.enabled = config.enabled
     end
