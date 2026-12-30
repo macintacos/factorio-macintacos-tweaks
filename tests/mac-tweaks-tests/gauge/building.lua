@@ -1,0 +1,192 @@
+-- Tests of a gauge as a building: placed, powered, turned, copied, moved, mined and wrecked.
+
+local make_field = require("__mac-tweaks-tests__.gauge.field")
+local GAUGE = "mac-level-gauge"
+local RED = defines.wire_connector_id.circuit_red
+local IRON = { type = "item", name = "iron-plate" }
+-- Enough time for the slider to settle after a change.
+local SETTLED = 260
+
+return function(env)
+  local check, equal, at, surface, player =
+    env.check, env.equal, env.at, env.surface, env.player
+  local field = make_field(env)
+  local rig, gauge_at, power_at, shown, status =
+    field.rig, field.gauge_at, field.power_at, field.shown, field.status
+  -- In view of the field, but off its power network.
+  local ALONE = { 472, 0 }
+
+  -- A new gauge ------------------------------------------------------------------------------------------------------
+  local new = gauge_at({ 290.5, 0 })
+  local control = new.get_or_create_control_behavior()
+  equal(control.enabled, false, "a new gauge sends nothing")
+  equal(control.sections_count, 5, "a new gauge gets its settings")
+  at(15, function()
+    equal(status(new), "mac-gauge.no-signal", "a new gauge asks for a signal")
+    equal(shown(new).lights, 0, "a new gauge is dark")
+  end)
+
+  -- Power --------------------------------------------------------------------------------------------------------------
+  local powered = rig(800, 0, 1000, nil, ALONE)
+  at(SETTLED, function()
+    equal(shown(powered).lights, 0, "dark without power")
+    equal(shown(powered).lamp, "off", "lamp off without power")
+    equal(status(powered), "entity-status.no-power", "says that it has no power")
+    power_at(ALONE[1], ALONE[2] + 6)
+  end)
+  at(2 * SETTLED, function()
+    equal(shown(powered).lights, 80, "comes on with power")
+    equal(status(powered), "mac-gauge.level-high 80", "status with power")
+    for _, pole in
+      pairs(surface.find_entities_filtered({
+        name = "substation",
+        position = { ALONE[1] + 4, ALONE[2] + 6 },
+        radius = 2,
+      }))
+    do
+      pole.destroy()
+    end
+  end)
+  at(2 * SETTLED + 20, function()
+    equal(shown(powered).lights, 0, "goes dark when the power fails")
+    equal(shown(powered).lamp, "off", "lamp goes off when the power fails")
+    check(math.abs(shown(powered).slider - 0.8) < 0.005, "the slider stays where it was")
+  end)
+
+  -- Settings never reach the wires -----------------------------------------------------------------------------------
+  local quiet, quiet_source = rig(500)
+  at(20, function()
+    quiet.get_or_create_control_behavior().enabled = true
+  end)
+  at(SETTLED, function()
+    equal(
+      quiet.get_or_create_control_behavior().enabled,
+      false,
+      "switches itself off again"
+    )
+    equal(
+      quiet_source.get_signal(IRON, RED),
+      500,
+      "the wire only carries the source's signal"
+    )
+    equal(
+      quiet_source.get_signal({ type = "virtual", name = "signal-yellow" }, RED),
+      0,
+      "colors stay off the wire"
+    )
+  end)
+
+  -- Turning, cloning, mining --------------------------------------------------------------------------------------------
+  local turned = rig(200)
+  turned.rotate({ by_player = player })
+  local lying = rig(500, 0, 1000, defines.direction.west)
+  local cloned = rig(500).clone({ position = { 290.5, 20 } })
+  surface.clone_area({
+    source_area = { { 289, 18 }, { 292, 22 } },
+    destination_area = { { 289, 28 }, { 292, 32 } },
+    clear_destination_entities = false,
+  })
+  local mined = rig(500)
+  at(SETTLED, function()
+    equal(turned.direction, defines.direction.south, "turns around in place")
+    equal(shown(turned).facing, "north", "still reads upwards after turning")
+    check(math.abs(shown(turned).slider - 0.2) < 0.005, "slider after turning")
+    equal(shown(lying).facing, "east", "lies on its side")
+    equal(shown(lying).lights, 50, "lights of a lying gauge")
+    for _, gauge in pairs({ lying, turned }) do
+      local now = shown(gauge)
+      equal(
+        table.concat(now.tag_levels, " "),
+        "0 30 70",
+        now.facing .. ": the tags are where the levels start"
+      )
+      equal(now.icon, "item/iron-plate", now.facing .. ": shows the signal in alt mode")
+    end
+    check(math.abs(shown(lying).slider - 0.5) < 0.005, "slider of a lying gauge")
+    equal(status(cloned), "mac-gauge.no-wire", "a clone keeps the settings")
+    equal(shown(cloned).tags, 3, "a clone draws itself")
+    local drawn = #rendering.get_all_objects(GAUGE)
+    local own = shown(mined).objects
+    mined.destroy({ raise_destroy = false })
+    equal(
+      #rendering.get_all_objects(GAUGE),
+      drawn - own,
+      "nothing is left of a mined gauge"
+    )
+  end)
+
+  -- One lamp for every gauge --------------------------------------------------------------------------------------------
+  local moved = rig(500)
+  at(SETTLED, function()
+    moved.teleport({ 290.5, 50 })
+    script.raise_script_teleported({
+      entity = moved,
+      old_position = { 0, 0 },
+      old_surface_index = surface.index,
+    })
+  end)
+  at(SETTLED + 5, function()
+    local lamps, count = {}, 0
+    local gauges = surface.find_entities_filtered({ name = GAUGE })
+    for _, lamp in
+      pairs(surface.find_entities_filtered({
+        name = { GAUGE .. "-power-upright", GAUGE .. "-power-lying" },
+      }))
+    do
+      lamps[lamp.position.x .. " " .. lamp.position.y] = lamp.name
+      count = count + 1
+    end
+    equal(count, #gauges, "one hidden lamp for every gauge")
+    for _, gauge in pairs(gauges) do
+      local on_its_side = gauge.direction == defines.direction.east
+        or gauge.direction == defines.direction.west
+      equal(
+        lamps[gauge.position.x .. " " .. gauge.position.y],
+        GAUGE .. (on_its_side and "-power-lying" or "-power-upright"),
+        "the lamp is under its gauge"
+      )
+    end
+  end)
+
+  -- Wreck ---------------------------------------------------------------------------------------------------------------
+  for index, facing in ipairs({ "north", "east" }) do
+    local area = { { 290 + index * 10, 45 }, { 299 + index * 10, 55 } }
+    local position = { 295 + index * 10, 50 }
+    surface
+      .create_entity({
+        name = GAUGE,
+        position = position,
+        direction = defines.direction[facing],
+        force = "player",
+      })
+      .die()
+    local wreck = surface.find_entities_filtered({
+      type = "corpse",
+      name = GAUGE .. "-remnants",
+      area = area,
+    })[1]
+    equal(
+      wreck and wreck.direction,
+      defines.direction[facing],
+      "a gauge facing " .. facing .. " leaves a wreck that faces the same way"
+    )
+  end
+
+  -- Unlock --------------------------------------------------------------------------------------------------------------
+  local recipes = player.force.recipes
+  equal(
+    recipes[GAUGE].enabled,
+    recipes["display-panel"].enabled,
+    "gauges are available exactly when display panels are"
+  )
+  local fresh = game.create_force("mac-gauge-fresh")
+  equal(fresh.recipes[GAUGE].enabled, false, "gauge locked at the start")
+  for name, technology in pairs(prototypes.technology) do
+    for _, effect in pairs(technology.effects) do
+      if effect.type == "unlock-recipe" and effect.recipe == "display-panel" then
+        fresh.technologies[name].researched = true
+      end
+    end
+  end
+  equal(fresh.recipes[GAUGE].enabled, true, "gauge unlocked by research")
+end

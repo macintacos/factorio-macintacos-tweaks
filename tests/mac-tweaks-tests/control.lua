@@ -10,7 +10,13 @@ end
 local SUITES = {
   tabs = { "tabs" },
   outfall = { "outfall" },
-  gauge = { "gauge" },
+  gauge = {
+    "gauge.display",
+    "gauge.screens",
+    "gauge.building",
+    "gauge.settings",
+    "gauge.window",
+  },
   upgrade = { "upgrade" },
 }
 
