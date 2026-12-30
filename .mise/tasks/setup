@@ -8,7 +8,7 @@ mise install
 mise x -- uv sync
 
 docs="$FACTORIO_DATA/../doc-html"
-if [ ! -f "$docs/runtime-api.json" ]; then
+if [[ ! -f $docs/runtime-api.json ]]; then
 	echo "No API files at $docs. Set FACTORIO_DATA to the data folder of the game." >&2
 	exit 1
 fi
@@ -19,7 +19,7 @@ rm -rf .types.new
 mise x -- fmtk luals-addon --docs "$docs/runtime-api.json" --protos "$docs/prototype-api.json" .types.new
 # So that require("__base__.prototypes...") and require("__core__.lualib...") resolve as they do in the game.
 mkdir -p .types.new/__base__ .types.new/__core__
-ln -s "$FACTORIO_DATA/base/prototypes" .types.new/__base__/prototypes
-ln -s "$FACTORIO_DATA/core/lualib" .types.new/__core__/lualib
+ln -s -- "$FACTORIO_DATA/base/prototypes" .types.new/__base__/prototypes
+ln -s -- "$FACTORIO_DATA/core/lualib" .types.new/__core__/lualib
 rm -rf .types
 mv .types.new .types
