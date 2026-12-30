@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Render the sprites again: about seven minutes. Set WORK to a folder to keep the frames"
+#MISE description="Render the sprites again: about eight minutes. Set WORK to a folder to keep the frames"
 #USAGE arg "[what]" help="Render only this" default="all" {
 #USAGE   choices "all" "gauge" "outfall"
 #USAGE }
