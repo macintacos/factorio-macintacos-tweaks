@@ -94,6 +94,7 @@ end
 ---@param view LatchView
 function panel.open(player, view)
   panel.close(player)
+
   local frame = player.gui.relative.add({
     type = "frame",
     name = FRAME,
@@ -112,12 +113,14 @@ function panel.open(player, view)
     direction = "vertical",
     style = "inside_shallow_frame_with_padding_and_vertical_spacing",
   })
+
   local state =
     content.add({ type = "flow", name = "latch_state", direction = "horizontal" })
   state.style.vertical_align = "center"
   state.add({ type = "sprite", name = "diode", style = "status_image" }).style.stretch_image_to_widget_size =
     true
   state.add({ type = "label", name = "status_text" })
+
   content.add({
     type = "checkbox",
     name = "use_latch",
@@ -127,10 +130,12 @@ function panel.open(player, view)
     style = "caption_checkbox",
     tags = { mac_outfall = true },
   })
+
   local conditions =
     content.add({ type = "flow", name = "conditions", direction = "vertical" })
   add_condition(conditions, "set")
   add_condition(conditions, "reset")
+
   show(content, view)
 end
 

@@ -1,10 +1,10 @@
 -- What it takes to go on with a save from an older version.
 
 local util = require("__core__.lualib.util")
+local constants = require("__mac-offshore-outfall__.constants")
 local latches = require("__mac-offshore-outfall__.scripts.latches")
 local machine = require("__mac-offshore-outfall__.scripts.machine")
 local undo = require("__mac-offshore-outfall__.scripts.undo")
-local constants = require("__mac-offshore-outfall__.constants")
 
 local upgrade = {}
 

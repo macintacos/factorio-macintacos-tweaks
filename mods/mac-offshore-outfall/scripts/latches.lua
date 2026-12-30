@@ -1,8 +1,8 @@
 -- The latch settings of every outfall and ghost, and the latches at work.
 
+local constants = require("__mac-offshore-outfall__.constants")
 local latch = require("__mac-offshore-outfall__.scripts.latch")
 local machine = require("__mac-offshore-outfall__.scripts.machine")
-local constants = require("__mac-offshore-outfall__.constants")
 
 local latches = {}
 

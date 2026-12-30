@@ -1,8 +1,8 @@
 -- Undoing a removal brings back an outfall with its circuit settings, but the game knows nothing of ours. So they go
 -- along in a tag of the undo action.
 
-local constants = require("__mac-offshore-outfall__.constants")
 local entities = require("__mac-core__.scripts.entities")
+local constants = require("__mac-offshore-outfall__.constants")
 local latch = require("__mac-offshore-outfall__.scripts.latch")
 local latches = require("__mac-offshore-outfall__.scripts.latches")
 
