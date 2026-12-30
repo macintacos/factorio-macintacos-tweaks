@@ -265,7 +265,7 @@ local function add_chooser(parent)
       presets,
       "preset" .. index,
       layout.SMALL_SWATCH,
-      tags("preset", index),
+      { mac_gauge = "preset", entry = index },
       { "mac-gauge.color-" .. entry.name }
     )
   end

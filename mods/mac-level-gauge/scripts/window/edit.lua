@@ -10,7 +10,8 @@ local edit = {}
 
 ---@class GaugeRequest
 ---@field action string what the element is for, from its tags
----@field band? integer the level it belongs to; for a preset, its place in the palette
+---@field band? integer the level it belongs to
+---@field entry? integer the ready-made color it stands for, by its place in the palette
 ---@field channel? "r"|"g"|"b"
 ---@field how "clicked"|"typed"|"slid"|"picked"|"confirmed"
 ---@field number? number what was typed or slid to
@@ -38,13 +39,22 @@ local function swap_colors(config, a, b)
   end
 end
 
--- What the buttons do. They get the level they belong to and the chosen one, and return the one to choose next.
+-- Swaps the colors of a level and the one above it, if there is one. Returns the one to choose next.
+local function move_up(config, band, chosen)
+  if config.bands[band + 1] then
+    swap_colors(config, band, band + 1)
+    return chosen == band and band + 1 or chosen == band + 1 and band or chosen
+  end
+  return chosen
+end
+
+-- What the buttons do. They get the chosen level, and return the one to choose next.
 local BUTTONS = {
-  swatch = function(_, band, chosen)
-    return band ~= chosen and band or nil
+  swatch = function(_, request, chosen)
+    return request.band ~= chosen and request.band or nil
   end,
-  preset = function(config, index, chosen)
-    local light, entry = config.bands[chosen or 0], palette.entries[index]
+  preset = function(config, request, chosen)
+    local light, entry = config.bands[chosen or 0], palette.entries[request.entry]
     if light then
       light.signal, light.custom = entry.signal, entry.custom
     end
@@ -53,10 +63,11 @@ local BUTTONS = {
   add = function(config, _, chosen)
     return add_level(config, bands.widest_gap(config)) or chosen
   end,
-  insert = function(config, band, chosen)
-    return add_level(config, band) or chosen
+  insert = function(config, request, chosen)
+    return add_level(config, request.band) or chosen
   end,
-  remove = function(config, band, chosen)
+  remove = function(config, request, chosen)
+    local band = request.band
     if #config.bands > 1 then
       table.remove(config.bands, band)
       if chosen == band then
@@ -67,17 +78,13 @@ local BUTTONS = {
     end
     return chosen
   end,
-  up = function(config, band, chosen)
-    if config.bands[band + 1] then
-      swap_colors(config, band, band + 1)
-      return chosen == band and band + 1 or chosen == band + 1 and band or chosen
-    end
-    return chosen
+  up = function(config, request, chosen)
+    return move_up(config, request.band, chosen)
+  end,
+  down = function(config, request, chosen)
+    return request.band > 1 and move_up(config, request.band - 1, chosen) or chosen
   end,
 }
-BUTTONS.down = function(config, band, chosen)
-  return band > 1 and BUTTONS.up(config, band - 1, chosen) or chosen
-end
 
 -- A slider stops at the levels above and below, so that rows don't change places while somebody drags.
 local function slide(config, band, value)
@@ -164,8 +171,8 @@ function edit.apply(config, request, chosen)
   local places = bands.sort(config)
   chosen = places[chosen or 0]
   if request.how == "clicked" then
-    local index = request.action == "preset" and request.band or places[request.band or 0]
-    return BUTTONS[request.action](config, index, chosen)
+    request.band = places[request.band or 0]
+    return BUTTONS[request.action](config, request, chosen)
   elseif request.how == "picked" then
     return chosen, SIGNALS[request.action](config, request.signal, chosen)
   end

@@ -268,8 +268,13 @@ local HOW = {
 local function request_of(event)
   local element, how = event.element, HOW[event.name]
   local tags = element.tags
-  local request =
-    { action = tags.mac_gauge, band = tags.band, channel = tags.channel, how = how }
+  local request = {
+    action = tags.mac_gauge,
+    band = tags.band,
+    entry = tags.entry,
+    channel = tags.channel,
+    how = how,
+  }
   if how == "clicked" then
     return edit.is_button(request.action) and request or nil
   elseif how == "typed" then
