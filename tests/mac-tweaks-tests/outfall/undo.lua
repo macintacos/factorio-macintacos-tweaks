@@ -195,7 +195,8 @@ return function(env)
     equal(shown_constant(standing), "300", "and leaves the latch as it is now")
   end)
 
-  -- Marked by a script, for no player. A handler that needs one would stop the game ------------------------------------------------------------------------
+  -- Marked by a script, for no player -----------------------------------------------------------------------------------
+  -- A handler that needs a player would stop the game.
   local by_script = latched(latch(100))
   at(66, function()
     by_script.order_deconstruction("player")

@@ -20,6 +20,7 @@ end
 
 -- Later entries are drawn over earlier ones.
 local order = 0
+--- Changes and returns properties.
 local function visualization(suffix, properties, extra)
   order = order + 1
   properties.secondary_draw_order = order
@@ -105,8 +106,10 @@ always("-lamps", { draw_in_states = { "off" }, draw_when_state_filter_matches = 
 })
 always("-lamps", { draw_in_states = { "off" }, apply_tint = "status" }, GLOW)
 
--- The falling fluid, one animation for every fluid and direction. Tints: primary is the fluid, secondary its foam and
--- tertiary the light it gives off.
+--- The falling fluid, one animation for every fluid and direction.
+---@param fluid string
+---@param tints table<string, number[]> primary is the fluid, secondary its foam and tertiary the light it gives off
+---@return data.AnimationPrototype[]
 function graphics.falling_fluid(fluid, tints)
   local animations = {}
   for direction, name in pairs(constants.directions) do

@@ -1,3 +1,5 @@
+-- The events of the outfall, and what each of them sets off.
+
 local util = require("__core__.lualib.util")
 local entities = require("__mac-core__.scripts.entities")
 local events = require("__mac-core__.scripts.events")
