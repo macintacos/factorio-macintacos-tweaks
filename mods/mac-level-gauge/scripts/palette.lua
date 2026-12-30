@@ -7,19 +7,20 @@ local palette = {}
 --- The game's color signals where there is one, so that blueprints stay easy to read. Hues are in degrees.
 ---@type PaletteEntry[]
 palette.entries = {
-  { hue = 0, signal = { type = "virtual", name = "signal-red" } },
-  { hue = 30, custom = { r = 1, g = 128 / 255, b = 0 } },
-  { hue = 60, signal = { type = "virtual", name = "signal-yellow" } },
-  { hue = 90, custom = { r = 128 / 255, g = 1, b = 0 } },
-  { hue = 120, signal = { type = "virtual", name = "signal-green" } },
-  { hue = 180, signal = { type = "virtual", name = "signal-cyan" } },
-  { hue = 240, signal = { type = "virtual", name = "signal-blue" } },
-  { hue = 270, custom = { r = 128 / 255, g = 0, b = 1 } },
-  { hue = 300, signal = { type = "virtual", name = "signal-pink" } },
-  { signal = { type = "virtual", name = "signal-white" } },
+  { name = "red", hue = 0, signal = { type = "virtual", name = "signal-red" } },
+  { name = "orange", hue = 30, custom = { r = 1, g = 128 / 255, b = 0 } },
+  { name = "yellow", hue = 60, signal = { type = "virtual", name = "signal-yellow" } },
+  { name = "lime", hue = 90, custom = { r = 128 / 255, g = 1, b = 0 } },
+  { name = "green", hue = 120, signal = { type = "virtual", name = "signal-green" } },
+  { name = "cyan", hue = 180, signal = { type = "virtual", name = "signal-cyan" } },
+  { name = "blue", hue = 240, signal = { type = "virtual", name = "signal-blue" } },
+  { name = "purple", hue = 270, custom = { r = 128 / 255, g = 0, b = 1 } },
+  { name = "pink", hue = 300, signal = { type = "virtual", name = "signal-pink" } },
+  { name = "white", signal = { type = "virtual", name = "signal-white" } },
 }
 
 ---@class PaletteEntry
+---@field name string
 ---@field hue? number nil for white
 ---@field signal? SignalID
 ---@field custom? GaugeColor

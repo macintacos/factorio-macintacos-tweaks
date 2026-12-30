@@ -260,8 +260,14 @@ local function add_chooser(parent)
   local presets =
     chooser.add({ type = "table", name = "palette", column_count = #palette.entries })
   presets.style.horizontal_spacing = 4
-  for index in ipairs(palette.entries) do
-    add_swatch(presets, "preset" .. index, layout.SMALL_SWATCH, tags("preset", index))
+  for index, entry in ipairs(palette.entries) do
+    add_swatch(
+      presets,
+      "preset" .. index,
+      layout.SMALL_SWATCH,
+      tags("preset", index),
+      { "mac-gauge.color-" .. entry.name }
+    )
   end
   local rows = chooser.add({ type = "table", name = "rows", column_count = 3 })
   rows.style.vertical_align = "center"
