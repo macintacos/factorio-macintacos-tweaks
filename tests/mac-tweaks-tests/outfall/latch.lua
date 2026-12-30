@@ -16,20 +16,8 @@ return function(env)
   local A, LATCH, TAG = shore.A, shore.LATCH, shore.TAG
 
   -- SR latch --------------------------------------------------------------------------------------------------------
-  local latched, lwhere, ld = place(WATER, "south", "water")
+  local latched, lwhere, ld = shore.latched(LATCH, "south")
   local lsend = wired_signal(latched, lwhere, ld)
-  latched.destroy()
-  local ghost = surface.create_entity({
-    name = "entity-ghost",
-    inner_name = OUTFALL,
-    position = lwhere,
-    direction = ld[1],
-    force = "player",
-    tags = { [TAG] = LATCH },
-  })
-  local _, revived = ghost.revive({ raise_revive = true })
-  latched = revived
-  lsend = wired_signal(latched, { x = lwhere.x, y = lwhere.y - 1 }, ld)
   lsend("signal-A", 50)
   local sequence = {
     { 50, false },
@@ -55,22 +43,12 @@ return function(env)
     end)
   end
   -- Set wins over Reset.
-  local both, bwhere, bd = place(WATER, "south", "water")
-  both.destroy()
   local both_config = {
     enabled = true,
     set = { signal = A, comparator = ">", constant = 0 },
     reset = { signal = A, comparator = ">", constant = 0 },
   }
-  ghost = surface.create_entity({
-    name = "entity-ghost",
-    inner_name = OUTFALL,
-    position = bwhere,
-    direction = bd[1],
-    force = "player",
-    tags = { [TAG] = both_config },
-  })
-  _, both = ghost.revive({ raise_revive = true })
+  local both, bwhere, bd = shore.latched(both_config, "south")
   local bsend = wired_signal(both, bwhere, bd)
   bsend("signal-A", 5)
   at(20, function()
