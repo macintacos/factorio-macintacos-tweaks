@@ -17,6 +17,10 @@ layout.SWATCH, layout.SMALL_SWATCH = "mac_gauge_swatch", "mac_gauge_small_swatch
 local CHANNEL_SLIDERS = { r = "red_slider", g = "green_slider", b = "blue_slider" }
 -- How much taller the window is with the picture above the settings instead of beside them.
 local VIEW_HEIGHT = 132
+-- The height of a row of the levels, of the colors to choose from, and of the window without either.
+local ROW_HEIGHT, CHOOSER_HEIGHT, SPARE_HEIGHT = 40, 232, 302
+-- What the window needs around the part that scrolls.
+local FIXED_HEIGHT = 140
 
 local function tags(action, band, channel)
   return { mac_gauge = action, band = band, channel = channel }
@@ -306,6 +310,15 @@ local function add_chooser(parent)
   })
 end
 
+--- How high the window is, without the interface scale.
+---@param count integer of levels
+---@param has_chooser boolean
+---@param extra integer the extra_height in the tags of the body
+---@return integer
+function layout.height(count, has_chooser, extra)
+  return SPARE_HEIGHT + extra + count * ROW_HEIGHT + (has_chooser and CHOOSER_HEIGHT or 0)
+end
+
 --- Builds the window, with a live picture of the gauge.
 ---@param player LuaPlayer
 ---@param entity LuaEntity
@@ -344,7 +357,9 @@ function layout.build(player, entity)
     horizontal_scroll_policy = "never",
   })
   scroll.style.maximal_height = math.floor(
-    player.display_resolution.height / player.display_scale - 140 - body.tags.extra_height
+    player.display_resolution.height / player.display_scale
+      - FIXED_HEIGHT
+      - body.tags.extra_height
   )
   local content = scroll.add({ type = "flow", name = "content", direction = "vertical" })
   content.style.padding = 12

@@ -18,8 +18,6 @@ local numbers = require("__mac-level-gauge__.scripts.window.numbers")
 local window = {}
 
 local DARK = { 0.1, 0.1, 0.1 }
--- Sizes to work out how much of the screen the window needs, without the interface scale.
-local ROW_HEIGHT, CHOOSER_HEIGHT, SPARE_HEIGHT = 40, 232, 302
 
 local function frame_of(player)
   local frame = player.gui.screen[layout.FRAME]
@@ -199,12 +197,9 @@ local function show_chooser(chooser, config, chosen, is_typing)
 end
 
 -- A window that grew moves up as far as it has to.
-local function keep_on_screen(player, frame, count, has_chooser)
+---@param height integer without the interface scale
+local function keep_on_screen(player, frame, height)
   local location, screen = frame.location, player.display_resolution
-  local height = SPARE_HEIGHT
-    + frame.body.tags.extra_height
-    + count * ROW_HEIGHT
-    + (has_chooser and CHOOSER_HEIGHT or 0)
   local lowest = math.max(0, math.floor(screen.height - height * player.display_scale))
   if location and location.y > lowest then
     frame.location = { x = location.x, y = lowest }
@@ -240,7 +235,8 @@ function window.refresh(player, config, record, is_typing)
   show_chooser(chooser, config, chosen, is_typing)
   if has_grown then
     frame.tags = { mac_gauge = "window", count = count }
-    keep_on_screen(player, frame, count, chosen ~= nil)
+    local height = layout.height(count, chosen ~= nil, frame.body.tags.extra_height)
+    keep_on_screen(player, frame, height)
   end
   window.show_level(player, record)
 end
