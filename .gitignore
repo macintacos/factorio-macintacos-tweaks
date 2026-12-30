@@ -1,2 +1,7 @@
+# Built mods, from `mise run build`.
+dist/
+# Factorio's API as Lua types, from `mise run setup`.
+.types/
 __pycache__/
+.venv/
 *.log

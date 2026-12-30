@@ -1,0 +1,40 @@
+[settings]
+# Commit mise.lock for reproducible, version-pinned tool versions.
+lockfile = true
+
+# HK_MISE routes hk's git-hook subprocesses through `mise x`, so each hook step
+# uses the versions pinned below — even for committers who never activated mise.
+[env]
+HK_MISE = 1
+
+[tools]
+# hk evaluates hk.pkl itself; pkl powers the Pkl(Format) / Pkl(Lint) steps
+# (`pkl format` and `pkl eval`).
+hk  = "latest"
+pkl = "latest"
+
+# Lua — format (stylua.toml), lint (selene.toml, factorio.yml) and type check (.emmyrc.json).
+stylua                  = "latest"
+"aqua:Kampfkarren/selene" = "latest"
+# No registry entry; the release ships every EmmyLua binary, so `matching` picks this one.
+"github:EmmyLuaLs/emmylua-analyzer-rust" = { version = "latest", matching = "emmylua_check" }
+# fmtk turns Factorio's API files into the types that emmylua_check reads. It runs on node.
+node                    = "lts"
+"npm:factoriomod-debug" = "latest"
+
+# Python — the sprite renderer in art/. ruff and ty live in pyproject.toml.
+uv = "latest"
+
+# Cross-language baseline (Markdown / YAML / TOML / Shell).
+rumdl                 = "latest" # Markdown format + lint (config in .rumdl.toml)
+"aqua:google/yamlfmt" = "latest" # YAML format
+taplo                 = "latest" # TOML format + lint (config in taplo.toml)
+shfmt                 = "latest" # Shell format
+shellcheck            = "latest" # Shell lint
+typos                 = "latest" # Spell check (config in typos.toml)
+actionlint            = "latest" # Public repositories only: GitHub Actions workflows
+zizmor                = "latest" # Public repositories only: GitHub Actions workflows
+
+# (Re)register git hooks whenever tools are installed or updated.
+[hooks]
+postinstall = "hk install --mise"
