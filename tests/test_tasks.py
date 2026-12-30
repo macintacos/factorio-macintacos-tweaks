@@ -1,6 +1,8 @@
 """Tests of the tasks in .mise/tasks/, on scratch folders. Factorio isn't needed."""
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -37,14 +39,19 @@ Version: 0.1.0
 """
 
 
-def load_build() -> ModuleType:
-    """Import the build task, which has no .py at the end of its name."""
+def load_task(name: str) -> ModuleType:
+    """Import a task, which has no .py at the end of its name."""
     sys.dont_write_bytecode = True
-    loader = SourceFileLoader("build", str(TASKS / "build"))
-    spec = importlib.util.spec_from_loader("build", loader)
+    loader = SourceFileLoader(name, str(TASKS / name))
+    spec = importlib.util.spec_from_loader(name, loader)
     assert spec
     module = importlib.util.module_from_spec(spec)
-    loader.exec_module(module)
+    # A dataclass looks for its module there.
+    with (
+        mock.patch.dict(sys.modules, {name: module}),
+        mock.patch.object(sys, "path", [str(ROOT), *sys.path]),
+    ):
+        loader.exec_module(module)
     return module
 
 
@@ -53,7 +60,7 @@ class Changelog(unittest.TestCase):
 
     def test_accepts_what_the_game_reads(self) -> None:
         """Dates and categories are optional, and an entry may say anything."""
-        build = load_build()
+        build = load_task("build")
         for text in (
             CHANGELOG,
             CHANGELOG.replace("\nVersion: 0.1.0", "\nVersion: 0.1.0\n"),
@@ -64,7 +71,7 @@ class Changelog(unittest.TestCase):
 
     def test_names_the_line_the_game_would_refuse(self) -> None:
         """Each rule of changelog-format.html, broken once."""
-        build = load_build()
+        build = load_task("build")
         entry = "    - One entry."
         for what, line, text in (
             ("98 dashes", 1, CHANGELOG.replace(DASHES, DASHES[1:], 1)),
@@ -112,7 +119,7 @@ class Build(unittest.TestCase):
             mod = write_mod(Path(folder))
             for name in (".DS_Store", "._color.lua", ".color.lua.swp", "color.lua"):
                 (mod / name).touch()
-            target = load_build().pack(mod, Path(folder, "dist"))
+            target = load_task("build").pack(mod, Path(folder, "dist"))
             with ZipFile(target) as archive:
                 self.assertEqual(
                     archive.namelist(),
@@ -131,7 +138,7 @@ class Build(unittest.TestCase):
                 mock.patch.object(ZipFile, "write", side_effect=OSError("disk full")),
                 self.assertRaises(OSError),
             ):
-                load_build().pack(mod, dist)
+                load_task("build").pack(mod, dist)
             self.assertEqual(list(dist.iterdir()), [])
 
     def test_clears_old_zips_beside_another_build(self) -> None:
@@ -141,7 +148,7 @@ class Build(unittest.TestCase):
             old, new = dist / "mac-core_0.1.0.zip", dist / "mac-core_0.2.0.zip"
             new.touch()
             with mock.patch.object(Path, "glob", return_value=[old, new]):
-                load_build().clear_old(dist, [new])
+                load_task("build").clear_old(dist, [new])
             self.assertEqual(list(dist.iterdir()), [new])
 
 
@@ -151,11 +158,183 @@ def copy_task(name: str, root: Path) -> None:
     shutil.copy(TASKS / name, root / name)
 
 
+def wait_for_lines(path: Path, count: int) -> None:
+    """Wait until scripts have written that many lines, but not for long."""
+    for _ in range(50):
+        if path.exists() and len(path.read_text().split()) == count:
+            break
+        time.sleep(0.1)
+
+
+def assert_all_end(test: unittest.TestCase, pids: Path) -> None:
+    """Wait for the processes in a file to end, but not for long."""
+    for pid in map(int, pids.read_text().split()):
+        for _ in range(20):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.1)
+        else:
+            os.kill(pid, signal.SIGKILL)
+            test.fail("a job is still running")
+
+
 def write_command(folder: Path, name: str, script: str) -> None:
     """Put a shell script in front of a program that a task calls."""
     folder.mkdir(exist_ok=True)
     (folder / name).write_text(f"#!/bin/sh\n{script}\n")
     (folder / name).chmod(0o755)
+
+
+class Results(unittest.TestCase):
+    """What the test task tells about a run, and with which status it ends."""
+
+    def test_shows_failures_and_the_result(self) -> None:
+        """The game writes the time in front, and much that nobody needs."""
+        log = "1.0 Loading\n1.5 FAIL gauge: no lamp\n2.0 RESULT 3 checks, 1 failed\nBye\n"
+        self.assertEqual(
+            load_task("test").summarize(log, 1),
+            (["FAIL gauge: no lamp", "RESULT 3 checks, 1 failed"], 1),
+        )
+
+    def test_shows_the_end_of_the_log_without_a_result(self) -> None:
+        """The game may stop halfway and still say that all is well."""
+        log = "".join(f"line {number}\n" for number in range(40))
+        lines, status = load_task("test").summarize(f"FAIL early\n{log}", 0)
+        self.assertEqual(lines, ["FAIL early", *(f"line {n}" for n in range(10, 40))])
+        self.assertEqual(status, 1)
+
+    def test_keeps_the_status_of_the_game(self) -> None:
+        """A crash after the result is still a crash."""
+        for returncode, status in ((0, 0), (3, 3), (-11, 139)):
+            with self.subTest(returncode):
+                self.assertEqual(
+                    load_task("test").summarize(
+                        "RESULT 1 checks, 0 failed\n", returncode
+                    ),
+                    (["RESULT 1 checks, 0 failed"], status),
+                )
+
+
+class TimeLimit(unittest.TestCase):
+    """What the test task does with a run that never ends."""
+
+    def test_ends_the_run_and_says_so(self) -> None:
+        """The other runs keep their results."""
+        with TemporaryDirectory() as folder:
+            homes = [Path(folder, name) for name in ("fast", "stuck")]
+            for home in homes:
+                home.mkdir()
+            write_command(
+                Path(folder, "bin"),
+                "factorio",
+                """case $2 in *stuck*) echo waiting; exec sleep 30 ;; esac
+                echo RESULT 1 checks""",
+            )
+            game = str(Path(folder, "bin", "factorio"))
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                statuses = load_task("test").play(game, dict.fromkeys(homes, ()), 1)
+            self.assertEqual(sorted(statuses), [0, 142])
+            self.assertEqual(
+                output.getvalue().splitlines(),
+                [
+                    "fast                   RESULT 1 checks",
+                    "stuck                  waiting",
+                    "stuck                  stopped after 1 seconds",
+                ],
+            )
+
+
+class EnabledMods(unittest.TestCase):
+    """Which of the player's mods the test of a save loads."""
+
+    def test_leaves_out_what_the_build_replaces(self) -> None:
+        """Names of other mods may have an underscore and a digit, too."""
+        with TemporaryDirectory() as folder:
+            for name in (
+                ".DS_Store",
+                "factorio-macintacos-tweaks_0.8.0.zip",
+                "folder-mod",
+                "mac-core",
+                "mac-core_0.1.0.zip",
+                "mac-tweaks-tests",
+                "mod-list.json",
+                "mod-settings.dat",
+                "mac-core_2x_0.1.0.zip",
+            ):
+                Path(folder, name).touch()
+            found = load_task("test").other_mods(Path(folder), {"mac-core"})
+            self.assertEqual(
+                sorted(path.name for path in found),
+                ["folder-mod", "mac-core_2x_0.1.0.zip"],
+            )
+
+
+class Test(unittest.TestCase):
+    """How the test task runs the game. A script stands in for it."""
+
+    def start(self, root: Path, game: str) -> subprocess.Popen[str]:
+        """Start all runs with a shell script in place of the game."""
+        copy_task("test", root)
+        (root / "tests" / "saves").mkdir(parents=True)
+        (root / "tests" / "saves" / "mac-tweaks-0.8.0.zip").touch()
+        (root / "tmp").mkdir()
+        write_command(root / "bin", "factorio", game)
+        return subprocess.Popen(
+            [sys.executable, "test"],
+            cwd=root,
+            env={
+                **os.environ,
+                "FACTORIO_BINARY": str(root / "bin" / "factorio"),
+                "FACTORIO_DATA": str(root / "data"),
+                "FACTORIO_MODS": str(root / "mods"),
+                "PYTHONPATH": str(root),
+                "TMPDIR": str(root / "tmp"),
+                "usage_save": "",
+            },
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        )
+
+    def test_fails_when_one_run_fails(self) -> None:
+        """The others still tell their results."""
+        with TemporaryDirectory() as folder:
+            task = self.start(
+                Path(folder),
+                """case $2 in */tabs/*) echo 'FAIL tabs: none'; code=1 ;; esac
+                echo RESULT 1 checks; exit ${code:-0}""",
+            )
+            output, _ = task.communicate(timeout=20)
+            self.assertEqual(task.returncode, 1)
+            self.assertEqual(output.count("RESULT"), 7)
+            self.assertIn("tabs                   FAIL tabs: none\n", output)
+
+    def test_never_lets_the_game_send_a_crash_log(self) -> None:
+        """It holds local paths, and with them the name of the player."""
+        with TemporaryDirectory() as folder:
+            task = self.start(
+                Path(folder),
+                'grep -qx enable-crash-log-uploading=false "$2" && echo RESULT 1 checks',
+            )
+            output, _ = task.communicate(timeout=20)
+            self.assertEqual(task.returncode, 0, output)
+
+    def test_ends_the_games_on_ctrl_c(self) -> None:
+        """They run apart from the terminal, and leave nothing behind."""
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            pids = root / "pids"
+            task = self.start(root, f"echo $$ >>'{pids}'; exec sleep 30")
+            wait_for_lines(pids, 7)
+            os.killpg(task.pid, signal.SIGINT)
+            output, _ = task.communicate(timeout=10)
+            self.assertEqual((task.returncode, output), (130, ""))
+            assert_all_end(self, pids)
+            self.assertEqual(list((root / "tmp").iterdir()), [])
 
 
 class Install(unittest.TestCase):
@@ -313,19 +492,6 @@ class Render(unittest.TestCase):
             start_new_session=True,
         )
 
-    def assert_all_end(self, pids: Path) -> None:
-        """Wait for the processes in a file to end, but not for long."""
-        for pid in map(int, pids.read_text().split()):
-            for _ in range(20):
-                try:
-                    os.kill(pid, 0)
-                except ProcessLookupError:
-                    break
-                time.sleep(0.1)
-            else:
-                os.kill(pid, signal.SIGKILL)
-                self.fail("a job is still running")
-
     def test_ends_its_jobs_on_ctrl_c(self) -> None:
         """Bash lets background jobs ignore Ctrl-C."""
         with TemporaryDirectory() as folder:
@@ -335,14 +501,11 @@ class Render(unittest.TestCase):
                 root,
                 f"case $* in *mac_tweaks_art*) echo $$ >>'{pids}'; exec sleep 30 ;; esac",
             )
-            for _ in range(50):
-                if pids.exists() and len(pids.read_text().split()) == 5:
-                    break
-                time.sleep(0.1)
+            wait_for_lines(pids, 5)
             os.killpg(render.pid, signal.SIGINT)
             render.communicate(timeout=10)
             self.assertEqual(render.returncode, 130)
-            self.assert_all_end(pids)
+            assert_all_end(self, pids)
 
     def test_says_where_the_log_is_when_a_job_fails(self) -> None:
         """The other jobs end too, and nothing is packed."""
@@ -361,4 +524,4 @@ class Render(unittest.TestCase):
             self.assertNotEqual(render.returncode, 0)
             self.assertIn(str(root / "work" / "render.log"), output)
             self.assertFalse(packed.exists())
-            self.assert_all_end(pids)
+            assert_all_end(self, pids)

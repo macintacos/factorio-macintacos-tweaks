@@ -1,115 +1,232 @@
-#!/usr/bin/env bash
-#MISE description="Test the built mods in headless Factorio: together, one by one, and on a save from 0.8.0"
-#MISE depends=["build"]
-#USAGE arg "[save]" help="Test on a copy of this save instead, with the mods you have enabled"
+#!/usr/bin/env -S uv run --quiet --script
+# MISE description="Test the built mods in headless Factorio: together, one by one, and on a save from 0.8.0"
+# MISE depends=["build"]
+# MISE env={PYTHONPATH=".", _.source="scripts/factorio.sh"}
+# USAGE arg "[save]" help="Test on a copy of this save instead, with the mods you have enabled"
+# /// script
+# requires-python = ">=3.11"
+#
+# [tool.ty.environment]
+# root = ["../.."]
+# ///
+# ruff: noqa: E501 (the lines for mise)
+"""Runs the test mod in games of their own, side by side, and shows the results."""
 
-set -euo pipefail
-source scripts/factorio.sh
+import json
+import os
+import re
+import shutil
+import signal
+import sys
+import time
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Final
 
-if [ ! -x "$FACTORIO_BINARY" ]; then
-	echo "No Factorio at $FACTORIO_BINARY. Set FACTORIO_BINARY, FACTORIO_DATA and FACTORIO_MODS." >&2
-	exit 1
-fi
+from scripts import jobs
 
-TIME_LIMIT=300 # seconds for each run
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-# Runs are in the background, where Ctrl-C doesn't reach them.
-trap 'pkill -KILL -f "$work"; exit 130' INT TERM
+TIME_LIMIT: Final = 300  # seconds
+TIMED_OUT: Final = 128 + signal.SIGALRM
 
-# Every run gets a data folder of its own, so your saves and settings are left alone and runs don't meet.
-#   prepare RUN MOD...
-prepare() {
-	local home="$work/$1" mod
-	shift
-	mkdir -p "$home/mods"
-	# A crash log holds local paths with your user name, and the game would send it to its developers.
-	printf '[path]\nread-data=%s\nwrite-data=%s\n[other]\nenable-crash-log-uploading=false\n' \
-		"$FACTORIO_DATA" "$home" >"$home/config.ini"
-	ln -s "$PWD/tests/mac-tweaks-tests" "$home/mods/"
-	for mod in "$@"; do
-		ln -s "$PWD/dist/$mod"_[0-9]*.zip "$home/mods/"
-	done
+ALL_SUITES: Final = "core tabs outfall gauge"
+ALL_MODS: Final = (
+    "mac-core",
+    "mac-level-gauge",
+    "mac-offshore-outfall",
+    "mac-crafting-tabs",
+    "mac-tweaks",
+)
+SPACE_AGE: Final = ("space-age", "quality", "elevated-rails", "recycler")
+
+# In the mods folder of the player, but nothing to load next to the built mods.
+NOT_LOADED: Final = {
+    "mod-list.json",
+    "mod-settings.dat",
+    "factorio-macintacos-tweaks",
+    "mac-tweaks-tests",
 }
 
-# Leaves out Space Age, so that a run also covers the game without it.
-without_space_age() {
-	printf '{ "mods": [%s] }\n' "$(printf '{ "name": "%s", "enabled": false }, ' space-age quality elevated-rails recycler |
-		sed 's/, $//')" >"$work/$1/mods/mod-list.json"
-}
 
-#   run RUN ARGUMENT...
-run() {
-	local home="$work/$1" name=$1 status=0
-	shift
-	# The alarm ends a game that hangs. macOS has no `timeout`.
-	SteamAppId=427520 perl -e 'alarm shift; exec @ARGV' "$TIME_LIMIT" \
-		"$FACTORIO_BINARY" --config "$home/config.ini" --mod-directory "$home/mods" \
-		--disable-audio "$@" >"$home/log" 2>&1 || status=$?
-	grep -aoE '(FAIL|RESULT) .*' "$home/log" >"$home/results" || true
-	# Without a result it stopped halfway, and the end of the log says why.
-	if ! grep -q '^RESULT' "$home/results"; then
-		tail -n 30 "$home/log" >>"$home/results"
-		[ "$status" -ne 0 ] || status=1
-	fi
-	[ "$status" -ne 142 ] || echo "stopped after $TIME_LIMIT seconds" >>"$home/results"
-	sed "s/^/$(printf '%-22s' "$name") /" "$home/results"
-	return "$status"
-}
+@dataclass(frozen=True, slots=True)
+class Run:
+    """One game: which mods it loads, and which suites of the test mod it runs."""
 
-all="core tabs outfall gauge"
+    name: str
+    suites: str
+    mods: tuple[str, ...]
+    space_age: bool = False
+    # A folder in tests/ with one more mod.
+    stand_in: str | None = None
+    # A save in tests/saves/ to run on, instead of an empty map.
+    save: str | None = None
 
-if [ -n "${usage_save:-}" ]; then
-	prepare save
-	for file in "$FACTORIO_MODS"/*; do
-		mod=$(basename "$file" .zip)
-		mod=${mod%_[0-9]*}
-		case "$mod" in
-		mod-list.json | mod-settings.dat | factorio-macintacos-tweaks | mac-tweaks-tests) ;;
-		*) [ -d "mods/$mod" ] || ln -s "$file" "$work/save/mods/" ;;
-		esac
-	done
-	ln -s "$PWD"/dist/*.zip "$work/save/mods/"
-	cp "$FACTORIO_MODS/mod-list.json" "$work/save/mods/"
-	[ ! -f "$FACTORIO_MODS/mod-settings.dat" ] || cp "$FACTORIO_MODS/mod-settings.dat" "$work/save/mods/"
-	(cd "${MISE_ORIGINAL_CWD:-.}" && cp "$usage_save" "$work/save/save.zip")
-	run save --test-save "$work/save/save.zip" --test-arg "$all"
-	exit
-fi
 
-scenario=(--test-scenario mac-tweaks-tests/empty --test-arg)
-runs=()
+RUNS: Final = (
+    Run("mac-tweaks", ALL_SUITES, ALL_MODS, space_age=True),
+    Run("mac-core", "core", ("mac-core",)),
+    Run("mac-level-gauge", "gauge", ("mac-core", "mac-level-gauge")),
+    Run("mac-offshore-outfall", "outfall", ("mac-core", "mac-offshore-outfall")),
+    Run("mac-crafting-tabs", "tabs", ("mac-crafting-tabs",)),
+    # Nothing in the game itself has the tabs that this mod sorts things into.
+    Run("tabs", "tabs", ("mac-crafting-tabs",), stand_in="mac-tweaks-test-tabs"),
+    Run("upgrade", "upgrade", ALL_MODS, save="mac-tweaks-0.8.0.zip"),
+)
 
-prepare mac-tweaks mac-core mac-level-gauge mac-offshore-outfall mac-crafting-tabs mac-tweaks
-run mac-tweaks "${scenario[@]}" "$all" &
-runs+=($!)
 
-for suite in core:mac-core gauge:mac-level-gauge outfall:mac-offshore-outfall tabs:mac-crafting-tabs; do
-	mod=${suite#*:}
-	case "$mod" in
-	mac-core | mac-crafting-tabs) prepare "$mod" "$mod" ;;
-	*) prepare "$mod" mac-core "$mod" ;;
-	esac
-	without_space_age "$mod"
-	run "$mod" "${scenario[@]}" "${suite%:*}" &
-	runs+=($!)
-done
+def prepare(home: Path, data: str, mods: Iterable[Path]) -> None:
+    """Make a data folder for one run, so that it touches no saves and no settings."""
+    (home / "mods").mkdir(parents=True)
+    # A crash log holds local paths with your user name, and the game would send it to its
+    # developers.
+    (home / "config.ini").write_text(
+        f"[path]\nread-data={data}\nwrite-data={home}\n"
+        "[other]\nenable-crash-log-uploading=false\n"
+    )
+    for mod in mods:
+        (home / "mods" / mod.name).symlink_to(mod)
 
-# Nothing in the game itself has the tabs that this mod sorts things into.
-prepare tabs mac-crafting-tabs
-ln -s "$PWD/tests/mac-tweaks-test-tabs" "$work/tabs/mods/"
-without_space_age tabs
-run tabs "${scenario[@]}" tabs &
-runs+=($!)
 
-prepare upgrade mac-core mac-level-gauge mac-offshore-outfall mac-crafting-tabs mac-tweaks
-without_space_age upgrade
-cp tests/saves/mac-tweaks-0.8.0.zip "$work/upgrade/save.zip"
-run upgrade --test-save "$work/upgrade/save.zip" --test-arg upgrade &
-runs+=($!)
+def prepare_run(run: Run, home: Path, data: str, root: Path) -> list[str]:
+    """Set one of the runs up, and return the arguments that make the game test."""
+    built = [
+        path for mod in run.mods for path in (root / "dist").glob(f"{mod}_[0-9]*.zip")
+    ]
+    folders = ["mac-tweaks-tests", *([run.stand_in] if run.stand_in else [])]
+    prepare(home, data, [*(root / "tests" / folder for folder in folders), *built])
 
-status=0
-for pid in "${runs[@]}"; do
-	wait "$pid" || status=1
-done
-exit "$status"
+    if not run.space_age:
+        disabled = [{"name": name, "enabled": False} for name in SPACE_AGE]
+        (home / "mods" / "mod-list.json").write_text(json.dumps({"mods": disabled}))
+
+    if run.save:
+        save = shutil.copy(root / "tests" / "saves" / run.save, home / "save.zip")
+        return ["--test-save", str(save), "--test-arg", run.suites]
+    return ["--test-scenario", "mac-tweaks-tests/empty", "--test-arg", run.suites]
+
+
+def other_mods(folder: Path, built: set[str]) -> Iterator[Path]:
+    """Find the player's mods, without the ones that the build replaces."""
+    for path in folder.glob("[!.]*"):
+        name = re.sub(r"(.*)_[0-9].*", r"\1", path.name.removesuffix(".zip"))
+        if name not in NOT_LOADED | built:
+            yield path
+
+
+def prepare_save(save: Path, home: Path, data: str, mods: Path, root: Path) -> list[str]:
+    """Set up a run on a copy of a save, with the mods and settings of the player."""
+    built = {path.name for path in (root / "mods").iterdir()}
+    prepare(
+        home,
+        data,
+        [
+            root / "tests" / "mac-tweaks-tests",
+            *other_mods(mods, built),
+            *(root / "dist").glob("*.zip"),
+        ],
+    )
+
+    shutil.copy(mods / "mod-list.json", home / "mods")
+    if (mods / "mod-settings.dat").is_file():
+        shutil.copy(mods / "mod-settings.dat", home / "mods")
+    copy = shutil.copy(save, home / "save.zip")
+    return ["--test-save", str(copy), "--test-arg", ALL_SUITES]
+
+
+def summarize(log: str, returncode: int) -> tuple[list[str], int]:
+    """Pick the lines worth showing from the log of a game, and its exit status."""
+    lines = re.findall(r"(?:FAIL|RESULT) .*", log)
+    status = 128 - returncode if returncode < 0 else returncode
+    # Without a result it stopped halfway, and the end of the log says why.
+    if not any(line.startswith("RESULT") for line in lines):
+        lines += log.splitlines()[-30:]
+        status = status or 1
+    return lines, status
+
+
+def show(name: str, lines: Iterable[str]) -> None:
+    """Print the lines of one run in one go, with its name in front."""
+    print("".join(f"{name:<22} {line}\n" for line in lines), end="", flush=True)
+
+
+def play(
+    binary: str, arguments: Mapping[Path, Sequence[str]], time_limit: float
+) -> list[int]:
+    """Run a game in each prepared folder, and show the results as they come in.
+
+    Args:
+        binary: The game.
+        arguments: What to call it with, for each folder.
+        time_limit: How many seconds a game may take.
+
+    Returns:
+        The exit statuses of the games.
+    """
+    environment = {**os.environ, "SteamAppId": "427520"}
+    deadline = time.monotonic() + time_limit
+    running: dict[jobs.Job, Path] = {}
+    statuses: list[int] = []
+    try:
+        for home, extra in arguments.items():
+            command = [binary, "--config", str(home / "config.ini")]
+            command += ["--mod-directory", str(home / "mods"), "--disable-audio", *extra]
+            with (home / "log").open("wb") as log:
+                running[jobs.start(command, log, environment)] = home
+
+        while running:
+            job = jobs.first_to_end(running, deadline)
+            late = job is None
+            if job is None:
+                job = next(iter(running))
+                jobs.stop([job], signal.SIGKILL)
+                job.wait()
+
+            home = running.pop(job)
+            log_text = (home / "log").read_text(errors="replace")
+            lines, status = summarize(log_text, job.returncode)
+            if late:
+                lines.append(f"stopped after {time_limit} seconds")
+                status = TIMED_OUT
+            show(home.name, lines)
+            statuses.append(status)
+    finally:
+        # The folders can only go once nothing writes into them.
+        jobs.stop(running, signal.SIGKILL)
+        for job in running:
+            job.wait()
+    return statuses
+
+
+def main() -> int:
+    """Test the save if there is one, or else do all the runs."""
+    root = Path.cwd()
+    binary, data = os.environ["FACTORIO_BINARY"], os.environ["FACTORIO_DATA"]
+    if not os.access(binary, os.X_OK):
+        sys.exit(
+            f"No Factorio at {binary}."
+            " Set FACTORIO_BINARY, FACTORIO_DATA and FACTORIO_MODS."
+        )
+
+    with TemporaryDirectory() as work:
+        if save := os.environ.get("usage_save"):  # noqa: SIM112 (mise names it)
+            home = Path(work, "save")
+            path = Path(os.environ.get("MISE_ORIGINAL_CWD", ""), save)
+            mods = Path(os.environ["FACTORIO_MODS"])
+            try:
+                arguments = prepare_save(path, home, data, mods, root)
+            except OSError as error:
+                sys.exit(f"{error.filename}: {error.strerror}")
+            return play(binary, {home: arguments}, TIME_LIMIT)[0]
+
+        homes = {run: Path(work, run.name) for run in RUNS}
+        runs = {home: prepare_run(run, home, data, root) for run, home in homes.items()}
+        return int(any(play(binary, runs, TIME_LIMIT)))
+
+
+if __name__ == "__main__":
+    jobs.interrupt_once()
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
