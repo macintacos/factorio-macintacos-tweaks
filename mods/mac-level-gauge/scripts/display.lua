@@ -261,9 +261,31 @@ local function show_slider(shown)
   shown.drawn_at = shown.position
 end
 
--- Shows the present level at once, without any show.
+-- Takes up a new level: the color changes at once, and shown.target says where the slider has to go.
 ---@param shown GaugeDisplay
-local function jump(shown)
+---@param level? number
+---@return boolean has_new_color
+local function aim(shown, level)
+  local band = level and bands.at(shown.config, level) or nil
+  local has_new_color = band ~= shown.band
+  if has_new_color then
+    shown.band = band
+    show_lamp(shown)
+  end
+
+  shown.target = level and clamp(level, 0, 1) or 0
+  -- Filling up is only celebrated again after the level has been well below full.
+  if shown.target < 0.9 then
+    shown.is_armed = true
+  end
+  return has_new_color
+end
+
+--- Shows a level at once, for a gauge that nobody sees.
+---@param shown GaugeDisplay
+---@param level? number nil switches it off
+function display.jump_to(shown, level)
+  aim(shown, level)
   shown.position, shown.speed, shown.is_moving = shown.target, 0, false
   shown.climb, shown.flash, shown.sparkles = nil, nil, {}
   if shown.target >= 1 then
@@ -279,29 +301,13 @@ local function jump(shown)
   end
 end
 
---- Sends a gauge to a level.
+--- Sends a gauge to a level. Unless it is a small step, display.animate then moves it there.
 ---@param shown GaugeDisplay
 ---@param level? number nil switches it off
 ---@param tick uint32
----@param with_show boolean without it, the gauge is at the level at once
-function display.set_level(shown, level, tick, with_show)
-  local target = level and clamp(level, 0, 1) or 0
-  local band = level and bands.at(shown.config, level) or nil
-  local has_new_color = band ~= shown.band
-  if has_new_color then
-    shown.band = band
-    show_lamp(shown)
-  end
-  -- Filling up is only celebrated again after the level has been well below full.
-  if target < 0.9 then
-    shown.is_armed = true
-  end
-  shown.target = target
-  if not with_show then
-    jump(shown)
-    return
-  end
-
+function display.move_to(shown, level, tick)
+  local has_new_color = aim(shown, level)
+  local target = shown.target
   if has_new_color then
     shown.climb, shown.climbed = tick, 0
   end
@@ -313,7 +319,6 @@ function display.set_level(shown, level, tick, with_show)
     return
   end
 
-  -- Such a small step doesn't need the spring.
   shown.position, shown.speed = target, 0
   if abs(target - shown.drawn_at) > SLIDER_STEP or target == 0 or target == 1 then
     show_slider(shown)

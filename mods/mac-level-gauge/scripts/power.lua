@@ -41,9 +41,6 @@ end
 ---@param record GaugeRecord
 ---@return boolean
 function power.is_on(record)
-  if not record.power.valid then
-    power.connect(record)
-  end
   return record.power.status ~= NO_POWER
 end
 

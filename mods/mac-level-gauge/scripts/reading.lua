@@ -110,6 +110,9 @@ function reading.update(record, tick)
   if control.enabled then
     control.enabled = false
   end
+  if not record.power.valid then
+    power.connect(record)
+  end
   if not power.is_on(record) then
     if record.is_powered or not record.is_shown then
       show_no_power(record)
@@ -124,7 +127,11 @@ function reading.update(record, tick)
     local level = amount and scale.level(record.config, amount) or nil
     record.amount, record.level, record.is_shown = amount, level, true
     show_status(record, amount, level)
-    display.set_level(record.display, level, tick, record.is_seen)
+    if record.is_seen then
+      display.move_to(record.display, level, tick)
+    else
+      display.jump_to(record.display, level)
+    end
   end
   follow_trend(record)
   return record.display.is_moving
