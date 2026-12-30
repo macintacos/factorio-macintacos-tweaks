@@ -42,6 +42,9 @@ Rules for everything in `mods/`.
 - Check `valid` before you use an entity or GUI element that you kept from an earlier
   tick.
 - Do no work for what nobody sees. The gauge only draws while it is on somebody's screen.
+- Never set `always_on` in the prototype of a lamp. Set it on the entity instead. The game
+  (2.1.28) crashes when it loads a save with such a lamp on a power network after the mod
+  was removed.
 - The type checker doesn't ask for `nil` checks on what the API returns (`need-check-nil`
   is off), because most of them can't fail where the code runs. Think of the ones that
   can, such as a prototype from a mod that has been removed.

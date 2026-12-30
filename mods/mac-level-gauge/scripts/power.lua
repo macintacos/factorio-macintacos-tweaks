@@ -28,6 +28,8 @@ function power.connect(record)
     force = entity.force,
   }) --[[@as LuaEntity]]
   lamp.destructible = false
+  -- Never in the prototype: a save with such a lamp crashes the game once the mod is gone.
+  lamp.always_on = true
   record.power = lamp
 end
 

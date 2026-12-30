@@ -23,6 +23,16 @@ return function(env)
   local control = new.get_or_create_control_behavior()
   equal(control.enabled, false, "a new gauge sends nothing")
   equal(control.sections_count, 5, "a new gauge gets its settings")
+  -- The game crashes when it loads a save with lamps whose prototype was always_on and is gone.
+  for _, name in pairs({ "upright", "lying" }) do
+    local lamp = prototypes.entity[GAUGE .. "-power-" .. name]
+    equal(lamp.always_on, false, "the save survives without the mod: " .. name)
+  end
+  local hidden = surface.find_entities_filtered({
+    name = GAUGE .. "-power-upright",
+    position = new.position,
+  })[1]
+  equal(hidden and hidden.always_on, true, "draws power by day too")
   at(15, function()
     equal(status(new), "mac-gauge.no-signal", "a new gauge asks for a signal")
     equal(shown(new).lights, 0, "a new gauge is dark")

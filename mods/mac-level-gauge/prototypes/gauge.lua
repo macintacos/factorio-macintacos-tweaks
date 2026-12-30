@@ -38,7 +38,6 @@ for name, box in pairs({
       collision_mask = { layers = {} },
       energy_source = { type = "electric", usage_priority = "secondary-input" },
       energy_usage_per_tick = constants.power_kilowatts .. "kW",
-      always_on = true,
     },
   })
 end

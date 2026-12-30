@@ -75,10 +75,9 @@ return function(env)
         )
       end
     end
-    equal(
-      #surface.find_entities_filtered({ name = "mac-level-gauge-power-upright" }),
-      1,
-      "the gauge has one hidden lamp"
-    )
+    local lamps =
+      surface.find_entities_filtered({ name = "mac-level-gauge-power-upright" })
+    equal(#lamps, 1, "the gauge has one hidden lamp")
+    equal(lamps[1].always_on, true, "which draws power by day too")
   end)
 end
