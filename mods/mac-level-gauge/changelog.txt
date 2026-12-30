@@ -12,6 +12,11 @@ Date: 2026-12-29
     - Fixed that a gauge lost all its levels when the mod of the measured signal was removed.
     - Fixed that the window of another player could mix up the levels when somebody opened the same gauge.
 ---------------------------------------------------------------------------------------------------
+Version: 0.8.0
+Date: 2026-12-29
+  Changes:
+    - American spelling of "color" everywhere, also in the Cybersyn station blueprints.
+---------------------------------------------------------------------------------------------------
 Version: 0.7.1
 Date: 2026-12-29
   Graphics:
