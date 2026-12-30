@@ -4,9 +4,11 @@ import math
 from pathlib import Path
 
 import bpy
-from mathutils import Matrix
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Matrix, Vector
 
 import outfall
+from layout import DIRECTIONS, TILES
 from outfall import FALLS, Outfall
 from studio import Studio
 
@@ -33,6 +35,31 @@ def test_wreck_stays_tilted() -> None:
         off = pivot.matrix_basis.to_3x3().inverted() @ fallen
         angle = math.degrees(off.to_quaternion().angle)
         assert angle < 0.1, f"the {pivot['part']} is {angle:.0f} degrees off its fall"
+
+
+def test_crop_fits_what_the_camera_sees() -> None:
+    """The crop leaves a little room around the parts it is for, and no more."""
+    icon = "--icon --angle 148 --pitch 50"
+    for options in (icon, *(f"--direction {d}" for d in DIRECTIONS)):
+        machine, studio = set_up(options)
+        scene = bpy.context.scene
+        for name, items in (("moving", machine.moving), ("fluid", machine.fluid.objects)):
+            corners = [o.matrix_world @ Vector(k) for o in items for k in o.bound_box]
+            seen = [world_to_camera_view(scene, scene.camera, k) for k in corners]
+            across = [(p.x - 0.5) * TILES for p in seen]
+            down = [(0.5 - p.y) * TILES for p in seen]
+
+            left, top, right, bottom = studio.extent(items)
+            room = (
+                min(across) - left,
+                min(down) - top,
+                right - max(across),
+                bottom - max(down),
+            )
+            for side, tiles in zip(("left", "top", "right", "bottom"), room, strict=True):
+                assert 0.04 < tiles < 0.07, (
+                    f"{options}: {tiles:.3f} tiles of room to the {side} of the {name}"
+                )
 
 
 def main() -> None:

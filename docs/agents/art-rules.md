@@ -36,6 +36,7 @@ here. `preflight` leaves it out, because it needs Blender too.
 render. Right now the next render also changes these:
 
 - **The wreck of the outfall:** its wheel, pinion and beam lie tilted, not flat.
+- **The icon of the outfall, and the thumbnail:** its water reaches the lip of the chute.
 
 When you add a fix like that, add it to the list. When you commit new sprites, clear it.
 

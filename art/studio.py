@@ -9,7 +9,7 @@ from typing import Any, Final
 import bpy
 from mathutils import Vector
 
-from layout import DIRECTIONS, ROOT2, TILES, View, turn_of
+from layout import DIRECTIONS, TILES, View, turn_of
 
 RGB = tuple[float, float, float]
 Object = Any
@@ -211,10 +211,12 @@ class Studio:
         self._scene.render.filepath = str(path)
         bpy.ops.render.render(write_still=True)
 
-
-def extent(items: list[Object]) -> tuple[float, float, float, float]:
-    """Left, top, right and bottom of objects on the screen, in tiles, with some room."""
-    corners = [item.matrix_world @ Vector(k) for item in items for k in item.bound_box]
-    across = [p.x for p in corners]
-    down = [-(p.y + p.z) / ROOT2 for p in corners]
-    return min(across) - 0.05, min(down) - 0.06, max(across) + 0.05, max(down) + 0.06
+    def extent(self, items: list[Object]) -> tuple[float, float, float, float]:
+        """Left, top, right and bottom of objects in the picture, with some room."""
+        look = self._scene.camera.matrix_basis.inverted()
+        corners = [
+            look @ item.matrix_world @ Vector(k) for item in items for k in item.bound_box
+        ]
+        across = [p.x for p in corners]
+        down = [-p.y for p in corners]
+        return min(across) - 0.05, min(down) - 0.06, max(across) + 0.05, max(down) + 0.06

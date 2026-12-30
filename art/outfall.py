@@ -27,7 +27,6 @@ from studio import (
     Lighting,
     Studio,
     argument_parser,
-    extent,
     reset_blender,
     turn,
     view_of,
@@ -386,7 +385,7 @@ def main() -> None:
         dresser.dress(name)
         if name in ANIMATED:  # only the part of the frame that changes
             changing = outfall.moving if name == "moving" else outfall.fluid.objects
-            studio.crop(extent(changing))
+            studio.crop(studio.extent(changing))
         else:
             studio.crop(border)
         for frame in args.frames if name in ANIMATED else [0]:

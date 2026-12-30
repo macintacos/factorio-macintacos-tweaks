@@ -24,6 +24,7 @@ root = [".", "art"]
 replace-imports-with-any = [
   "bmesh.**",
   "bpy.**",
+  "bpy_extras.**",
   "mathutils.**",
   "numpy.**",
   "PIL.**",
