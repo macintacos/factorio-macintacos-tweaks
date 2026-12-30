@@ -16,7 +16,8 @@ repository.
 - The display has 100 large pixels, one for every percent. The brass slider rides along at
   the level, and the small tags on the rail mark where your levels start.
 - While the level rises or falls, arrows run through the pixels in that direction.
-- The lamp turns like a warning light while the gauge shows the lowest of its levels.
+- The lamp turns like a warning light while the gauge shows the lowest of its levels, if
+  it has more than one.
 - It needs 5 kW of electricity and goes dark without it. It never sends anything to the
   circuit network.
 - Build as many as you like: a gauge only does its work while it is on somebody's screen.
