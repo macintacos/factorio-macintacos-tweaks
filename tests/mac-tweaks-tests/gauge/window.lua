@@ -95,6 +95,22 @@ return function(env)
     player.opened = nil
   end)
 
+  local built
+  at(230, function()
+    local ghost = surface.create_entity({
+      name = "entity-ghost",
+      ghost_name = GAUGE,
+      position = { 284.5, 50 },
+      force = "player",
+    }) --[[@as LuaEntity]]
+    window_of(ghost)
+    _, built = ghost.revive({ raise_revive = true })
+  end)
+  at(245, function()
+    check(built and built.valid, "a ghost gets built while its window is open")
+    equal(player.gui.screen.mac_gauge, nil, "the window of the ghost closes")
+  end)
+
   -- The game closes a window without an event when its player dies or becomes a spectator.
   at(160, function()
     window_of(plain)

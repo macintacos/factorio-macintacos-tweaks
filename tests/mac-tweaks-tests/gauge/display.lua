@@ -245,6 +245,19 @@ return function(env)
     equal(gaps, 0, "the arrows keep running when things arrive in bursts")
   end)
 
+  -- Counting backwards, the level rises while the amount falls.
+  local backwards, backwards_source = rig(600, 1000, 0)
+  for step = 1, 40 do
+    at(SETTLED + step * 5, function()
+      fill(backwards_source, 1, 1, IRON, 600 - step * 5)
+    end)
+  end
+  at(SETTLED + 190, function()
+    local now = shown(backwards)
+    equal(now.arrows, true, "arrows while an amount falls that is counted backwards")
+    check(now.arrow_offsets[1] > now.arrow_offsets[2], "arrows that run upwards for it")
+  end)
+
   -- Names of levels -----------------------------------------------------------------------------------------------------
   for starts, names in pairs({
     ["0 30 70"] = "low half-full high",

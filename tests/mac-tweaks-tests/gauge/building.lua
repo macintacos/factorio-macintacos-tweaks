@@ -13,8 +13,14 @@ return function(env)
   local check, equal, at, surface, player =
     env.check, env.equal, env.at, env.surface, env.player
   local field = make_field(env)
-  local rig, gauge_at, source, power_at, shown, status =
-    field.rig, field.gauge_at, field.source, field.power_at, field.shown, field.status
+  local rig, gauge_at, source, connect, power_at, shown, status =
+    field.rig,
+    field.gauge_at,
+    field.source,
+    field.connect,
+    field.power_at,
+    field.shown,
+    field.status
   -- In view of the field, but off its power network.
   local ALONE = { 472, 0 }
 
@@ -167,6 +173,26 @@ return function(env)
     true,
     "a clone that is gone already does no harm"
   )
+
+  -- Without the quality mod there is nothing to upgrade a gauge to.
+  if script.active_mods["quality"] then
+    local better, its_source = rig(800)
+    local replaced = surface.create_entity({
+      name = GAUGE,
+      position = better.position,
+      force = "player",
+      quality = "uncommon",
+      fast_replace = true,
+      player = player,
+      raise_built = true,
+    }) --[[@as LuaEntity]]
+    equal(better.valid, false, "an upgrade takes the place of the old gauge")
+    equal(field.slots(replaced), field.slots(rig(800)), "and keeps its settings")
+    connect(replaced, its_source)
+    at(SETTLED, function()
+      equal(shown(replaced).lights, 80, "and shows its level")
+    end)
+  end
 
   -- One lamp for every gauge --------------------------------------------------------------------------------------------
   local moved = rig(500)
