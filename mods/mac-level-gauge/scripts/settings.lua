@@ -132,7 +132,6 @@ local function fill(section, slots)
   for index = math.max(section.filters_count, 2), 1, -1 do
     section.clear_slot(index)
   end
-  section.active = true
   for index, slot in ipairs(slots) do
     local signal = slot.signal or { type = "virtual", name = MARKER }
     section.set_slot(index, {
@@ -176,6 +175,15 @@ function settings.write(entity, config)
       },
       band.custom and { count = pack_color(band.custom) } or nil,
     })
+  end
+end
+
+--- Keeps the settings off the wires, even while the combinator is switched on. That can take a few ticks to notice, or
+--- forever on a gauge that nobody sees.
+---@param entity LuaEntity
+function settings.silence(entity)
+  for _, section in ipairs(slots_of(entity).sections) do
+    section.active = false
   end
 end
 

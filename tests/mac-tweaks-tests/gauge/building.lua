@@ -93,6 +93,15 @@ return function(env)
   at(20, function()
     quiet.get_or_create_control_behavior().enabled = true
   end)
+  local most = 0
+  for tick = 21, 40 do
+    at(tick, function()
+      most = math.max(most, quiet_source.get_signal(IRON, RED))
+    end)
+  end
+  at(41, function()
+    equal(most, 500, "sends nothing, not even in the ticks after it is switched on")
+  end)
   at(SETTLED, function()
     equal(
       quiet.get_or_create_control_behavior().enabled,

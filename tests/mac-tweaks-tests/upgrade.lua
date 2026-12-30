@@ -79,5 +79,9 @@ return function(env)
       surface.find_entities_filtered({ name = "mac-level-gauge-power-upright" })
     equal(#lamps, 1, "the gauge has one hidden lamp")
     equal(lamps[1].always_on, true, "which draws power by day too")
+    local control = gauge.get_or_create_control_behavior() --[[@as LuaConstantCombinatorControlBehavior]]
+    for index, section in ipairs(control.sections) do
+      equal(section.active, false, "the gauge can't send its settings: section " .. index)
+    end
   end)
 end

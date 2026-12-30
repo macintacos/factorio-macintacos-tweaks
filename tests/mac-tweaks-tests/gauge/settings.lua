@@ -147,17 +147,11 @@ return function(env)
   local config = settings.defaults()
   local quality = prototypes.quality["uncommon"] and "uncommon" or "normal"
   config.signal = { type = "item", name = "iron-plate", quality = quality }
-  written.get_or_create_control_behavior().get_section(1).active = false
   settings.write(written, config)
   equal(
     field.config_of(written).signal.quality,
     quality,
     "keeps the quality of the signal"
-  )
-  equal(
-    written.get_or_create_control_behavior().get_section(1).active,
-    true,
-    "a section that somebody switched off comes back on"
   )
 
   -- The mod of the measured signal is removed ----------------------------------------------------------------------------

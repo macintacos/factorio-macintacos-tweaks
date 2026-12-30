@@ -106,7 +106,7 @@ end
 ---@return boolean is_moving display.animate has to be called every tick to show it
 function reading.update(record, tick)
   local control = record.control
-  -- The settings must never get onto the wires, whoever switched the combinator on.
+  -- It can't send anything, but it shouldn't look switched on either.
   if control.enabled then
     control.enabled = false
   end

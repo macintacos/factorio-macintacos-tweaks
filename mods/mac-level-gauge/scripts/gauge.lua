@@ -107,6 +107,7 @@ local function refresh(entity)
     config = settings.defaults()
     settings.write(entity, config)
   end
+  settings.silence(entity)
   local unit_number = entity.unit_number
   local record = storage.gauges[unit_number]
   if not record then
