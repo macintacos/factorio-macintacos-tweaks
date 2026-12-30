@@ -611,7 +611,7 @@ return function(env)
         false,
         "window: the colors to choose from open on a click"
       )
-      equal(panel.header.lines.amount.caption[3], "250", "window: measured amount")
+      equal(panel.header.lines.detail.caption[3], "250", "window: measured amount")
       equal(player.opened, player.gui.screen.mac_gauge, "the window can be closed with E")
     end)
     at(40 + index * 30, function()
@@ -637,7 +637,18 @@ return function(env)
       "mac-gauge.ghost",
       "a ghost can be set up too"
     )
+    equal(
+      panel.header.lines.detail.caption[1],
+      "mac-gauge.fix-ghost",
+      "window: says when a ghost's settings apply"
+    )
     ghost.destroy()
+    equal(
+      window_of(new).header.lines.detail.caption[1],
+      "mac-gauge.fix-signal",
+      "window: says what is missing"
+    )
+    player.opened = nil
   end)
 
   -- Levels in the window ----------------------------------------------------------------------------------------------

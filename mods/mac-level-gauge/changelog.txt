@@ -3,6 +3,8 @@ Version: 0.9.0
 Date: 2026-12-29
   Changes:
     - The level gauge is a mod of its own. Up to 0.8.0 it was part of Mac's Tweaks.
+    - While a gauge can't show a level, its window says what to do about it.
+    - The arrows that move a color are larger and side by side, and nothing in the window moves when a reading comes or goes.
 ---------------------------------------------------------------------------------------------------
 Version: 0.7.1
 Date: 2026-12-29

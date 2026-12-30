@@ -77,11 +77,13 @@ local function add_header(parent)
     direction = "horizontal",
   })
   header.style.horizontally_stretchable = true
-  header.style.padding = { 6, 12, 6, 12 }
+  header.style.padding = { 8, 12, 8, 12 }
+  -- Always room for both lines, so that nothing below moves when the reading comes or goes.
+  header.style.height = 60
   local lines = header.add({ type = "table", name = "lines", column_count = 2 })
   lines.style.vertical_align = "center"
   lines.style.horizontal_spacing = 8
-  lines.style.vertical_spacing = 2
+  lines.style.vertical_spacing = 4
   local dot = lines.add({ type = "flow", name = "dot" })
   dot.style.width = 16
   dot.style.horizontal_align = "center"
@@ -90,7 +92,7 @@ local function add_header(parent)
   dot.add({ type = "progressbar", name = "lit", value = 1, style = "mac_gauge_dot" })
   lines.add({ type = "label", name = "status" })
   lines.add({ type = "empty-widget" })
-  lines.add({ type = "label", name = "amount" })
+  lines.add({ type = "label", name = "detail" })
 end
 
 local function add_field(parent, name, field_tags, width, tooltip)
@@ -165,7 +167,7 @@ local function add_levels(parent)
   local rows = parent.add({ type = "table", name = "levels", column_count = 9 })
   rows.style.vertical_align = "center"
   rows.style.horizontal_spacing = 8
-  rows.style.vertical_spacing = 6
+  rows.style.vertical_spacing = 4
   rows.style.column_alignments[7] = "right"
   parent.add({
     type = "button",
@@ -183,8 +185,8 @@ function layout.build_rows(rows, count)
   rows.tags = { count = count }
   for band = count, 1, -1 do
     local move =
-      rows.add({ type = "flow", name = "move" .. band, direction = "vertical" })
-    move.style.vertical_spacing = 0
+      rows.add({ type = "flow", name = "move" .. band, direction = "horizontal" })
+    move.style.horizontal_spacing = 0
     for _, way in ipairs({ "up", "down" }) do
       move.add({
         type = "sprite-button",

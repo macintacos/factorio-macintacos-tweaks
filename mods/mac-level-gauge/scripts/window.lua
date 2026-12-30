@@ -17,7 +17,7 @@ local window = {}
 local DARK = { 0.1, 0.1, 0.1 }
 local VALID_FIELD, INVALID_FIELD = "textbox", "invalid_value_textfield"
 -- Sizes to work out how much of the screen the window needs, without the interface scale.
-local ROW_HEIGHT, CHOOSER_HEIGHT, SPARE_HEIGHT = 42, 232, 302
+local ROW_HEIGHT, CHOOSER_HEIGHT, SPARE_HEIGHT = 40, 232, 302
 
 local function frame_of(player)
   local frame = player.gui.screen[layout.FRAME]
@@ -94,8 +94,7 @@ function window.show_level(player, record)
   if not frame then
     return
   end
-  local header = frame.body.panel.header
-  local lines = header.lines
+  local lines = frame.body.panel.header.lines
   local status, amount = record and record.entity.custom_status, record and record.amount
   -- While the gauge shows something, the dot has the color of its pixels.
   local band = record and record.level and bands.at(record.config, record.level)
@@ -111,15 +110,13 @@ function window.show_level(player, record)
     lines.status.caption = record.level and { "mac-gauge.level-now", status.label }
       or status.label
   end
-  lines.amount.visible = amount ~= nil
-  if amount then
-    lines.amount.caption = {
-      "mac-gauge.amount-now",
-      name_of(record.config.signal),
-      numbers.with_commas(amount),
-    }
-  end
-  header.style.height = amount and 60 or 36
+  lines.detail.caption = amount
+      and {
+        "mac-gauge.amount-now",
+        name_of(record.config.signal),
+        numbers.with_commas(amount),
+      }
+    or { "mac-gauge.fix-" .. (status and record.status or "ghost") }
 end
 
 local function show_number(field, number, typing_in)

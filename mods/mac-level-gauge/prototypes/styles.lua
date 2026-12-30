@@ -46,13 +46,12 @@ for size, name in pairs({ [36] = "mac_gauge_swatch", [32] = "mac_gauge_small_swa
   add_color(name .. "_color", size - 8)
 end
 
--- Up and down share the height of a swatch.
 styles.mac_gauge_move_button = {
   type = "button_style",
-  parent = "mini_button",
-  width = 22,
-  height = 18,
-  invert_colors_of_picture_when_disabled = true,
+  parent = "tool_button",
+  width = 24,
+  minimal_width = 24,
+  padding = 0,
 }
 styles.mac_gauge_row_button =
   { type = "button_style", parent = "tool_button", size = 28, padding = 4 }
