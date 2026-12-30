@@ -3,6 +3,7 @@
 import math
 from collections import Counter
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import bpy
@@ -12,7 +13,7 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 from PIL import Image
 
-from mac_tweaks_art import outfall
+from mac_tweaks_art import gauge, outfall
 from mac_tweaks_art.gauge import Gauge
 from mac_tweaks_art.layout import DIRECTIONS, TILES, View
 from mac_tweaks_art.outfall import FALLS, Outfall
@@ -28,7 +29,7 @@ def shape(item: Any) -> tuple[str, bytes]:
 
 def set_up(options: str) -> tuple[Outfall, Studio]:
     """The outfall in front of the camera, for options of outfall.py."""
-    words = ["--out", "unused", "--passes", "unused", *options.split()]
+    words = ["--out", "unused", "--passes", "body", *options.split()]
     return outfall.set_up(outfall.parse_arguments(words))
 
 
@@ -94,3 +95,22 @@ def test_frames_of_a_wrong_size_are_refused(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="--px 128"):
         SheetWriter(tmp_path).save("body", [small])
     assert not list(tmp_path.iterdir()), "a sheet was written"
+
+
+@pytest.mark.parametrize("script", [gauge, outfall])
+def test_unknown_pass_is_refused_before_any_work(
+    script: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A typo in the last pass must not cost the renders of the ones before it."""
+    options = f"--out {tmp_path} --px 8 --samples 1 --passes body,shadwo"
+    monkeypatch.setattr("sys.argv", ["script", *options.split()])
+    with pytest.raises(SystemExit):
+        script.main()
+
+    message = capsys.readouterr().err
+    assert "'shadwo'" in message
+    assert "contact" in message, "the message doesn't list the passes there are"
+    assert not list(tmp_path.iterdir()), "a pass was rendered"

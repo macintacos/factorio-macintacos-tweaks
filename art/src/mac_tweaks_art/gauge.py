@@ -18,6 +18,7 @@ from mac_tweaks_art.layout import ROOT2, SPRITE_PIXELS, View
 from mac_tweaks_art.materials import Graph, Materials, plain, shared_materials, worn
 from mac_tweaks_art.studio import (
     Lighting,
+    RenderPass,
     Studio,
     argument_parser,
     reset_blender,
@@ -25,17 +26,20 @@ from mac_tweaks_art.studio import (
     view_of,
 )
 
-PASSES: Final = {
-    "main": Lighting.STUDIO,  # all of it, for the wreck
-    "body": Lighting.STUDIO,  # what stands still
-    "slider": Lighting.STUDIO,
-    "tag": Lighting.STUDIO,
-    "iconlit": Lighting.STUDIO,
-    "shadow": Lighting.SHADOW,
-    "contact": Lighting.CONTACT,
-    "rowlit": Lighting.DARK,  # the glow of one row of lights
-    "bulblit": Lighting.DARK,  # the glow of the warning lamp
-}
+
+class Pass(RenderPass):
+    """What can be rendered of the gauge."""
+
+    MAIN = "main", Lighting.STUDIO  # all of it, for the wreck
+    BODY = "body", Lighting.STUDIO  # what stands still
+    SLIDER = "slider", Lighting.STUDIO
+    TAG = "tag", Lighting.STUDIO
+    ICONLIT = "iconlit", Lighting.STUDIO
+    SHADOW = "shadow", Lighting.SHADOW
+    CONTACT = "contact", Lighting.CONTACT
+    ROWLIT = "rowlit", Lighting.DARK  # the glow of one row of lights
+    BULBLIT = "bulblit", Lighting.DARK  # the glow of the warning lamp
+
 
 GROUND: Final = -0.27
 RAIL_TOP: Final = 0.06
@@ -572,7 +576,7 @@ def _center(item: Object) -> Vector:
 
 def main() -> None:
     """Renders the passes that the command line asks for."""
-    args = argument_parser(__doc__).parse_args()
+    args = argument_parser(__doc__, Pass).parse_args()
     reset_blender()
     gauge = Gauge(view_of(args), icon=args.icon)
     studio = Studio(args)
@@ -581,9 +585,9 @@ def main() -> None:
 
     glow = _glow()
     glowing = {
-        "rowlit": gauge.rows[len(gauge.rows) // 2],
-        "bulblit": [gauge.bulb],
-        "iconlit": [gauge.bulb, *sum(gauge.rows[:4], [])],
+        Pass.ROWLIT: gauge.rows[len(gauge.rows) // 2],
+        Pass.BULBLIT: [gauge.bulb],
+        Pass.ICONLIT: [gauge.bulb, *sum(gauge.rows[:4], [])],
     }
     own = [item.data.materials[0] for item in gauge.meshes]
     loose = {"slider", "tag"}  # they move, so they get sprites of their own
@@ -592,17 +596,19 @@ def main() -> None:
     elif args.wreck:
         loose = {"tag"}
 
-    for name in args.passes.split(","):
-        studio.light(PASSES[name])
-        shadow = PASSES[name] in (Lighting.SHADOW, Lighting.CONTACT)
+    for current in args.passes:
+        studio.light(current.lighting)
+        shadow = current.lighting in (Lighting.SHADOW, Lighting.CONTACT)
         for item, material in zip(gauge.meshes, own, strict=True):
             part = item["part"]
-            alone = name in ("slider", "tag")
-            item.hide_render = item in lost or (part != name if alone else part in loose)
+            alone = current in (Pass.SLIDER, Pass.TAG)
+            item.hide_render = item in lost or (
+                part != current.value if alone else part in loose
+            )
             item.visible_camera = not shadow
-            lit = item in glowing.get(name, [])
+            lit = item in glowing.get(current, [])
             item.data.materials[0] = glow if lit else material
-        studio.render(args.out / f"{args.direction}-{name}.png")
+        studio.render(args.out / f"{args.direction}-{current.value}.png")
 
 
 if __name__ == "__main__":

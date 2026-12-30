@@ -25,6 +25,7 @@ from mac_tweaks_art.outfall_fluid import LAYER, Fluid
 from mac_tweaks_art.outfall_parts import Plan, Rocker
 from mac_tweaks_art.studio import (
     Lighting,
+    RenderPass,
     Studio,
     argument_parser,
     reset_blender,
@@ -32,21 +33,24 @@ from mac_tweaks_art.studio import (
     view_of,
 )
 
+
 # Everything but the machine itself gets a sheet of its own: the wheel goes on top of the
 # fluid, and the game tints the fluid and switches the lamps.
-PASSES: Final = {
-    "main": Lighting.STUDIO,  # all of it, for the wreck
-    "body": Lighting.STUDIO,  # what stands still
-    "moving": Lighting.STUDIO,
-    "fluid": Lighting.STUDIO,
-    "gloss": Lighting.STUDIO,  # what the fluid reflects
-    "shadow": Lighting.SHADOW,
-    "contact": Lighting.CONTACT,
-    "led": Lighting.DARK,  # the lamps
-    "lit": Lighting.DARK,  # what glowing fluid lights up
-}
-ANIMATED: Final = ("moving", "fluid", "gloss")
+class Pass(RenderPass):
+    """What can be rendered of the outfall."""
 
+    MAIN = "main", Lighting.STUDIO  # all of it, for the wreck
+    BODY = "body", Lighting.STUDIO  # what stands still
+    MOVING = "moving", Lighting.STUDIO
+    FLUID = "fluid", Lighting.STUDIO
+    GLOSS = "gloss", Lighting.STUDIO  # what the fluid reflects
+    SHADOW = "shadow", Lighting.SHADOW
+    CONTACT = "contact", Lighting.CONTACT
+    LED = "led", Lighting.DARK  # the lamps
+    LIT = "lit", Lighting.DARK  # what glowing fluid lights up
+
+
+ANIMATED: Final = (Pass.MOVING, Pass.FLUID, Pass.GLOSS)
 
 # How the parts come to lie in the wreck: a point, how far it moves, turns around it.
 FALLS: Final = {
@@ -303,40 +307,45 @@ class PassDresser:
         self._lamp = emission("lamp")
         self._glow = emission("hot", 5.0)
 
-    def dress(self, name: str) -> None:
+    def dress(self, current: Pass) -> None:
         """Dresses it for a pass."""
-        shadow = PASSES[name] in (Lighting.SHADOW, Lighting.CONTACT)
+        shadow = current.lighting in (Lighting.SHADOW, Lighting.CONTACT)
         for item, own in zip(self._outfall.meshes, self._own, strict=True):
             moving = item in self._outfall.moving
             fluid = item in self._outfall.fluid.objects
             # the wheel still shades the fluid that it is drawn on top of
-            above = moving and name in ("fluid", "gloss")
+            above = moving and current in (Pass.FLUID, Pass.GLOSS)
             item.hide_render = (
                 item["part"] in self._hidden
-                or (moving and name in ("body", "led", "lit"))
-                or (fluid and name in ("body", "moving", "led", "shadow", "contact"))
+                or (moving and current in (Pass.BODY, Pass.LED, Pass.LIT))
+                or (fluid and current in (Pass.BODY, Pass.MOVING, Pass.LED))
+                or (fluid and shadow)
             )
-            item.visible_camera = not (shadow or above or (fluid and name == "lit"))
-            item.data.materials[0] = self._material(name, own, moving=moving, fluid=fluid)
+            item.visible_camera = not (shadow or above or (fluid and current is Pass.LIT))
+            item.data.materials[0] = self._material(
+                current, own, moving=moving, fluid=fluid
+            )
 
-    def _material(self, name: str, own: Object, *, moving: bool, fluid: bool) -> Object:
-        match name:
-            case "fluid" | "gloss" if not fluid:
+    def _material(
+        self, current: Pass, own: Object, *, moving: bool, fluid: bool
+    ) -> Object:
+        match current:
+            case Pass.FLUID | Pass.GLOSS if not fluid:
                 return own if moving else self._cut_out
-            case "gloss":
+            case Pass.GLOSS:
                 return self._gloss
-            case "moving" if not moving:
+            case Pass.MOVING if not moving:
                 return self._cut_out
-            case "led":
+            case Pass.LED:
                 return self._lamp if own.name == "led" else self._cut_out
-            case "lit" if fluid:
+            case Pass.LIT if fluid:
                 return self._glow
         return own
 
 
 def parse_arguments(words: Sequence[str] | None = None) -> argparse.Namespace:
     """Reads the command line, or these words instead."""
-    parser = argument_parser(__doc__)
+    parser = argument_parser(__doc__, Pass)
     parser.add_argument(
         "--frames",
         type=parse_frames,
@@ -380,17 +389,17 @@ def main() -> None:
     dresser = PassDresser(outfall, hidden)
 
     border = tuple(float(v) for v in args.border.split(",")) if args.border else None
-    for name in args.passes.split(","):
-        studio.light(PASSES[name])
-        dresser.dress(name)
-        if name in ANIMATED:  # only the part of the frame that changes
-            changing = outfall.moving if name == "moving" else outfall.fluid.objects
+    for current in args.passes:
+        studio.light(current.lighting)
+        dresser.dress(current)
+        if current in ANIMATED:  # only the part of the frame that changes
+            changing = outfall.moving if current is Pass.MOVING else outfall.fluid.objects
             studio.crop(studio.extent(changing))
         else:
             studio.crop(border)
-        for frame in args.frames if name in ANIMATED else [0]:
+        for frame in args.frames if current in ANIMATED else [0]:
             outfall.move_to(frame)
-            studio.render(args.out / f"{args.direction}-{name}-{frame:02d}.png")
+            studio.render(args.out / f"{args.direction}-{current.value}-{frame:02d}.png")
 
 
 if __name__ == "__main__":

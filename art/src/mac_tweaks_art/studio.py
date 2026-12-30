@@ -3,8 +3,9 @@
 import argparse
 import math
 from enum import Enum, auto
+from functools import partial
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Self
 
 import bpy
 from mathutils import Vector
@@ -15,12 +16,58 @@ RGB = tuple[float, float, float]
 Object = Any
 
 
-def argument_parser(description: str | None) -> argparse.ArgumentParser:
-    """The options that every model script takes."""
+class Lighting(Enum):
+    """What a pass is lit by."""
+
+    STUDIO = auto()  # everything, for the machine itself
+    SHADOW = auto()  # one sun, of which only the shadow is kept
+    CONTACT = auto()  # an even sky, of which only the shade under the machine is kept
+    DARK = auto()  # nothing, for what glows
+
+
+class RenderPass(Enum):
+    """A picture that a model script can take, by its name on the command line.
+
+    Each script lists its own as members: `BODY = "body", Lighting.STUDIO`.
+
+    Attributes:
+        lighting: What it is lit by.
+    """
+
+    lighting: Lighting
+
+    def __new__(cls, name: str, lighting: Lighting) -> Self:
+        """Makes the name the value, so that a pass can be looked up by it."""
+        member = object.__new__(cls)
+        member._value_ = name
+        member.lighting = lighting
+        return member
+
+
+def _parse_passes(text: str, passes: type[RenderPass]) -> list[RenderPass]:
+    """Reads a `--passes` argument: names with commas between them."""
+    names = [item.value for item in passes]
+    for name in text.split(","):
+        if name not in names:
+            raise argparse.ArgumentTypeError(
+                f"no pass is called {name!r}, only {', '.join(names)}"
+            )
+    return [passes(name) for name in text.split(",")]
+
+
+def argument_parser(
+    description: str | None, passes: type[RenderPass]
+) -> argparse.ArgumentParser:
+    """The options that every model script takes, for one that has these passes."""
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--out", type=Path, required=True, help="folder for the frames")
     parser.add_argument("--direction", choices=DIRECTIONS, default="north")
-    parser.add_argument("--passes", required=True, help="with commas between them")
+    parser.add_argument(
+        "--passes",
+        type=partial(_parse_passes, passes=passes),
+        required=True,
+        help="with commas between them",
+    )
     parser.add_argument("--px", type=int, default=128, help="pixels per tile")
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--threads", type=int, default=3)
@@ -39,15 +86,6 @@ def view_of(args: argparse.Namespace) -> View:
 def turn(args: argparse.Namespace) -> float:
     """The angle that the options ask for, in radians."""
     return math.radians(turn_of(args.direction) if args.angle is None else args.angle)
-
-
-class Lighting(Enum):
-    """What a pass is lit by."""
-
-    STUDIO = auto()  # everything, for the machine itself
-    SHADOW = auto()  # one sun, of which only the shadow is kept
-    CONTACT = auto()  # an even sky, of which only the shade under the machine is kept
-    DARK = auto()  # nothing, for what glows
 
 
 # A dark warm room with a big softbox up left and a rusty glow from below, so that metal
