@@ -10,6 +10,7 @@
     "? mac-core",
     "? mac-level-gauge",
     "? mac-offshore-outfall",
-    "? mac-crafting-tabs"
+    "? mac-crafting-tabs",
+    "? mac-tweaks-test-blueprints"
   ]
 }
