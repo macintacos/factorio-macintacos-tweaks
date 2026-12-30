@@ -1,0 +1,51 @@
+# The globals Factorio adds to Lua, for selene. emmylua_check knows their types from .types/.
+name: factorio
+globals:
+  # Lua 5.2
+  bit32:
+    any: true
+  # Every stage
+  defines:
+    any: true
+  log:
+    args:
+      - type: any
+  mods:
+    any: true
+  serpent:
+    any: true
+  settings:
+    any: true
+  table.deepcopy:
+    args:
+      - type: any
+  table_size:
+    args:
+      - type: any
+  util:
+    any: true
+  # Prototype stage
+  circuit_connector_definitions:
+    any: true
+  data:
+    any: true
+  default_circuit_wire_max_distance:
+    any: true
+  pipecoverspictures:
+    args: []
+  universal_connector_template:
+    any: true
+  # Runtime stage
+  game:
+    any: true
+  helpers:
+    any: true
+  prototypes:
+    any: true
+  rendering:
+    any: true
+  script:
+    any: true
+  storage:
+    property: full-write
+    any: true

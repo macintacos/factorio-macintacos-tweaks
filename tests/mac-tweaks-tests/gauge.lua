@@ -676,8 +676,8 @@ return function(env)
     local function levels()
       local list = {}
       for index, band in ipairs(config_of(edited).bands) do
-        list[index] = band.from
-          .. (band.custom and " custom" or " " .. (band.signal.name:gsub("signal%-", "")))
+        local name = band.custom and "custom" or tostring(band.signal.name)
+        list[index] = band.from .. " " .. name:gsub("signal%-", "")
       end
       return table.concat(list, ", ")
     end

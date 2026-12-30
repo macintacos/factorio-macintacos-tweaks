@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/EmmyLuaLs/emmylua-analyzer-rust/refs/heads/main/crates/emmylua_code_analysis/resources/schema.json",
+  "runtime": {
+    "version": "Lua5.2"
+  },
+  "workspace": {
+    "library": [
+      ".types"
+    ],
+    "ignoreDir": [
+      ".types",
+      "dist"
+    ],
+    "moduleMap": [
+      {
+        "pattern": "^mods\\.(mac-[a-z-]+)\\.(.*)$",
+        "replace": "__${1}__.${2}"
+      },
+      {
+        "pattern": "^tests\\.mac-tweaks-tests\\.(.*)$",
+        "replace": "__mac-tweaks-tests__.${1}"
+      }
+    ]
+  },
+  "diagnostics": {
+    "disable": [
+      "unnecessary-if",
+      "need-check-nil"
+    ],
+    "globals": [
+      "universal_connector_template"
+    ]
+  }
+}

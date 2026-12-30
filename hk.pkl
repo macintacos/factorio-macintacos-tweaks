@@ -1,0 +1,97 @@
+amends "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Config.pkl"
+
+import "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Builtins.pkl"
+
+// Keep the amends/import version in lockstep with the `hk` version in mise.toml,
+// and only pin a version mise can actually install (`mise ls-remote hk`).
+//
+// Two mappings keep the mise tasks single-purpose:
+//   mise run format -> the `fix` hook   -> `formatters` (write mode)
+//   mise run lint   -> the `check` hook -> `linters` (read-only rule checks)
+// The `pre-commit` hook runs BOTH, so every commit stays formatted and clean.
+//
+// Step keys use a uniform `Language(Action)  [[builtins.tool]]` scheme,
+// column-aligned on the bracket tag, so hk's per-run output reads consistently.
+
+// Strings to paste into the game, exactly as it exported them.
+local blueprints = List("blueprints/*.txt")
+
+// Formatters — rewrite files into canonical form.
+local formatters = new Mapping<String, Step> {
+  ["Lua(Format)       [[builtins.stylua]]"] = Builtins.stylua
+  ["Python(Format)    [[builtins.ruff_format]]"] = (Builtins.ruff_format) {
+    check_diff = "uv run ruff format --quiet --force-exclude --diff {{ files }}"
+    fix = "uv run ruff format --quiet --force-exclude {{ files }}"
+  }
+  ["Shell(Format)     [[builtins.shfmt]]"] = Builtins.shfmt
+
+  // rumdl owns Markdown — one tool for both lint and format. The format step runs
+  // `rumdl fmt` (applies fixes, formatter exit codes — won't fail the commit on
+  // leftover lint).
+  ["Markdown(Format)  [[builtins.rumdl_format]]"] = Builtins.rumdl_format
+  ["YAML(Format)      [[builtins.yamlfmt]]"] = Builtins.yamlfmt
+  ["TOML(Format)      [[builtins.taplo_format]]"] = Builtins.taplo_format
+  ["Pkl(Format)       [[builtins.pkl_format]]"] = Builtins.pkl_format
+  // Factorio's changelogs and locale files have no formatter, and the changelog parser
+  // rejects trailing spaces.
+  ["Text(Newline)     [[builtins.newlines]]"] = (Builtins.newlines) { exclude = blueprints }
+  ["Text(Whitespace)  [[builtins.trailing_whitespace]]"] = (Builtins.trailing_whitespace) {
+    exclude = blueprints
+  }
+}
+
+// Linters — check rules without rewriting.
+local linters = new Mapping<String, Step> {
+  ["Lua(Lint)         [[builtins.selene]]"] = Builtins.selene
+  // emmylua_check checks the whole workspace, so no {{ files }}; the glob only decides
+  // whether it runs. It prints `Check finished` to stderr on a pass, which hk would
+  // show, so its output is replayed only on failure.
+  ["Lua(Type)         [[emmylua_check]]"] = new Step {
+    glob = List("**/*.lua", ".emmyrc.json")
+    check =
+      #"out=$(emmylua_check --warnings-as-errors . 2>&1) || { printf '%s\n' "$out" >&2; exit 1; }"#
+  }
+
+  ["Shell(Lint)       [[builtins.shellcheck]]"] = Builtins.shellcheck
+
+  // Same tool, read-only lint: `rumdl check` reports violations (exit 1);
+  // pre-commit autofixes via the builtin's `rumdl check --fix`. Config: .rumdl.toml.
+  ["Markdown(Lint)    [[builtins.rumdl]]"] = (Builtins.rumdl) {
+    check_diff = null
+    check_after_diff = false
+  }
+  ["TOML(Lint)        [[builtins.taplo]]"] = Builtins.taplo
+
+  // pkl lints by evaluating the file (`pkl eval`), which resolves the remote
+  // amends/import package (cached after first run).
+  ["Pkl(Lint)         [[builtins.pkl]]"] = Builtins.pkl
+
+  // Check-only: typos would rewrite identifiers it misreads.
+  ["Text(Spelling)    [[builtins.typos]]"] = (Builtins.typos) {
+    check = "typos --force-exclude {{ files }}"
+    check_diff = null
+    fix = null
+  }
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps = new Mapping<String, Step> {
+      ...formatters
+      ...linters
+    }
+  }
+
+  // `mise run format` — formatters only, in write mode.
+  ["fix"] {
+    fix = true
+    steps = formatters
+  }
+
+  // `mise run lint` — linters only (rule checks); read-only.
+  ["check"] {
+    steps = linters
+  }
+}

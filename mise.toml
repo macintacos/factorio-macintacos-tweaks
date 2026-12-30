@@ -33,8 +33,6 @@ taplo                 = "latest" # TOML format + lint (config in taplo.toml)
 shfmt                 = "latest" # Shell format
 shellcheck            = "latest" # Shell lint
 typos                 = "latest" # Spell check (config in typos.toml)
-actionlint            = "latest" # Public repositories only: GitHub Actions workflows
-zizmor                = "latest" # Public repositories only: GitHub Actions workflows
 
 # (Re)register git hooks whenever tools are installed or updated.
 [hooks]

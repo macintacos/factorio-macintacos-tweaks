@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Run every check: lint, then the tests in Factorio"
+#MISE depends=["lint", "test"]
+
+set -euo pipefail
+
+# Reaching here means every task in `depends` passed.
+echo "preflight: all checks passed"

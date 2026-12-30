@@ -1,0 +1,2 @@
+# Tasks source scripts/factorio.sh, and hk may check them without it.
+external-sources=true

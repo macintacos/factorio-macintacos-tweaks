@@ -1,0 +1,3 @@
+# Factorio runs Lua 5.2, but selene is built without it. factorio.yml adds what the mods use of it.
+std     = "lua51+factorio"
+exclude = [".types/**", "dist/**"]

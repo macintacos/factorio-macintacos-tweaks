@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Install the tools and git hooks, and turn Factorio's API files into types"
+
+set -euo pipefail
+source scripts/factorio.sh
+
+mise install
+
+docs="$FACTORIO_DATA/../doc-html"
+if [ ! -f "$docs/runtime-api.json" ]; then
+	echo "No API files at $docs. Set FACTORIO_DATA to the data folder of the game." >&2
+	exit 1
+fi
+
+rm -rf .types
+mise x -- fmtk luals-addon --docs "$docs/runtime-api.json" --protos "$docs/prototype-api.json" .types
+# So that require("__base__.prototypes...") resolves as it does in the game.
+mkdir -p .types/__base__
+ln -s "$FACTORIO_DATA/base/prototypes" .types/__base__/prototypes

@@ -1,0 +1,14 @@
+[default]
+locale = "en-us"
+# Blueprints are one long base64 line.
+extend-ignore-re = ["[A-Za-z0-9+/=]{100,}"]
+
+# Names from Factorio's API, which is in British English.
+[default.extend-identifiers]
+LocalisedString                  = "LocalisedString"
+localised_name                   = "localised_name"
+placeable_position_visualization = "placeable_position_visualization"
+working_visualisations           = "working_visualisations"
+
+[files]
+extend-exclude = ["blueprints/*.txt", "*.lock"]

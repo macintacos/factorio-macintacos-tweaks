@@ -3,5 +3,5 @@ dist/
 # Factorio's API as Lua types, from `mise run setup`.
 .types/
 __pycache__/
-.venv/
+.venv
 *.log
