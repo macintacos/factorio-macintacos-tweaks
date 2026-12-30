@@ -1,14 +1,12 @@
 -- Tests of which gauges are kept up to date: those on somebody's screen.
 
 local make_field = require("__mac-tweaks-tests__.gauge.field")
-local IRON = { type = "item", name = "iron-plate" }
--- Enough time for the slider to settle after a change.
-local SETTLED = 260
 
 return function(env)
   local check, equal, at, surface, player =
     env.check, env.equal, env.at, env.surface, env.player
   local field = make_field(env)
+  local IRON, SETTLED = field.IRON, field.SETTLED
   local rig, fill, power_at, shown, status =
     field.rig, field.fill, field.power_at, field.shown, field.status
   local FIELD, FAR_AWAY = player.position, { -230, -230 }

@@ -6,13 +6,11 @@ local settings = require("__mac-level-gauge__.scripts.settings")
 
 local RED = defines.wire_connector_id.circuit_red
 local GREEN = defines.wire_connector_id.circuit_green
-local IRON = { type = "item", name = "iron-plate" }
--- Enough time for the slider to settle after a change.
-local SETTLED = 260
 
 return function(env)
   local check, equal, at = env.check, env.equal, env.at
   local field = make_field(env)
+  local IRON, SETTLED = field.IRON, field.SETTLED
   local rig, source, connect, fill, reload, shown, status =
     field.rig,
     field.source,

@@ -3,8 +3,6 @@
 local make_field = require("__mac-tweaks-tests__.gauge.field")
 local settings = require("__mac-level-gauge__.scripts.settings")
 
-local IRON = { type = "item", name = "iron-plate" }
-
 return function(env)
   local equal, at, surface, player = env.equal, env.at, env.surface, env.player
   local field = make_field(env)
@@ -71,7 +69,7 @@ return function(env)
     position = { 285.5, 47.5 },
     force = "player",
   })
-  fill(ghost_combinator, 1, 1, IRON, 88)
+  fill(ghost_combinator, 1, 1, field.IRON, 88)
   ghost_combinator.copy_settings(original, player)
   local covered = gauge_at({ 276.5, 40 })
   stack.build_blueprint({

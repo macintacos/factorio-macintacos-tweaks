@@ -6,6 +6,8 @@ local settings = require("__mac-level-gauge__.scripts.settings")
 local GAUGE = "mac-level-gauge"
 local RED = defines.wire_connector_id.circuit_red
 local IRON = { type = "item", name = "iron-plate" }
+-- Enough time for the slider to settle after a change.
+local SETTLED = 260
 -- One number for red, green and blue.
 local CUSTOM = 18 * 65536 + 52 * 256 + 86
 
@@ -198,6 +200,8 @@ return function(env)
   end
 
   return {
+    IRON = IRON,
+    SETTLED = SETTLED,
     rig = rig,
     gauge_at = gauge_at,
     source = source,
