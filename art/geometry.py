@@ -127,6 +127,8 @@ class Model:
         self.materials = materials
         self.meshes: list[Object] = []
         self.dice = random.Random(11)
+        # Every layer is rendered on its own, and all of them need the same dents.
+        noise.seed_set(11)
         self._pristine = pristine
         self._part = ""
         self.root = self._link(bpy.data.objects.new("root", None))
