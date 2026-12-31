@@ -1,5 +1,5 @@
--- Which way a gauge stands. Flipping a gauge moves its lamp and its terminals to the other end, but it always fills upwards
--- or to the right.
+-- Which way a gauge stands, and which way it fills. Flipping a gauge moves its lamp and its terminals to the other end, but
+-- which end is the full one is a setting.
 
 local facing = {}
 
@@ -27,11 +27,15 @@ function facing.is_lying(entity)
     or entity.direction == defines.direction.west
 end
 
---- The end that the lights reach when the gauge is full: the top or the right one.
+--- The end that the lights reach when the gauge is full: the top or the right one, unless the settings turn it around.
 ---@param entity LuaEntity
+---@param config GaugeConfig
 ---@return GaugeSide
-function facing.full_end(entity)
-  return facing.is_lying(entity) and "east" or "north"
+function facing.full_end(entity, config)
+  if facing.is_lying(entity) then
+    return config.is_reversed and "west" or "east"
+  end
+  return config.is_reversed and "south" or "north"
 end
 
 return facing

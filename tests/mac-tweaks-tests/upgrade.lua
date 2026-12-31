@@ -6,6 +6,8 @@
 --   x = 2    without a latch
 --   x = 8.5  the gauge, at 100 of 400
 
+local settings = require("__mac-level-gauge__.scripts.settings")
+
 local A = { type = "virtual", name = "signal-A" }
 local RED = defines.wire_connector_id.circuit_red
 
@@ -65,6 +67,8 @@ return function(env)
   at(300, function()
     local label = gauge.custom_status and gauge.custom_status.label
     equal(label and label[3], "25", "the gauge shows the same level")
+    local config = settings.read(gauge --[[@as LuaEntity]]) --[[@as GaugeConfig]]
+    equal(config.is_reversed, false, "the gauge fills the same way")
     for _, mod in pairs({ "mac-offshore-outfall", "mac-level-gauge" }) do
       check(#rendering.get_all_objects(mod) > 0, mod .. " draws something")
       for _, object in pairs(rendering.get_all_objects(mod)) do

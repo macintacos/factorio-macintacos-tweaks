@@ -10,7 +10,7 @@ local layout = {}
 layout.FRAME = "mac_gauge"
 --- The colors of a mix, in the order of their rows.
 layout.CHANNELS = { "r", "g", "b" }
---- The ends of the scale, from the top down.
+--- The ends of the scale, in the order of their rows.
 layout.ENDS = { "full", "empty" }
 layout.SWATCH, layout.SMALL_SWATCH = "mac_gauge_swatch", "mac_gauge_small_swatch"
 
@@ -18,7 +18,7 @@ local CHANNEL_SLIDERS = { r = "red_slider", g = "green_slider", b = "blue_slider
 -- How much taller the window is with the picture above the settings instead of beside them.
 local VIEW_HEIGHT = 132
 -- The height of a row of the levels, of the colors to choose from, and of the window without either.
-local ROW_HEIGHT, CHOOSER_HEIGHT, SPARE_HEIGHT = 40, 232, 302
+local ROW_HEIGHT, CHOOSER_HEIGHT, SPARE_HEIGHT = 40, 232, 330
 -- What the window needs around the part that scrolls.
 local FIXED_HEIGHT = 140
 
@@ -147,6 +147,24 @@ local function add_reading(parent)
   end
 end
 
+-- The usual way is on the left of the switch, where it starts.
+local function add_fill(parent, is_lying)
+  local usual, other = is_lying and "right" or "up", is_lying and "left" or "down"
+  local tooltip = { "mac-gauge.fill-tooltip" }
+  local row = parent.add({ type = "flow", name = "fill", direction = "horizontal" })
+  row.style.vertical_align = "center"
+  row.style.horizontal_spacing = 12
+  row.add({ type = "label", caption = { "mac-gauge.fill" }, tooltip = tooltip })
+  row.add({
+    type = "switch",
+    name = "way",
+    left_label_caption = { "mac-gauge.fill-" .. usual },
+    right_label_caption = { "mac-gauge.fill-" .. other },
+    tooltip = tooltip,
+    tags = tags("fill"),
+  })
+end
+
 local function add_swatch(parent, name, style, element_tags, tooltip)
   local button = parent.add({
     type = "button",
@@ -184,7 +202,7 @@ local function add_levels(parent)
   })
 end
 
---- Fills the table of levels with empty rows, from the top down like the gauge itself.
+--- Fills the table of levels with empty rows, from the highest level down.
 ---@param rows LuaGuiElement
 ---@param count integer
 function layout.build_rows(rows, count)
@@ -372,6 +390,7 @@ function layout.build(player, entity)
   content.style.padding = 12
   content.style.vertical_spacing = 8
   add_reading(content)
+  add_fill(content, is_lying)
   content.add({ type = "line" })
   add_levels(content)
   add_chooser(content)

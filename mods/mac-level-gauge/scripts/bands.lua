@@ -13,7 +13,7 @@ end
 
 --- The band whose color shows at a level: the highest threshold it has reached. Nil below all of them.
 ---@param config GaugeConfig
----@param level number 0 at the bottom of the scale, 1 at the top
+---@param level number 0 where the gauge is empty, 1 where it is full
 ---@return integer? index
 function bands.at(config, level)
   local best = nil

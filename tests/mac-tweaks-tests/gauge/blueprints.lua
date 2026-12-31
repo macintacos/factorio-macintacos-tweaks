@@ -20,6 +20,9 @@ local function describe(config)
   local parts = {
     ("%s %s from %d to %d"):format(signal.type, signal.name, config.empty, config.full),
   }
+  if config.is_reversed then
+    parts[#parts + 1] = "reversed"
+  end
   for _, band in ipairs(config.bands) do
     parts[#parts + 1] = ("%s %d%%"):format(band.signal and band.signal.name, band.from)
   end

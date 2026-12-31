@@ -239,6 +239,8 @@ local function show(player, view, keeps_text)
       or { "mac-gauge.in-effect", util.format_number(config[name]) }
   end
 
+  content.fill.way.switch_state = config.is_reversed and "right" or "left"
+
   local chosen = edit.still_chosen(chooser.tags, config)
   if not chosen then
     chooser.tags = {}
@@ -278,6 +280,7 @@ local HOW = {
   [defines.events.on_gui_value_changed] = "slid",
   [defines.events.on_gui_elem_changed] = "picked",
   [defines.events.on_gui_confirmed] = "confirmed",
+  [defines.events.on_gui_switch_state_changed] = "switched",
 }
 
 -- What the player just did, or nil if it changes nothing. That includes typing something that isn't a number.
@@ -303,6 +306,8 @@ local function request_of(event)
     request.number = element.slider_value
   elseif how == "picked" then
     request.signal = element.elem_value
+  elseif how == "switched" then
+    request.is_reversed = element.switch_state == "right"
   end
   return request
 end

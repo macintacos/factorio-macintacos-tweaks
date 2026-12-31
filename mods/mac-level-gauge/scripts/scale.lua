@@ -1,9 +1,9 @@
--- The scale of a gauge, from the amount at its bottom to the one at its top.
+-- The scale of a gauge, from the amount at which it is empty to the one at which it is full.
 
 local scale = {}
 
---- Where an amount sits on the scale: 0 at the bottom, 1 at the top, and beyond that if it is off the scale. Nil if there
---- is nothing to measure or the scale has no length.
+--- Where an amount sits on the scale: 0 where the gauge is empty, 1 where it is full, and beyond that if it is off the
+--- scale. Nil if there is nothing to measure or the scale has no length.
 ---@param config GaugeConfig
 ---@param amount number
 ---@return number?

@@ -22,6 +22,8 @@ How to build things. [`tokens.md`](tokens.md) names the style for each part.
 - **Changes apply at once**, without a button to confirm them.
 - **Label on the left, control on the right**, in a table, so that the controls line up.
 - **Show what a number means** next to where it is set: "70 %" and "from 700".
+- **A choice between two named options is a switch** with both names beside it, as in the
+  game's selector combinator. The default is on the left.
 - **Open what is rarely needed on a click.** The colors to choose from only open when
   somebody clicks a swatch.
 - **Gray out what has no effect** together with its label, as the game does with a
@@ -52,6 +54,8 @@ How to build things. [`tokens.md`](tokens.md) names the style for each part.
 
 - **Every movement shows a state.** The outfall's wheel turns as fast as the fluid flows,
   and the gauge's arrows run in the direction of the level.
+- **Flipping the gauge turns the building around, not what it shows.** That is why the
+  direction in which it fills is a setting in its window.
 - **Keep the game's colors for lamps:** green for running, amber for waiting, red for
   stopped.
 - **Light and shadow come from the same side as in the game**, and the building stays

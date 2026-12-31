@@ -256,6 +256,42 @@ return function(env)
     check(now.arrow_offsets[1] > now.arrow_offsets[2], "arrows that run upwards for it")
   end)
 
+  -- Filling the other way round -----------------------------------------------------------------------------------------
+  for name, direction in pairs(defines.direction) do
+    if direction % 4 == 0 then
+      local reversed, its_source = rig(200, 0, 1000, direction)
+      local config = field.config_of(reversed)
+      config.is_reversed = true
+      settings.write(reversed, config)
+      reload(reversed)
+      at(SETTLED, function()
+        local now = shown(reversed)
+        equal(now.lights, 20, name .. ", reversed: lights")
+        equal(now.color, "red", name .. ", reversed: color")
+        check(math.abs(now.slider - 0.8) < 0.005, name .. ", reversed: slider")
+        check(
+          math.abs(now.lit_from - 0.8) < 0.001 and math.abs(now.lit_to - 1) < 0.001,
+          name .. ", reversed: is lit from the other end"
+        )
+        equal(
+          table.concat(now.tag_levels, " "),
+          "100 70 30",
+          name .. ", reversed: the tags are where the levels start"
+        )
+        equal(now.lamp_end, name, name .. ", reversed: the lamp stays where it is")
+      end)
+      for step = 1, 40 do
+        at(SETTLED + step * 5, function()
+          fill(its_source, 1, 1, IRON, 200 + step * 5)
+        end)
+      end
+      at(SETTLED + 190, function()
+        local offsets = shown(reversed).arrow_offsets
+        check(offsets[1] > offsets[2], name .. ", reversed: arrows towards the full end")
+      end)
+    end
+  end
+
   -- Names of levels -----------------------------------------------------------------------------------------------------
   for starts, names in pairs({
     ["0 30 70"] = "low half-full high",

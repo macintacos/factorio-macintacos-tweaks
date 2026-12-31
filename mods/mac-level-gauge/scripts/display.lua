@@ -122,7 +122,7 @@ function display.draw(entity, config, old)
     entity = entity,
     config = config,
     lamp_end = facing.lamp_end(entity),
-    full_end = facing.full_end(entity),
+    full_end = facing.full_end(entity, config),
     parts = drawn,
     tints = tints,
     is_moving = old ~= nil and old.is_moving,

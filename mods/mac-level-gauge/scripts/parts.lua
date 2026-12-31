@@ -15,6 +15,8 @@ local parts = {}
 local ROWS, LIGHTS = constants.rows, constants.lights_per_row
 local PITCH = constants.scale_length / ROWS
 local PREFIX = constants.entity .. "-"
+-- The slider and the lights look the same on a gauge that was turned around, so there is one set for either way to stand.
+local DISPLAYS = { north = "north", south = "north", east = "east", west = "east" }
 -- The same layer as the body, so that a player who walks in front of the gauge is in front of all of it.
 local LAYER = "object"
 local LAMP_SPEED = 0.22
@@ -74,7 +76,7 @@ end
 ---@return string name
 ---@return { [1]: number, [2]: number } offset
 function parts.place_slider(full_end, position)
-  return place(full_end, full_end .. "-slider", scale_along(position))
+  return place(full_end, DISPLAYS[full_end] .. "-slider", scale_along(position))
 end
 
 --- Name and offset of the glow of the lamp.
@@ -86,13 +88,16 @@ function parts.place_lamp(lamp_end, part)
   return place(lamp_end, lamp_end .. "-" .. part, 0)
 end
 
-local function row_along(index)
-  return (index - constants.drawn_row) * PITCH
+-- Rows count from the empty end. The row on the sprite has another number when that is at the top or on the right.
+local function row_along(full_end, index)
+  local is_reversed = full_end ~= DISPLAYS[full_end]
+  local drawn_row = is_reversed and ROWS + 1 - constants.drawn_row or constants.drawn_row
+  return (index - drawn_row) * PITCH
 end
 
 -- Worked out once, because the lights change all the time: ROW_NAMES[full_end][has_arrows][index][lit]
 local ROW_NAMES = {}
-for _, full_end in pairs({ "north", "east" }) do
+for full_end, stand in pairs(DISPLAYS) do
   ROW_NAMES[full_end] = {}
   for has_arrows, part in pairs({ [false] = "glow", [true] = "arrow" }) do
     local rows = {}
@@ -100,7 +105,7 @@ for _, full_end in pairs({ "north", "east" }) do
       rows[index] = {}
       for lit = 1, LIGHTS do
         rows[index][lit] =
-          place(full_end, full_end .. "-" .. part .. lit, row_along(index))
+          place(full_end, stand .. "-" .. part .. lit, row_along(full_end, index))
       end
     end
     ROW_NAMES[full_end][has_arrows] = rows
@@ -180,7 +185,7 @@ end
 ---@param position number of the slider
 ---@return GaugeParts
 function parts.draw(entity, config, position)
-  local lamp_end, full_end = facing.lamp_end(entity), facing.full_end(entity)
+  local lamp_end, full_end = facing.lamp_end(entity), facing.full_end(entity, config)
   local all, rows = {}, {}
   local function add(object)
     all[#all + 1] = object
@@ -188,7 +193,8 @@ function parts.draw(entity, config, position)
   end
 
   for index = 1, ROWS do
-    local name, at = place(full_end, full_end .. "-glow1", row_along(index))
+    local name, at =
+      place(full_end, DISPLAYS[full_end] .. "-glow1", row_along(full_end, index))
     rows[index] = add(draw_glow(entity, name, at))
   end
   for _, band in ipairs(config.signal and config.bands or {}) do

@@ -152,6 +152,36 @@ return function(env)
     "keeps the quality of the signal"
   )
 
+  equal(field.config_of(written).is_reversed, false, "fills upwards at first")
+  config.is_reversed = true
+  settings.write(written, config)
+  equal(field.config_of(written).is_reversed, true, "keeps which way it fills")
+  equal(field.config_of(written).empty, 0, "and the amount in front of that")
+  config.signal, config.empty = nil, -5
+  settings.write(written, config)
+  equal(
+    slots(written),
+    "signal-info=1000 - signal-white=-5 signal-info=1 signal-red=0 - signal-yellow=30 - signal-green=70 -",
+    "without a signal to measure, some other one keeps the marker apart"
+  )
+  local without_signal = field.config_of(written)
+  equal(without_signal.is_reversed, true, "keeps which way it fills without a signal")
+  equal(without_signal.signal, nil, "and doesn't take the other one for it")
+  equal(without_signal.empty, -5, "and keeps the amount without a signal")
+  -- A formula in a blueprint replaces every number that is the same as its parameter.
+  fill(written, 2, 2, { type = "virtual", name = "signal-info" }, 0)
+  equal(field.config_of(written).is_reversed, true, "whatever number is with the marker")
+  config.is_reversed = false
+  settings.write(written, config)
+  equal(field.config_of(written).is_reversed, false, "can be turned back")
+  config.bands = { { custom = { r = 1, g = 0, b = 0 }, from = 40 } }
+  settings.write(written, config)
+  equal(
+    slots(written),
+    "signal-info=1000 - signal-info=-5 - signal-white=40 signal-info=" .. 255 * 65536,
+    "a custom color without a signal keeps its marker apart too"
+  )
+
   -- The mod of the measured signal is removed ----------------------------------------------------------------------------
   local orphan = rig(500)
   fill(orphan, 4, 1, { type = "virtual", name = "signal-cyan" }, 42)
