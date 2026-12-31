@@ -1,7 +1,7 @@
 """What the models, the fluid simulation and the pack scripts agree on.
 
-Lengths are in tiles. In a model, +Y points into the water (or to the full end of the
-gauge) and +Z is up.
+Lengths are in tiles. In a model, +Y points into the water (or to the lamp of the gauge)
+and +Z is up.
 """
 
 import math
