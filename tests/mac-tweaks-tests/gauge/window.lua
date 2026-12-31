@@ -56,6 +56,17 @@ return function(env)
         "mac-gauge.level-now",
         "window: level at the moment"
       )
+      equal(content.fill.way.switch_state, "left", "window: fills the usual way")
+      equal(
+        content.fill.way.left_label_caption[1],
+        index == 1 and "mac-gauge.fill-up" or "mac-gauge.fill-right",
+        "window: says which way that is"
+      )
+      equal(
+        content.fill.way.right_label_caption[1],
+        index == 1 and "mac-gauge.fill-down" or "mac-gauge.fill-left",
+        "window: and what the other way is"
+      )
       equal(player.opened, player.gui.screen.mac_gauge, "the window can be closed with E")
     end)
     at(40 + index * 30, function()
@@ -180,6 +191,8 @@ return function(env)
         element.slider_value = value
       elseif name == "pick" then
         element.elem_value = value
+      elseif name == "switch" then
+        element.switch_state = value
       end
       local events = {
         click = defines.events.on_gui_click,
@@ -187,6 +200,7 @@ return function(env)
         slide = defines.events.on_gui_value_changed,
         enter = defines.events.on_gui_confirmed,
         pick = defines.events.on_gui_elem_changed,
+        switch = defines.events.on_gui_switch_state_changed,
       }
       handlers[events[name]]({
         name = events[name],
@@ -374,6 +388,15 @@ return function(env)
     send("text", rows.from1, "150")
     send("enter", rows.from3)
     equal(config_of(edited).bands[3].from, 100, "no more than 100%")
+
+    local way = content.fill.way
+    send("switch", way, "right")
+    equal(config_of(edited).is_reversed, true, "the switch turns the fill around")
+    local usual = config_of(edited)
+    usual.is_reversed = false
+    settings.write(edited, usual)
+    handlers[defines.events.on_blueprint_settings_pasted]({ entity = edited })
+    equal(way.switch_state, "left", "the switch follows a change from elsewhere")
 
     local measured, same = content.reading.measured, content.chooser.same.signal
     send("pick", measured, { type = "item", name = "copper-plate" })

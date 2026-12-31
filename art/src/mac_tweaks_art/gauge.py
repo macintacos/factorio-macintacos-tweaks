@@ -1,7 +1,8 @@
 """Models and renders the level gauge, pass by pass.
 
 It is a display of square lights in a rack, with a slider that rides along it and a
-warning lamp on top. +Y is the full end. Facing east the rack lies on its side.
+warning lamp at one end, which +Y points to. Facing east or west the rack lies on its
+side.
 """
 
 import math
@@ -69,7 +70,7 @@ class Plan:
 
     @property
     def full(self) -> float:
-        """The top of the scale; the bottom is as far below the middle."""
+        """The end of the scale by the lamp; the other end is as far from the middle."""
         return 1.25 - self.cut
 
     @property
@@ -156,7 +157,7 @@ class Gauge:
     Attributes:
         root: The object that all others hang from.
         meshes: Everything that can be seen.
-        rows: The lights, row by row from the bottom.
+        rows: The lights, row by row from the foot.
         bulb: The warning lamp.
     """
 
@@ -300,7 +301,7 @@ class Gauge:
         return rows
 
     def _build_foot(self) -> None:
-        """A plate for the label, and louvers on the slope that faces the viewer."""
+        """A plate for the label, and louvers at the end, or on one side when lying."""
         model, foot = self._model, self._foot
         model.begin("frame")
         model.box(

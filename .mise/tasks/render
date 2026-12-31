@@ -79,10 +79,11 @@ def outfall_jobs(work: Path) -> list[list[Command]]:
 
 def gauge_jobs(work: Path) -> list[list[Command]]:
     """Render the level gauge."""
-    body = (
-        "--px 128 --samples 48 --threads 4"
-        " --passes body,shadow,contact,slider,tag,rowlit,bulblit"
-    )
+    size = "--px 128 --samples 48 --threads 4"
+    passes = "body,shadow,contact,tag,bulblit"
+    # South and west reuse the display of north and east, which looks the same turned by
+    # 180 degrees.
+    with_display = f"{passes},slider,rowlit"
     wreck = "--px 128 --samples 32 --threads 2 --wreck --passes main,contact"
     icon = (
         "--px 256 --samples 20 --threads 3 --icon --angle 322 --pitch 52"
@@ -90,9 +91,14 @@ def gauge_jobs(work: Path) -> list[list[Command]]:
     )
     out = work / "gauge"
     per_direction: list[list[Command]] = []
-    for direction in ("north", "east"):
+    for direction, chosen in (
+        ("north", with_display),
+        ("east", with_display),
+        ("south", passes),
+        ("west", passes),
+    ):
         per_direction += [
-            [blender("gauge", out, direction, body)],
+            [blender("gauge", out, direction, f"{size} --passes {chosen}")],
             [blender("gauge", out / "rem", direction, wreck)],
         ]
     return [*per_direction, [blender("gauge", out / "icon", "north", icon)]]

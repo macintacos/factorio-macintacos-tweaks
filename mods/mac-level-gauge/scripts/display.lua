@@ -21,11 +21,14 @@ local CLOSE = 0.011
 local SLIDER_STEP = 0.0015
 -- A row that comes on sparkles for a moment. In ticks.
 local SPARKLE = 4
--- A new color, and the flash on filling up, climb the display row by row.
+-- A new color, and the flash on filling up, climb the display row by row, from the empty end.
 local TICKS_PER_ROW = 1.5
 local FLASH_LENGTH = 10
--- Once the flash has reached the top, the relief valve lets off some steam.
+-- Once the flash has reached the full end, the relief valve lets off some steam.
 local PUFFS, PUFF_EVERY = 6, 4
+-- Where the valve is on the model, see _build_wiring in art/src/mac_tweaks_art/gauge.py.
+local UPRIGHT_VALVE = { along = 1.785, across = 0.33, up = 0.145 }
+local LYING_VALVE = { along = -1.40, across = 0.315, up = 0.115 }
 -- While the level rises or falls, arrows run through the lit rows in that direction. They move on by one row every few
 -- frames, see art/src/mac_tweaks_art/pack_gauge.py. Otherwise the lights twinkle a little, each row in its own time.
 local FRAMES_PER_ROW, ARROW_SPEED = 4, 0.5
@@ -47,7 +50,8 @@ local TWINKLE_SPEED, TWINKLE_OFFSET = 0.22, 11
 ---@class GaugeDisplay
 ---@field entity LuaEntity
 ---@field config GaugeConfig
----@field facing GaugeFacing
+---@field lamp_end GaugeSide
+---@field full_end GaugeSide
 ---@field parts GaugeParts
 ---@field tints table<integer, GaugeTint> by level
 ---@field is_moving boolean display.animate has to be called every tick
@@ -117,7 +121,8 @@ function display.draw(entity, config, old)
   return {
     entity = entity,
     config = config,
-    facing = facing.of(entity),
+    lamp_end = facing.lamp_end(entity),
+    full_end = facing.full_end(entity, config),
     parts = drawn,
     tints = tints,
     is_moving = old ~= nil and old.is_moving,
@@ -157,7 +162,7 @@ local function show_lamp(shown)
   lamp.visible, light.visible = band ~= nil, band ~= nil
   if band then
     local part = band == lowest_band(shown.config) and "alarm" or "lamp"
-    lamp.animation = parts.place(shown.facing, part, 0)
+    lamp.animation = parts.place_lamp(shown.lamp_end, part)
     lamp.color = shown.config.bands[band].color
     light.color = shown.config.bands[band].color
   end
@@ -189,7 +194,7 @@ local function show_row(shown, index)
   end
 
   local wave = shown.wave
-  local name = parts.row_name(shown.facing, wave ~= 0, index, lit)
+  local name = parts.row_name(shown.full_end, wave ~= 0, index, lit)
   if row.name ~= name then
     row.name = name
     object.animation = name
@@ -249,7 +254,7 @@ end
 
 --- Lets arrows run through the lights.
 ---@param shown GaugeDisplay
----@param wave -1|0|1 upwards for 1, downwards for -1, none for 0
+---@param wave -1|0|1 towards the full end for 1, away from it for -1, none for 0
 function display.set_wave(shown, wave)
   if shown.wave ~= wave then
     shown.wave = wave
@@ -257,7 +262,7 @@ function display.set_wave(shown, wave)
   end
 end
 
---- Lights a gauge that was drawn from scratch the way it was before. Otherwise its colors would climb up from the bottom
+--- Lights a gauge that was drawn from scratch the way it was before. Otherwise its colors would climb from the empty end
 --- again with every change to its settings, and it would stay dark while somebody drags a slider.
 ---@param shown GaugeDisplay
 ---@param old GaugeDisplay
@@ -276,7 +281,7 @@ end
 ---@param shown GaugeDisplay
 local function show_slider(shown)
   local slider = shown.parts.slider
-  local name, at = parts.place(shown.facing, "slider", parts.along(shown.position))
+  local name, at = parts.place_slider(shown.full_end, shown.position)
   if shown.slider_name ~= name then
     shown.slider_name = name
     slider.sprite = name
@@ -407,16 +412,17 @@ end
 ---@param shown GaugeDisplay
 local function let_off_steam(shown)
   local position = shown.entity.position
-  -- Where the valve is on the model, see art/src/mac_tweaks_art/gauge.py.
-  local valve = shown.facing == "north" and parts.offset("north", 1.93, 0.33)
-    or parts.offset("east", -1.40, 0.2)
+  local valve = parts.offset(
+    shown.lamp_end,
+    facing.is_lying(shown.entity) and LYING_VALVE or UPRIGHT_VALVE
+  )
   shown.entity.surface.create_trivial_smoke({
     name = constants.steam,
     position = { position.x + valve[1], position.y + valve[2] },
   })
 end
 
--- The flash is a window of a few rows that moves up. Only the rows at its two ends change.
+-- The flash is a window of a few rows that moves towards the full end. Only the rows at its two ends change.
 ---@param shown GaugeDisplay
 ---@param tick uint32
 ---@return boolean

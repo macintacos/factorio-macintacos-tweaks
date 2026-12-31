@@ -12,7 +12,7 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter
 
 from mac_tweaks_art.grade import grade, halve
-from mac_tweaks_art.layout import FRAMES, SPRITE_PIXELS
+from mac_tweaks_art.layout import DIRECTIONS, FRAMES, SPRITE_PIXELS
 from mac_tweaks_art.sheets import (
     Array,
     SheetWriter,
@@ -106,7 +106,7 @@ def turning_lamp(light: Array) -> list[Image.Image]:
 
 
 def pack_direction(sheets: SheetWriter, frames: Path, name: str) -> None:
-    """Packs the sheets of one direction."""
+    """Packs what looks different in every direction."""
 
     def rendered(layer: str) -> Image.Image:
         return open_picture(frames / f"{name}-{layer}.png")
@@ -115,16 +115,18 @@ def pack_direction(sheets: SheetWriter, frames: Path, name: str) -> None:
     contact = contact_shade(halve(rendered("contact")))
     sheets.save(f"{name}-body", [grade(rendered("body"))])
     sheets.save(f"{name}-shadow", [shadow(cast, contact)])
-    sheets.save(f"{name}-slider", [grade(rendered("slider"))])
     sheets.save(f"{name}-tag", [grade(rendered("tag"))])
 
     bulb = light_of(halve(rendered("bulblit")))
-    for layer, images in (
-        ("pixels", lights(halve(rendered("rowlit")), name)),
-        ("lamp", steady_lamp(bulb)),
-        ("alarm", turning_lamp(bulb)),
-    ):
+    for layer, images in (("lamp", steady_lamp(bulb)), ("alarm", turning_lamp(bulb))):
         sheets.save(f"{name}-{layer}", images, bright(images, 7))
+
+
+def pack_display(sheets: SheetWriter, frames: Path, name: str) -> None:
+    """Packs what looks the same turned by 180 degrees."""
+    sheets.save(f"{name}-slider", [grade(open_picture(frames / f"{name}-slider.png"))])
+    images = lights(halve(open_picture(frames / f"{name}-rowlit.png")), name)
+    sheets.save(f"{name}-pixels", images, bright(images, 7))
 
 
 def wreck(frames: Path, direction: str) -> Image.Image:
@@ -159,11 +161,12 @@ def main() -> None:
 
     mod = args.mods / "mac-level-gauge"
     sheets = SheetWriter(mod / "graphics")
-    for direction in ("north", "east"):
+    for direction in DIRECTIONS:
         pack_direction(sheets, args.frames, direction)
-    # the gauge looks the same turned by 180 degrees
-    wrecks = [wreck(args.frames / "rem", d) for d in ("north", "east")]
-    sheets.save("remnants", wrecks * 2, line=1)
+    for direction in ("north", "east"):
+        pack_display(sheets, args.frames, direction)
+    wrecks = [wreck(args.frames / "rem", direction) for direction in DIRECTIONS]
+    sheets.save("remnants", wrecks, line=1)
     sheets.write_lua(
         mod / "prototypes" / "sprites.lua", "art/src/mac_tweaks_art/pack_gauge.py"
     )

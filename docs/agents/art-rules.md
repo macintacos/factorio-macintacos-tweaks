@@ -24,7 +24,11 @@ uv run --no-sync python -m mac_tweaks_art.gauge --out <folder> --direction north
 
 - **Only render again when the picture is meant to change.** The sprites in the repository
   are the artwork, not a build product. They are older than the fixed seed of the dents
-  and than Blender 5, so every new render differs a little from them.
+  and than Blender 5, so every new render differs a little from them. Only the pictures of
+  the gauge that start with `south-` or `west-`, and its `remnants.png`, are newer.
+- **To change only some pictures,** render, then restore the others from git. A pack
+  script writes the whole `sprites.lua`, so keep the old entries of what you restored
+  there too.
 - **Look at the sprites before you commit them,** and show them to the person you work
   for. No test covers how they look.
 - **Commit `graphics/` and `sprites.lua` together.** The sizes in one belong to the
@@ -35,7 +39,10 @@ uv run --no-sync python -m mac_tweaks_art.gauge --out <folder> --direction north
   - `scripts/display.lua` of the gauge repeats how fast its arrows move, and where its
     valve is, for the steam (`_build_wiring` in `gauge.py`).
   - `scripts/parts.lua` of the gauge repeats where its lamp is, for the light (`LAMP_Y` in
-    `gauge.py`).
+    `gauge.py`), and where the plate on its foot is, for the icon of the signal
+    (`_build_foot` in `gauge.py`).
+  - `prototypes/graphics.lua` of the gauge repeats where its terminals are in each
+    direction, for the wires (`_build_wiring` in `gauge.py`).
   - `prototypes/graphics.lua` of the outfall repeats the size of its reflection
     (`reflection` in `pack.py`).
 
@@ -49,10 +56,11 @@ render. Right now the next render also changes these:
 
 - **The wreck of the outfall:** its wheel, pinion and beam lie tilted, not flat.
 - **The icon of the outfall, and the thumbnail:** its water reaches the lip of the chute.
-- **The first line of both `sprites.lua`:** it names the script that wrote the file by its
-  path in the package.
+- **The first line of the outfall's `sprites.lua`:** it names the script that wrote the
+  file by its path in the package.
 
-When you add a fix like that, add it to the list. When you commit new sprites, clear it.
+When you add a fix like that, add it to the list. When you commit new sprites, remove what
+they cover.
 
 When only the code should change, prove that the pictures stay the same:
 

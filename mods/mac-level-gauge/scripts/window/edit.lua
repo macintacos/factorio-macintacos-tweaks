@@ -13,9 +13,10 @@ local edit = {}
 ---@field band? integer the level it belongs to
 ---@field entry? integer the ready-made color it stands for, by its place in the palette
 ---@field channel? "r"|"g"|"b"
----@field how "clicked"|"typed"|"slid"|"picked"|"confirmed"
+---@field how "clicked"|"typed"|"slid"|"picked"|"switched"|"confirmed"
 ---@field number? number what was typed or slid to
 ---@field signal? SignalID what was picked
+---@field is_reversed? boolean what the fill direction was switched to
 
 -- Adds a level above the one at index, with a color that suits its place. Returns its index.
 local function add_level(config, index)
@@ -194,6 +195,8 @@ function edit.apply(config, request, chosen)
     return BUTTONS[request.action](config, request, chosen)
   elseif request.how == "picked" then
     return chosen, SIGNALS[request.action](config, request.signal, chosen)
+  elseif request.how == "switched" then
+    config.is_reversed = request.is_reversed
   end
   return chosen
 end

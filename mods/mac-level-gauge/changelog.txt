@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.10.0
+Date: 2026-12-30
+  Features:
+    - You can flip a gauge before and after you build it, which moves its terminals and its lamp to the other ends.
+    - Added the fill direction to the window: an upright gauge can also fill from top to bottom, and a lying one from right to left.
+  Changes:
+    - Some gauges in existing saves now have their terminals and their lamp at the other ends, because they were built facing south or west. Their wires stay connected, and they fill as before. To move them back, flip the gauge.
+---------------------------------------------------------------------------------------------------
 Version: 0.9.1
 Date: 2026-12-30
   Bugfixes:

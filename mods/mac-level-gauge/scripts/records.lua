@@ -27,7 +27,7 @@ local LOOK_EVERY = 10
 ---@field is_powered boolean
 ---@field is_shown boolean false when everything has to be shown anew
 ---@field amount? int
----@field level? number 0 at the bottom of the scale, 1 at the top
+---@field level? number 0 where the gauge is empty, 1 where it is full
 ---@field status? string what the status line says, to tell when it changes
 ---@field readings integer since the trend was last checked
 ---@field trend_level? number the level at that time

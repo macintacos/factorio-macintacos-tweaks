@@ -1,11 +1,13 @@
 -- Settings of a gauge, and how they are kept in the slots of its combinator.
 --
---   section 1    measured signal = amount at the top of the scale
---   section 2    measured signal = amount at the bottom of the scale
+--   section 1    measured signal = amount at which the gauge is full
+--   section 2    measured signal = amount at which it is empty; then, if it fills to the left or down, the marker, with
+--                any number
 --   section 3+   one for each level, up to ten: color signal = percentage from which this color shows;
 --                then, for a custom color, the marker = red * 65536 + green * 256 + blue, which counts instead
 --
--- Every section has its first slot filled, with the marker where there is no signal.
+-- Every section has its first slot filled: where there is no signal, with the marker, or with signal-white if the marker is
+-- in the second slot.
 
 local signals = require("__mac-core__.scripts.signals")
 local constants = require("__mac-level-gauge__.constants")
@@ -22,12 +24,13 @@ local settings = {}
 
 ---@class GaugeConfig
 ---@field signal? SignalID the measured signal
----@field empty number the amount at the bottom of the scale
----@field full number the amount at the top
+---@field empty number the amount at which the gauge is empty
+---@field full number the amount at which it is full
+---@field is_reversed boolean it fills to the left or down, instead of to the right or up
 ---@field bands GaugeBand[]
 
 local MARKER = constants.marker
-local CUSTOM = { type = "virtual", name = "signal-white" }
+local STAND_IN = { type = "virtual", name = "signal-white" }
 local FIRST_BAND = 3
 -- The ends of the scale, unless somebody sets other ones.
 local EMPTY, FULL = 0, 1000
@@ -66,6 +69,7 @@ function settings.defaults()
     signal = nil,
     empty = EMPTY,
     full = FULL,
+    is_reversed = false,
     bands = {
       { signal = { type = "virtual", name = "signal-red" }, from = 0 },
       { signal = { type = "virtual", name = "signal-yellow" }, from = 30 },
@@ -105,9 +109,16 @@ function settings.read(entity)
   end
   local signal, full = read_slot(control.get_section(1), 1)
   local _, empty = read_slot(control.get_section(2), 1)
-  -- The game empties the slots of a signal whose mod is gone, and its amounts go with it.
-  local config =
-    { signal = signal, empty = empty or EMPTY, full = full or FULL, bands = {} }
+  -- Only whether the marker is there, because a parameter of a blueprint may replace its number.
+  local _, marker_count = read_slot(control.get_section(2), 2)
+  local config = {
+    signal = signal,
+    -- The game empties the slots of a signal whose mod is gone, and its amounts go with it.
+    empty = empty or EMPTY,
+    full = full or FULL,
+    is_reversed = marker_count ~= nil,
+    bands = {},
+  }
   for index = FIRST_BAND, math.min(control.sections_count, FIRST_BAND + constants.max_levels - 1) do
     local section = control.get_section(index)
     local color_signal, from = read_slot(section, 1)
@@ -128,7 +139,10 @@ local function fill(section, slots)
     section.clear_slot(index)
   end
   for index, slot in ipairs(slots) do
-    local signal = slot.signal or { type = "virtual", name = MARKER }
+    -- A section can't hold the marker twice, so the first of two slots without a signal gets another one.
+    local signal = slot.signal
+      or (index < #slots and STAND_IN)
+      or { type = "virtual", name = MARKER }
     section.set_slot(index, {
       value = {
         type = signal.type or "item",
@@ -158,17 +172,13 @@ function settings.write(entity, config)
     control.get_section(1),
     { { signal = config.signal, count = signals.to_amount(config.full) } }
   )
-  fill(
-    control.get_section(2),
-    { { signal = config.signal, count = signals.to_amount(config.empty) } }
-  )
+  fill(control.get_section(2), {
+    { signal = config.signal, count = signals.to_amount(config.empty) },
+    config.is_reversed and { count = 1 } or nil,
+  })
   for index, band in ipairs(config.bands) do
-    -- A section can't hold the marker twice, so a custom color has some other signal in front of it.
     fill(control.get_section(FIRST_BAND + index - 1), {
-      {
-        signal = band.signal or (band.custom and CUSTOM),
-        count = band.from,
-      },
+      { signal = band.signal, count = band.from },
       band.custom and { count = pack_color(band.custom) } or nil,
     })
   end

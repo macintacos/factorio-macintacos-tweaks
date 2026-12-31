@@ -10,9 +10,15 @@ repository.
 </p>
 
 - It takes up one by four tiles. It stands upright, or lies on its side if you rotate it
-  before you place it, and always fills upwards or to the right.
-- Connect a red or green wire to the two terminals, at the foot of an upright gauge and
-  next to the lamp of a lying one. If you connect both, the gauge adds them together.
+  before you place it.
+- It fills upwards or to the right. **Fill direction** in its window reverses that.
+- Connect a red or green wire to the two terminals: at the end without the lamp on an
+  upright gauge, and next to the lamp on a lying one. If you connect both colors, the
+  gauge adds them together.
+- Flip an upright gauge vertically, or a lying one horizontally, to turn it around. That
+  moves the lamp and the terminals to the other ends, before or after you place it.
+  Rotating a gauge that is already placed does the same. Neither changes which way it
+  fills.
 - The display has 100 large pixels, one for every percent. The brass slider rides along at
   the level, and the small tags on the rail mark where your levels start.
 - While the level rises or falls, arrows run through the pixels in that direction.
@@ -32,12 +38,14 @@ repository.
 
 - The top of the window says what the gauge shows, and how much of the signal is in the
   circuit network. If the gauge can't show anything, it says what to do about it.
-- **Reading** is the signal to measure, and the amounts at the top and the bottom of the
-  scale. **Empty at** can be negative, for a wire that carries what is still missing. It
+- **Reading** is the signal to measure, and the amounts at which the gauge is full and
+  empty. **Empty at** can be negative, for a wire that carries what is still missing. It
   can also be higher than **Full at**, to count backwards.
-- **Levels** are the colors, from the top of the gauge down. The whole gauge takes the
-  color of the highest level it has reached, and stays dark below all of them. Names like
-  "Half full" come from the part of the scale that a level covers.
+- **Fill direction** switches an upright gauge between filling from bottom to top and from
+  top to bottom, and a lying one between left to right and right to left.
+- **Levels** are the colors, from the highest level down. The whole gauge takes the color
+  of the highest level it has reached, and stays dark below all of them. Names like "Half
+  full" come from the part of the scale that a level covers.
 - **Add level** puts a new one where there is the most room, and the plus in a row adds
   one right above it. A gauge has one to ten levels.
 - The arrows move a color up or down. To move a level, drag its slider or type a new

@@ -137,18 +137,19 @@ return function(env)
   local mined = rig(500)
   at(SETTLED, function()
     equal(turned.direction, defines.direction.south, "turns around in place")
-    equal(shown(turned).facing, "north", "still reads upwards after turning")
+    equal(shown(turned).lamp_end, "south", "its lamp turns with it")
+    equal(shown(turned).is_lying, false, "stays upright when it turns around")
     check(math.abs(shown(turned).slider - 0.2) < 0.005, "slider after turning")
-    equal(shown(lying).facing, "east", "lies on its side")
+    equal(shown(lying).is_lying, true, "lies on its side")
     equal(shown(lying).lights, 50, "lights of a lying gauge")
     for _, gauge in pairs({ lying, turned }) do
       local now = shown(gauge)
       equal(
         table.concat(now.tag_levels, " "),
         "0 30 70",
-        now.facing .. ": the tags are where the levels start"
+        now.lamp_end .. ": the tags are where the levels start"
       )
-      equal(now.icon, "item/iron-plate", now.facing .. ": shows the signal in alt mode")
+      equal(now.icon, "item/iron-plate", now.lamp_end .. ": shows the signal in alt mode")
     end
     check(math.abs(shown(lying).slider - 0.5) < 0.005, "slider of a lying gauge")
     equal(status(cloned), "mac-gauge.no-wire", "a clone keeps the settings")
@@ -162,6 +163,58 @@ return function(env)
       "nothing is left of a mined gauge"
     )
   end)
+
+  -- Flipping ------------------------------------------------------------------------------------------------------------
+  for name, case in pairs({
+    ["upright, vertically"] = { from = "north", to = "south", horizontal = false },
+    ["upright, horizontally"] = { from = "north", to = "north", horizontal = true },
+    ["lying, horizontally"] = { from = "east", to = "west", horizontal = true },
+    ["lying, vertically"] = { from = "east", to = "east", horizontal = false },
+  }) do
+    local flipped = rig(400, 0, 1000, defines.direction[case.from])
+    at(SETTLED, function()
+      equal(shown(flipped).lamp_end, case.from, name .. ": before the flip")
+      flipped.flip({ horizontal = case.horizontal, by_player = player })
+      local now = shown(flipped)
+      equal(flipped.direction, defines.direction[case.to], name .. ": the way it faces")
+      equal(now.lamp_end, case.to, name .. ": where its lamp is")
+      equal(now.lights, 40, name .. ": stays lit")
+      check(math.abs(now.lit_from) < 0.001, name .. ": still fills from the same end")
+    end)
+  end
+
+  -- After the flips above, because undo takes back the player's newest step.
+  local returned = rig(400)
+  at(SETTLED + 10, function()
+    returned.flip({ horizontal = false, by_player = player })
+    equal(shown(returned).lamp_end, "south", "its lamp turns with a flip")
+  end)
+  at(SETTLED + 12, function()
+    check(player.undo_redo_stack.undo(), "there is a flip to undo")
+  end)
+  at(SETTLED + 14, function()
+    equal(returned.direction, defines.direction.north, "undo turns the gauge back")
+    equal(shown(returned).lamp_end, "north", "its lamp turns back with it")
+    check(player.undo_redo_stack.redo(), "there is a flip to redo")
+  end)
+  at(SETTLED + 16, function()
+    equal(returned.direction, defines.direction.south, "redo turns the gauge again")
+    equal(shown(returned).lamp_end, "south", "its lamp turns again with it")
+  end)
+
+  -- Where the glow of the lamp is on the sprites, from the shifts in prototypes/sprites.lua.
+  for name, glow in pairs({
+    north = { -0.03, -1.63 },
+    east = { 1.56, -0.13 },
+    south = { 0.03, 1.39 },
+    west = { -1.56, -0.13 },
+  }) do
+    local light = shown(rig(500, 0, 1000, defines.direction[name])).light_at
+    check(
+      math.abs(light[1] - glow[1]) < 0.06 and math.abs(light[2] - glow[2]) < 0.06,
+      name .. ": the light comes from the lamp"
+    )
+  end
 
   -- Another mod removed the clone before the gauge heard of it.
   local gone = source({ 280.5, 50 })
@@ -226,7 +279,7 @@ return function(env)
   end)
 
   -- Wreck ---------------------------------------------------------------------------------------------------------------
-  for index, facing in ipairs({ "north", "east" }) do
+  for index, facing in ipairs({ "north", "east", "south", "west" }) do
     local area = { { 290 + index * 10, 45 }, { 299 + index * 10, 55 } }
     local position = { 295 + index * 10, 50 }
     surface
