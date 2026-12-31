@@ -7,7 +7,7 @@ combinators shows how full the station is.
 ![A station for iron ore with a level gauge above its combinators](station.jpg)
 
 To place one, copy the text of a file and use **Import string** in the game. The station
-then asks for the item or fluid and the train limit, and works out all amounts from that.
+then asks for the item or fluid and the train limit, and works out all amounts itself.
 
 | File | Station |
 | --- | --- |
