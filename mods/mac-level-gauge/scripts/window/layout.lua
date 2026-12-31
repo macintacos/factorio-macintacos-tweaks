@@ -54,7 +54,7 @@ local function add_title_bar(frame)
 end
 
 local function add_view(parent, player, entity)
-  local is_lying = facing.of(entity) == "east"
+  local is_lying = facing.is_lying(entity)
   local holder = parent.add({ type = "frame", style = "inside_deep_frame" })
   local position = entity.position
   local camera = holder.add({
@@ -331,7 +331,7 @@ end
 ---@param entity LuaEntity
 ---@return LuaGuiElement frame
 function layout.build(player, entity)
-  local is_lying = facing.of(entity) == "east"
+  local is_lying = facing.is_lying(entity)
   local frame = player.gui.screen.add({
     type = "frame",
     name = layout.FRAME,

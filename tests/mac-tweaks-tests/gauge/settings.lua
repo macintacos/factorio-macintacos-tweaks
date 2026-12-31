@@ -52,7 +52,7 @@ return function(env)
     "still sends nothing after a blueprint"
   )
   at(5, function()
-    equal(shown(revived).facing, "east", "a turned blueprint gives a lying gauge")
+    equal(shown(revived).is_lying, true, "a turned blueprint gives a lying gauge")
     equal(shown(revived).tags, 2, "a threshold without a color is left out")
   end)
 

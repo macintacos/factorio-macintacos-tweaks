@@ -119,7 +119,8 @@ return function(env)
     -- Sprites with a number at the end are drawn that many steps further up.
     local function level_of(object, name)
       local offset, copy = object.target.offset, tonumber(name:match("%-(%d+)$")) or 0
-      local along = name:find("-east-", 1, true) and (offset.x or offset[1])
+      local is_lying = name:find("-east-", 1, true) or name:find("-west-", 1, true)
+      local along = is_lying and (offset.x or offset[1])
         or copy * 0.32 + 0.01 - (offset.y or offset[2])
       return along / 2.5 + 0.5
     end
@@ -131,11 +132,15 @@ return function(env)
           or ""
         local lights = name:match("%-glow(%d)") or name:match("%-arrow(%d)")
         if lights then
-          result.facing = name:find("-east-", 1, true) and "east" or "north"
+          result.is_lying = name:find("-east-", 1, true) ~= nil
           if object.visible then
+            -- The part of the display that is lit: 0 is at the bottom or on the left, 1 at the top or on the right.
+            local edge = level_of(object, name)
+            result.lit_from = math.min(result.lit_from or 1, edge)
+            result.lit_to = math.max(result.lit_to or 0, edge + 1 / 20)
             result.lights = result.lights + tonumber(lights)
             result.arrows = name:find("-arrow", 1, true) ~= nil
-            -- The rows start one after the other, from the bottom or from the top.
+            -- The rows start one after the other, from the empty end or from the full one.
             result.arrow_offsets = result.arrow_offsets or {}
             table.insert(result.arrow_offsets, object.animation_offset)
             local c = object.color --[[@as GaugeColor]]
@@ -151,11 +156,15 @@ return function(env)
           result.tag_levels[result.tags] = math.floor(level_of(object, name) * 100 + 0.5)
         elseif object.only_in_alt_mode then
           result.icon = name
+        elseif object.type == "light" then
+          local offset = object.target.offset
+          result.light_at = { offset.x or offset[1], offset.y or offset[2] }
         elseif name:find("-lamp", 1, true) or name:find("-alarm", 1, true) then
           result.lamp = object.visible
               and (name:find("-alarm", 1, true) and "alarm" or "lamp")
             or "off"
           result.lamp_color = name_of_color(object.color)
+          result.lamp_end = name:match("%-(%a+)%-lamp") or name:match("%-(%a+)%-alarm")
         end
       end
     end

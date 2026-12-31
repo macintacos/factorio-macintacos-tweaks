@@ -14,7 +14,7 @@ local NO_POWER = defines.entity_status.no_power
 ---@param record GaugeRecord
 function power.connect(record)
   local entity, lamp = record.entity, record.power
-  local name = NAMES[facing.of(entity)]
+  local name = facing.is_lying(entity) and NAMES.lying or NAMES.upright
   if lamp and lamp.valid then
     if lamp.name == name then
       lamp.teleport(entity.position)
@@ -52,14 +52,14 @@ end
 ---@param entity LuaEntity
 ---@return boolean
 function power.is_lamp(entity)
-  return entity.name == NAMES.north or entity.name == NAMES.east
+  return entity.name == NAMES.upright or entity.name == NAMES.lying
 end
 
 --- Removes the lamps of all gauges.
 function power.clear()
   for _, surface in pairs(game.surfaces) do
     for _, lamp in
-      pairs(surface.find_entities_filtered({ name = { NAMES.north, NAMES.east } }))
+      pairs(surface.find_entities_filtered({ name = { NAMES.upright, NAMES.lying } }))
     do
       lamp.destroy()
     end

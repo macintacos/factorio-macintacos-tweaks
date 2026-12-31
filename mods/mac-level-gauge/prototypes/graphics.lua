@@ -8,18 +8,15 @@ local graphics = { icon = PATH .. "icon.png" }
 
 local sheet = sprites.sheets(PATH, sheets, "extra-high")
 
-local function body(facing)
-  return {
+graphics.sprites = {}
+for _, facing in pairs({ "north", "east", "south", "west" }) do
+  graphics.sprites[facing] = {
     layers = {
       sheet(facing .. "-body"),
       sheet(facing .. "-shadow", { draw_as_shadow = true }),
     },
   }
 end
-
--- The gauge always reads upwards or to the right, whichever way it was turned.
-local upright, lying = body("north"), body("east")
-graphics.sprites = { north = upright, east = lying, south = upright, west = lying }
 
 local function wire_points(red, green)
   local ground = { 0.55, 0.45 }
@@ -31,9 +28,13 @@ local function wire_points(red, green)
     },
   }
 end
-local upright_points = wire_points({ 0.345, 1.455 }, { -0.345, 1.455 })
-local lying_points = wire_points({ 1.80, -0.585 }, { 1.80, 0.10 })
-graphics.wire_points = { upright_points, lying_points, upright_points, lying_points }
+-- For a gauge that faces north, east, south and west.
+graphics.wire_points = {
+  wire_points({ 0.345, 1.455 }, { -0.345, 1.455 }),
+  wire_points({ 1.80, -0.585 }, { 1.80, 0.10 }),
+  wire_points({ -0.345, -1.975 }, { 0.345, -1.975 }),
+  wire_points({ -1.80, 0.10 }, { -1.80, -0.585 }),
+}
 
 -- What the script draws on top of the entity.
 graphics.parts = {}
@@ -42,7 +43,8 @@ local function add_part(facing, part, key, extra)
   local original = sheet(key, extra)
   original.name = name
   table.insert(graphics.parts, original)
-  local copies = facing == "north"
+  local is_upright = facing == "north" or facing == "south"
+  local copies = is_upright
       and math.ceil(constants.scale_length / 2 / constants.copy_shift)
     or 0
   for index = 1, copies do
@@ -52,10 +54,8 @@ local function add_part(facing, part, key, extra)
     table.insert(graphics.parts, copy)
   end
 end
-for _, facing in pairs({ "north", "east" }) do
-  for _, part in pairs({ "slider", "tag" }) do
-    add_part(facing, part, facing .. "-" .. part, { type = "sprite" })
-  end
+for _, facing in pairs({ "north", "east", "south", "west" }) do
+  add_part(facing, "tag", facing .. "-tag", { type = "sprite" })
   for _, part in pairs({ "lamp", "alarm" }) do
     add_part(
       facing,
@@ -64,6 +64,10 @@ for _, facing in pairs({ "north", "east" }) do
       { type = "animation", blend_mode = "additive" }
     )
   end
+end
+-- The display looks the same when the gauge is turned around.
+for _, facing in pairs({ "north", "east" }) do
+  add_part(facing, "slider", facing .. "-slider", { type = "sprite" })
   -- One sheet holds every row of lights: with one to five of them on, first glowing steadily, then with the moving arrow.
   local lights = sheets[facing .. "-pixels"]
   local height = lights.height * constants.frames / lights.line_length

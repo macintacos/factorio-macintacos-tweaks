@@ -11,8 +11,13 @@ repository.
 
 - It takes up one by four tiles. It stands upright, or lies on its side if you rotate it
   before you place it, and always fills upwards or to the right.
-- Connect a red or green wire to the two terminals, at the foot of an upright gauge and
-  next to the lamp of a lying one. If you connect both, the gauge adds them together.
+- Connect a red or green wire to the two terminals: at the end without the lamp on an
+  upright gauge, and next to the lamp on a lying one. If you connect both colors, the
+  gauge adds them together.
+- Flip an upright gauge vertically, or a lying one horizontally, to turn it around. That
+  moves the lamp and the terminals to the other ends, before or after you place it.
+  Rotating a gauge that is already placed does the same. Neither changes which way it
+  fills.
 - The display has 100 large pixels, one for every percent. The brass slider rides along at
   the level, and the small tags on the rail mark where your levels start.
 - While the level rises or falls, arrows run through the pixels in that direction.

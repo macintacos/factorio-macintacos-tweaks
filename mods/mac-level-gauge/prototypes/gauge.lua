@@ -10,8 +10,8 @@ data:extend(graphics.parts)
 
 -- The invisible lamps that draw the power for a gauge, because combinators can't.
 for name, box in pairs({
-  [constants.power.north] = { { -0.35, -1.85 }, { 0.35, 1.85 } },
-  [constants.power.east] = { { -1.85, -0.35 }, { 1.85, 0.35 } },
+  [constants.power.upright] = { { -0.35, -1.85 }, { 0.35, 1.85 } },
+  [constants.power.lying] = { { -1.85, -0.35 }, { 1.85, 0.35 } },
 }) do
   data:extend({
     {
