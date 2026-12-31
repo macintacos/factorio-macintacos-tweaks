@@ -30,6 +30,7 @@ Factorio 2.1.28 or newer.
   `mac-crafting-tabs` should sort goes in there.
 - `gauge/blueprints.lua` in the test mod imports every string in `blueprints/` and knows
   the settings of each gauge. When you add or change a blueprint, change them there too.
+  It also checks that every requester asks for as much as its boxes or tanks hold.
   `data-updates.lua` stands in for what the blueprints use of Cybersyn.
 - Checks describe the behavior in words, because the message is all that a failure shows.
 - A bug fix starts with a check that fails.
